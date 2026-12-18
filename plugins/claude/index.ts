@@ -31,10 +31,10 @@ import os from 'node:os'
 import path from 'node:path'
 import type { CommandContext, Listener, PageStatus, Plugin } from '../../src/define.ts'
 import { parseValues } from '../../src/roles.ts'
-import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
+import { identity, stopReminder, workpadCommand, type ChannelState } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
-import { doctor, START_WITH_CHANNEL } from './doctor.ts'
+import { doctor, startedWithChannel, START_WITH_CHANNEL } from './doctor.ts'
 import { recordSession, workpadAt } from './session.ts'
 import { channelOf } from '../../src/channel-moves.ts'
 import { spawn } from 'node:child_process'
@@ -169,7 +169,7 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, text))
+  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, text), await channelState(ctx, agent))
   // the turn ends, unless the reminder below sends it on: then its next end is the one (turns.ts)
   if (!left || input.stop_hook_active) recordTurn(ctx.project.wp, agent, true)
   if (!left) return void (confirmed && console.log(JSON.stringify({ systemMessage: confirmed })))
@@ -185,6 +185,29 @@ async function hook(ctx: CommandContext, mode: Mode) {
       hookSpecificOutput: { hookEventName: 'Stop', additionalContext: left.reason },
     }),
   )
+}
+
+/**
+ * What the hook can tell of the session's channel, for the reminder (ChannelState): confirmed when
+ * the server lists one for the session that confirmed; none when no server is written for the
+ * project (.mcp.json, or the user's ~/.claude.json) or the claude process was started without the
+ * channels flag (read with ps); else possible. Whether the session has the server approved it cannot
+ * tell without the doctor's settings checks, and a flag it cannot read (no ps, no claude process
+ * above the hook) it does not guess: then the channel counts as possible, which a ping settles.
+ */
+async function channelState(ctx: CommandContext, agent: string | null): Promise<ChannelState> {
+  if (!channelConfigured(ctx.project.dir))
+    return { kind: 'none', how: 'run `workpad claude install`, then start a session with the channel' }
+  if (startedWithChannel() === false)
+    return { kind: 'none', how: `restart it with: ${START_WITH_CHANNEL} (a resume or a restore keeps no flag it wasn't given)` }
+  const base = (await ctx.running().catch(() => null))?.base
+  if (agent && base) {
+    const channels = (await fetch(`${base}/api/wp/channels`, { signal: AbortSignal.timeout(5000) })
+      .then(r => (r.ok ? r.json() : []))
+      .catch(() => [])) as { session: string; confirmed: boolean }[]
+    if (channels.some(c => c.session === agent && c.confirmed)) return { kind: 'confirmed' }
+  }
+  return { kind: 'possible' }
 }
 
 /** The session's conversation as Claude Code keeps it (the hook's `transcript_path`), or null. */

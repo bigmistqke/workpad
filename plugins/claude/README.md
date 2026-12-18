@@ -171,7 +171,15 @@ goes on once, telling the agent what to do about it (agents forget). A turn
 the hook already continued ends, and you see what is open. The open forms
 whose chat talked this turn are marked in it (the talk may have decided
 one, and `workpad append --settles` closes it); a chat that talked is no
-reason by itself to go on. It is the safety
+reason by itself to go on. For a page nobody listens on it proposes, in
+order and only what can work in that session: when the channel is set up and
+not confirmed, to confirm it (`workpad agent ping --wait`); when none can work
+(no `workpad` server in `.mcp.json` or `~/.claude.json`, or the session started
+without the flag, which it reads from the claude process when it can), how to
+get one; and `workpad listen --wait --page …` only for a session that stays
+without a channel (with a confirmed channel, it keeps the listen and drops the
+ping). A flag it cannot read it does not guess: the channel then counts as set
+up, and the ping settles it. It is the safety
 net for a session started without the channel, and for an answer the agent
 received and then forgot. On a page the session hears only from its
 confirm on (no role: every page), it counts what came after the confirm or

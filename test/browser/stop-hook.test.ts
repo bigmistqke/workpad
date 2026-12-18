@@ -37,10 +37,21 @@ test(
     assert.equal(first.decision, undefined, 'context for the turn, not a block (no hook error, no list of every hook)')
     assert.equal(first.hookSpecificOutput.hookEventName, 'Stop')
     assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
+    // no channel written for the project: how to get one, then the listen for a session that stays without
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: run `workpad agent ping --wait` in the background if you haven't this session \(answers may come to you; it ends when you confirmed the pong, or when none came\); else run `workpad listen --wait --page \S*mine\.md` in the background\./,
+      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session has no channel: run `workpad claude install`, then start a session with the channel; a session that stays without one: run `workpad listen --wait --page \S*mine\.md` in the background\./,
     )
+    // the channel written (the flag can't be read here: no claude process above the hook, and it isn't guessed):
+    // confirm it, and nothing else yet
+    fs.writeFileSync(path.join(proj.dir, '.mcp.json'), JSON.stringify({ mcpServers: { workpad: { command: 'workpad', args: ['claude', 'channel'] } } }))
+    const possible = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
+    assert.match(
+      possible,
+      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it/,
+    )
+    assert.doesNotMatch(possible, /listen --wait/)
+    fs.rmSync(path.join(proj.dir, '.mcp.json'))
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
     assert.match(again.systemMessage, /mine: nobody listens for ask/)

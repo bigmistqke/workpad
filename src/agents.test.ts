@@ -10,7 +10,7 @@ import type { CommandContext, WpEvent } from './define.ts'
 import { appendEvent, forAgent, handOut, readEvents, receive, SUBSCRIBE } from './events.ts'
 import { hearing, ROLE } from './roles.ts'
 import { projectStatus } from './status.ts'
-import { answerLine, backlogText, describe, stopReminder, talkedForms } from './agents.ts'
+import { answerLine, backlogText, describe, stopReminder, talkedForms, type ChannelState } from './agents.ts'
 import { registerPlugins } from './chat-hooks.ts'
 import commentsPlugin from '../plugins/comments/index.ts'
 
@@ -266,4 +266,26 @@ test('describe: a chat no plugin opened about an event of its own says only its 
 test("describe: a plugin's event with replyIn says what it holds and the chat to reply in", () => {
   const comment = { id: 'c1', ts: '', page: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
   assert.equal(describe(comment), 'comments:new (quote: "Plan", block: 2): "typo", reply in chat comment-c1')
+})
+
+test('the turn-end check proposes in order what can work: confirm a possible channel, else get one, then listen', async () => {
+  const { log, ctx } = board()
+  sessionALeft(log)
+  confirm(log)
+  const reason = async (channel?: ChannelState) => (await stopReminder(ctx, 'A', new Set(), channel))!.reason
+  const listen = 'workpad listen --wait --page'
+  // a channel that is set up and not confirmed: confirm it, and nothing else yet
+  const possible = await reason({ kind: 'possible' })
+  assert.match(possible, /set up but not confirmed: run `workpad agent ping --wait`/)
+  assert.doesNotMatch(possible, new RegExp(listen))
+  // none can work: how to get one first, the listen after it, for a session that stays without
+  const none = await reason({ kind: 'none', how: 'run `workpad claude install`' })
+  assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --page/)
+  assert.doesNotMatch(none, /agent ping/)
+  // a confirmed channel: no ping to suggest, the listen stays
+  const confirmed = await reason({ kind: 'confirmed' })
+  assert.match(confirmed, new RegExp(listen))
+  assert.doesNotMatch(confirmed, /agent ping/)
+  // a harness that can't tell: as before
+  assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --page/)
 })

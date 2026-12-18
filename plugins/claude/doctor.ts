@@ -153,6 +153,16 @@ export function approvals(dir: string, home = os.homedir()): Line[] {
   return lines
 }
 
+/**
+ * Was the claude process this runs under started with the channels flag: null when it can't be
+ * told (no claude process above this one, or its command line can't be read).
+ */
+export function startedWithChannel(): boolean | null {
+  const pid = claudePid()
+  const args = pid ? claudeArgs(pid) : null
+  return args == null ? null : new RegExp(`${FLAG}(=|\\s+)\\S*server:${SERVER}\\b`).test(args)
+}
+
 /** The claude process's command line. */
 function claudeArgs(pid: number): string | null {
   const ps = spawnSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' })

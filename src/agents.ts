@@ -35,6 +35,28 @@ const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => 
 const PING =
   'run `workpad agent ping --wait` in the background if you haven\'t this session (answers may come to you; it ends when you confirmed the pong, or when none came); else'
 
+/**
+ * What a plugin can tell of its session's channel, for the reminder at a turn's end: `confirmed`
+ * (its ping was), `possible` (set up, not confirmed), or `none` with how to get one. Without it
+ * (a harness that can't tell) the reminder suggests the ping and then the listen, as it always did.
+ */
+export type ChannelState = { kind: 'confirmed' } | { kind: 'possible' } | { kind: 'none'; how: string }
+
+/**
+ * What to do about answers nobody listens for, in order, and only what can work in this session: a
+ * channel that is possible is confirmed first (and nothing else, `ping --wait` says what then); with
+ * none, how to get one, then the listen for a session that stays without; a confirmed channel
+ * keeps the listen. `listen` is the sentence that starts it ("run … in the background").
+ */
+const waitAdvice = (channel: ChannelState | undefined, listen: string): string => {
+  if (!channel) return `${PING} ${listen}`
+  if (channel.kind === 'possible')
+    return "this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it (it ends when you confirmed the pong, or when none came, and says what to do then)"
+  if (channel.kind === 'none')
+    return `this session has no channel: ${channel.how}; a session that stays without one: ${listen}`
+  return listen
+}
+
 
 /**
  * The open forms of `page` whose chats talked (its own, or one written in it: formOfChat): a chat
@@ -141,6 +163,8 @@ export async function stopReminder(
    * its own. Holding this one up for them would send it on about an answer it is about to get.
    */
   inFlight: Set<string> = new Set(),
+  /** what the plugin can tell of the session's channel (ChannelState) */
+  channel?: ChannelState,
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
   const log = read(ctx.eventsFile).events
@@ -186,7 +210,7 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(`${PING} run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`)
+        todo.push(waitAdvice(channel, `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`))
       const { answers, comments } = toHandle(p)
       if (answers.length)
         todo.push(
@@ -200,7 +224,7 @@ export async function stopReminder(
     })
     .concat(
       toWait.length > 1
-        ? [`Before ending your turn, ${PING} run one listen for these pages in the background: \`${waitOn(toWait)}\`.`]
+        ? [`Before ending your turn, ${waitAdvice(channel, `run one listen for these pages in the background: \`${waitOn(toWait)}\``)}.`]
         : [],
     )
     .concat(

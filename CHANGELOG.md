@@ -8,7 +8,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - `workpad claude install` ends by saying what it cannot know (whether the running session loaded
   the server it just wrote), with the command that starts a session with the channel and
-  `workpad claude doctor` to check it.
+  `workpad claude doctor` to check it. The end-of-turn reminder in Claude Code no longer suggests
+  `workpad agent ping` and `workpad listen --wait` however the session is set up: it proposes
+  confirming a channel that is set up, else how to get one, and the listen only for a session that
+  stays without.
 - A form in a chat message that the reader has passed over (by writing in that chat after it) no
   longer shows in `workpad status`, in the reminders at the end of a turn or in `workpad listen`'s
   "still unanswered": it is no attention of the reader's, so it doesn't ask the agent either.
