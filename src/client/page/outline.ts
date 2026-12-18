@@ -185,17 +185,24 @@ function contents(): Line[] {
   }
   // comments: chats drawn in a slot, opened from a place on the page; each listed where that is,
   // after the last line above it; one opened from the place after the content: dangling
+  const placed: { el: HTMLElement; line: Chat; top: number }[] = []
   for (const win of document.querySelectorAll<HTMLElement>('[data-wp-slot] .wp-chat-window[data-chat]')) {
     const openers = openersOf(win)
     if (!openers.length) continue
-    if (openers.some(isGone)) {
-      dangling.push({ ...chatLine(win), comment: true, dangling: true })
-      continue
+    if (openers.some(isGone)) dangling.push({ ...chatLine(win), comment: true, dangling: true })
+    else {
+      const top = Math.round(openers[0].getBoundingClientRect().top)
+      placed.push({ el: openers[0], line: { ...chatLine(win), comment: true }, top })
     }
-    const top = openers[0].getBoundingClientRect().top
+  }
+  // in the order their openers are on the page (the comments plugin draws its badges in their
+  // passages' order); one never before the one listed before it, on the same line a little higher
+  let after = 0
+  for (const { el, line, top } of placed.sort((a, b) => (before(a.el, b.el) ? -1 : 1))) {
     let at = out.length
-    while (at > 0 && out[at - 1].el.getBoundingClientRect().top > top) at--
-    out.splice(at, 0, { el: openers[0], line: { ...chatLine(win), comment: true } })
+    while (at > after && Math.round(out[at - 1].el.getBoundingClientRect().top) > top) at--
+    out.splice(at, 0, { el, line })
+    after = at + 1
   }
   return [...out.map(o => o.line), ...(pageChat ? [pageChat] : []), ...dangling]
 }

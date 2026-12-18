@@ -246,8 +246,12 @@ function draw() {
   const column = main.getBoundingClientRect()
   // badges of passages that don't show, by where they are: a second one at a place goes below
   const detachedAt = new Map<number, number>()
+  // the badges in their passages' order (☰ lists the comments in theirs)
+  const inOrder = [...threads].sort((a, b) =>
+    a.range && b.range ? a.range.compareBoundaryPoints(Range.START_TO_START, b.range) : a.range ? -1 : b.range ? 1 : 0,
+  )
   layer.replaceChildren(
-    ...threads.flatMap(t => {
+    ...inOrder.flatMap(t => {
       const rect = t.range?.getClientRects()[0]
       // its quote in the list after the content, while that shows; else none on the page
       const row = t.range ? null : gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(t.id)}"]`)
