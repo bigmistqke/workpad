@@ -239,7 +239,10 @@ function draw() {
   }
   // a passage no longer on the page: in the list after the content; one that doesn't show (folded):
   // its badge where it is, if any of there shows
-  listGone(threads.filter(t => !t.range))
+  const lost = threads.filter(t => !t.range)
+  listGone(lost)
+  // a reply in a thread whose passage is gone is dangling: not the reader's to read, the agent's to settle
+  api.dangling(lost.map(t => `comment:${t.id}`))
   const was = new Map<string, number | null>()
   for (const t of threads)
     if (t.range && !t.range.getClientRects().length) was.set(t.id, t.index ? whereItWas(t.index, t.comment.data) : null)

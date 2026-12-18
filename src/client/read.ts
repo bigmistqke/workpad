@@ -27,6 +27,17 @@ export function setAttention(next: { items: AttentionItem[]; upTo: string | null
   cache = null
 }
 
+// the anchors the page cannot place, as a plugin last said (Api.dangling): waiting for no one
+let dangling = new Set<string>()
+/** Replace the anchors the page cannot place; true when that changed what waits. */
+export function setDangling(anchors: readonly string[]): boolean {
+  const next = new Set(anchors)
+  if (next.size === dangling.size && [...next].every(a => dangling.has(a))) return false
+  dangling = next
+  cache = null
+  return true
+}
+
 // flagged here but not in the log yet: done meanwhile
 const sending = new Set<string>()
 
@@ -49,7 +60,7 @@ function current() {
   }
   const seen = flagged(events, 'seen')
   for (const id of sending) seen.add(id)
-  return (cache = { items: list.filter(i => !done.has(i.id)), seen })
+  return (cache = { items: list.filter(i => !done.has(i.id) && !dangling.has(i.anchor)), seen })
 }
 
 /** What waits for the reader on the page now. */

@@ -307,6 +307,13 @@ export interface PluginChats {
    * the message, above its text. Null, or none: nothing more than its text.
    */
   context?(about: WpEvent, message: WpEvent, page: ChatPage): ChatContext | null | undefined
+  /**
+   * The view params of the page's address a chat of the plugin's needs to be reachable, or none: a
+   * task list's chat is drawn only in its window, so `{ dock: 'task:<id>' }`. Asked with a chat's
+   * name, for any chat of the page, so it answers for its own and nothing for the rest. Any link to
+   * the chat (the overview's line, the bar's pill, `workpad url`) carries these (src/destination.ts).
+   */
+  view?(chat: string): Record<string, string> | null | undefined
 }
 
 export interface Project {
@@ -639,6 +646,8 @@ export interface PageStatus {
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]
+  /** the chats with messages that nothing on the page shows (a block taken off): an error for the agent, never waiting for the reader (status.ts danglingChats) */
+  dangling?: string[]
   /** where each of them stands, as the page shows it: open, pending, received, handled, held, settled or parked */
   questions: { name: string; state: FormState }[]
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
@@ -689,6 +698,12 @@ export interface AttentionItem {
   anchor: string
   /** since when it waits: a message's time, else when the page was last written */
   since: string
+  /**
+   * the view params of the page's address that its place needs (`{ dock: 'task:<id>' }`: a task
+   * list's chat is only drawn in its window, docked), from `destinationOf` (src/destination.ts);
+   * none when its anchor is on the page as it opens
+   */
+  view?: Record<string, string>
 }
 
 /**
@@ -798,6 +813,8 @@ export interface FirstAnchors {
   unread: string | null
   /** `question`, else `unread`, else `unreceived` */
   any: string | null
+  /** the view params the page's address needs for `unread` and for `any` (AttentionItem.view); none for those without */
+  views?: { unread?: Record<string, string>; any?: Record<string, string> }
 }
 
 export interface IndexPage {
@@ -907,7 +924,7 @@ export interface RemoteState {
 export interface PagesSource extends StoredBase {
   kind: 'pages'
   /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages; `first`: the anchor of the first of them (FirstAnchors.any) */
-  pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null }[]
+  pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null; firstView?: Record<string, string> }[]
   /**
    * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its root and remotes,
    * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the
@@ -1306,6 +1323,13 @@ export interface Api {
    * part of the page counts what waits in it, without knowing what each item is.
    */
   attentionIn(scope: Element): AttentionItem[]
+  /**
+   * Say which anchors of the attention list the page cannot place (a comment whose passage is gone):
+   * they are dangling, an error for the agent to settle, so they wait for the reader nowhere on the
+   * page (the bar's pills, ☰, the tab's title). Replaces what was said before; none: nothing is. The
+   * server leaves out what it can tell itself (a chat whose block is gone, PageStatus.dangling).
+   */
+  dangling(anchors: readonly string[]): void
   /**
    * The agent's messages read otherwise than by being seen (a thread closed): those of `ids` still
    * waiting flagged `seen`. An element marked `data-wp-message="<event id>"` reads its message once

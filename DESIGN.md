@@ -809,9 +809,13 @@ plugins' windows), documented for plugin authors in `guide/plugins.md` and
 `plugins/README.md`. A name no plugin reads is inert, as an unknown
 attribute is. What happened in a block (unread, counts, threads) is never
 put on the page as names: those are facts in the event log, read through
-the api. Unread is every unread message, and a chat whose block is gone is
-listed after the page by the chat plugin, so the core knows nothing of
-chats there.
+the api. Unread is every unread message but those in a chat whose block is
+gone: that is dangling, an error for the agent to settle (`workpad check`),
+never something waiting for the reader. The chat plugin lists such a chat
+after the page, so the core knows nothing of chats there; what waits for the
+reader leaves it out by the one rule in `danglingChats` (`src/status.ts`),
+and a plugin that can place its items only in the browser (the comments
+plugin: a thread whose passage is gone) says so with `api.dangling`.
 
 What is no longer on the page has one place, after its content: a
 `<details>` the core draws (`data-wp-frame="gone"`), into which each
@@ -1245,13 +1249,26 @@ not visited), and not when fewer than a quarter of the page's versions are
 known to them: it is another page to them, and marking all of it says nothing.
 
 The server works it out (`attentionOf` in `src/status.ts`) into one list per
-page, `attention: { id, kind: 'answer' | 'read', anchor, since }[]`, part of
+page, `attention: { id, kind: 'answer' | 'read', anchor, since, view? }[]`, part of
 the page's status. `workpad status`, the overview and every tab read that
 list: a tab gets it at load (`/api/wp/attention`) and on the live channel
 (`attention`, after the page, its events or who listens changed, only when it
 changed), with the last event it was worked out from (`upTo`), so the tab
 takes off at once what the reader did after it (an answer, a flag), and
 never waits on the server to show it (`src/client/read.ts`, `api.attention`).
+
+Where an item is, is one function too (`destinationOf`, `src/destination.ts`,
+pure, shared by server and browser): the page's address, the view params its
+place needs and its `#anchor`. A place only drawn once a view is set, a task
+list's chat in its window, docked, says so through its plugin
+(`PluginChats.view`: `chat → { dock: 'task:<id>' }`); the server puts that on
+the item (`AttentionItem.view`), so the browser needs no registry. The
+overview's chat lines and pills (`src/conversations.ts`, the page rows), the
+bar's pills and ☰ all go by it: an item counts on the page when its
+destination is on this page, whether or not its element is drawn yet, and
+following it (`src/client/destination.ts`) sets the view, which draws what the
+place needs (the task plugin docks its window), then goes to the anchor. So
+what the overview lists, the page can reach, by construction.
 
 What waits for the agent is the mirror, one list per page too, worked out
 next to it (`forAgentOf`): `forAgent: { id, kind: 'answer' | 'reply', anchor,

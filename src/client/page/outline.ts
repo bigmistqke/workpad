@@ -34,10 +34,12 @@
  * panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
  * Opened after the docked chat, which is a popover too (plugins/dock), it is drawn above it.
  */
-import type { Api, FormState } from '../../define.ts'
+import type { Api, AttentionItem, FormState } from '../../define.ts'
+import { isVersion } from '../../status.ts'
 import { html, raw } from '../../html.ts'
 import { BOX_ICON, CHAT_ICON, COMMENT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
+import { followItem } from '../destination'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
 import { chatsOf, openInPlace } from './waiting'
@@ -92,6 +94,12 @@ type Chat = {
   dangling?: boolean
 }
 
+/**
+ * A chat the page has no window for until its view is followed (a task list's, docked): its unread
+ * messages, gone to by following their destination (src/client/destination.ts).
+ */
+type Away = { kind: 'away'; name: string; unread: number; first: AttentionItem; needs: true }
+
 /** A line of the contents, before it is drawn. */
 type Line =
   | { kind: 'heading'; el: HTMLElement; level: 2 | 3; number: string; text: string }
@@ -104,6 +112,7 @@ type Line =
       own?: Chat
     }
   | Chat
+  | Away
 
 const DONE: FormState[] = ['received', 'handled', 'settled']
 
@@ -204,7 +213,17 @@ function contents(): Line[] {
     out.splice(at, 0, { el, line })
     after = at + 1
   }
-  return [...out.map(o => o.line), ...(pageChat ? [pageChat] : []), ...dangling]
+  // unread messages whose place needs a view followed first: a line each for the chats they are in
+  const away = new Map<string, Away>()
+  for (const item of api.attention()) {
+    if (item.kind !== 'read' || isVersion(item.id) || !item.view || !Object.keys(item.view).length) continue
+    if (document.querySelector(`[data-wp-message="${CSS.escape(item.id)}"]`)) continue
+    const key = JSON.stringify(item.view)
+    const line = away.get(key)
+    if (line) line.unread++
+    else away.set(key, { kind: 'away', name: Object.values(item.view).join(' '), unread: 1, first: item, needs: true })
+  }
+  return [...out.map(o => o.line), ...(pageChat ? [pageChat] : []), ...dangling, ...away.values()]
 }
 
 /** A chat's name in the contents: its title, else its name; a comment's, the passage it is on, quoted. */
@@ -288,6 +307,15 @@ function drawLine(line: Line, i: number) {
       >
     </div>`
   }
+  if (line.kind === 'away')
+    return html`<div class="wp-outline-line" data-row="${String(i)}" data-kind="chat" data-away>
+      <button type="button" class="wp-outline-title" title="${line.name}">${line.name}</button><span></span
+      ><span class="wp-outline-end"
+        ><span class="wp-count-pill" data-kind="unread" title="${`${line.unread} unread`}"
+          >${raw(CHAT_ICON)}${String(line.unread)}</span
+        ></span
+      >
+    </div>`
   const name = chatName(line)
   const says = chatSays(line)
   return html`<div
@@ -472,6 +500,7 @@ export function trackOutline(root: HTMLElement, core: Api) {
     // a question's chat count: its chat, open in place
     if (line.kind === 'form' && line.own && target.closest('.wp-outline-talk')) return goToChat(line.own.win)
     if (line.kind === 'heading') jumpTo(line.el)
+    else if (line.kind === 'away') followItem(line.first)
     else if (line.kind === 'form') jumpTo(line.form)
     else goToChat(line.win)
   })

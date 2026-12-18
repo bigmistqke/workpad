@@ -238,8 +238,9 @@ submit stays a choice.
 A chat is found by its name. Remove or rename a form or a chat block and its
 chat is no longer in its place, its talk kept in the log: the page lists it
 after its content, under "No longer on this page" (hidden until gone to: ☰
-lists it under Dangling, and its line and the unread pill open it), where its messages are read (one you write there is unread
-like any other) and the reader can remove it. Bring it back under its name and
+lists it under Dangling, and its line opens it), where its messages can be read and the reader can remove it. Its
+messages are never unread: a chat gone from the page is an error for the agent to settle, so the unread
+pill, the overview and `workpad status` don't count it. Bring it back under its name and
 the chat is in its place again. `workpad check` names each such chat (the chat
 plugin's `check`) until it is back or pruned. So rework a question in its form rather than replacing the
 form.

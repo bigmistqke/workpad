@@ -230,7 +230,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
           chats.flatMap(chat => chatForms(messages.get(p.id) ?? [], p.id, chat).map(f => [f.name, f.message.id] as const)),
         )
         const parked = page.details.filter(d => d.parked).map(d => d.name)
-        return { ...page, asks: [...new Set([...page.asks, ...askedIn.keys()])], parked, askedIn }
+        return { ...page, chats: page.chats ? chats : undefined, asks: [...new Set([...page.asks, ...askedIn.keys()])], parked, askedIn }
       }),
     )
     return projectStatus({
@@ -266,7 +266,9 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const s = await snapshot(pages)
     pages.forEach((p, i) => {
       p.awaiting = awaiting(s.pages[i]!)
-      p.first = firstAnchors(s.pages[i]!).any
+      const first = firstAnchors(s.pages[i]!)
+      p.first = first.any
+      p.firstView = first.views?.any
       p.lastEvent = s.lastAnswered(p.id)
     })
     return pages

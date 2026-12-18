@@ -326,12 +326,10 @@ export function taskWindows(
     line,
     /** The page's task lists now: the open window drawn again when its own changed, opened as the address docks it (a link, a reload). */
     sync(list: TaskList[]) {
-      if (!open) {
-        const id = linked()
-        if (id && list.some(t => t.id === id)) show(id)
-        return
-      }
-      void open.draw()
+      const id = linked()
+      // the address names a task list whose window is not the open one (a link followed on the page: src/client/destination.ts)
+      if (id && open?.id !== id && list.some(t => t.id === id)) return show(id)
+      if (open) void open.draw()
     },
   }
 }

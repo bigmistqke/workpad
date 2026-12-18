@@ -302,6 +302,8 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     windows.sync(list)
   })
   setInterval(() => draw(), 10_000)
+  // the page's address changed by a link followed on the page (src/client/destination.ts): the window it docks
+  document.addEventListener('wp-view', () => windows.sync(taskListsOn(api.events(), api.page)))
 }
 
 export default mount

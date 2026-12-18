@@ -159,9 +159,11 @@ export function applyFolds() {
  * Unfold `el` and every folded window around it: going to it (☰, a pill, a link). A docked chat
  * keeps its fold for when it is back.
  */
-export function unfoldTo(el: Element | null) {
+export function unfoldTo(el: Element | null, within?: Element) {
   let changed = false
   for (let win = el?.closest(FOLDABLE) ?? null; win; win = win.parentElement?.closest(FOLDABLE) ?? null) {
+    // up to the docked window around it, not beyond: what hides its place outside doesn't hide it
+    if (within && !within.contains(win)) break
     // a decided question unfolds its own way (waiting.ts, on the same wp-reveal)
     if (!foldable(win) || win.hasAttribute('data-wp-docked') || win.hasAttribute('data-wp-decided') || !isFolded(win))
       continue
@@ -218,6 +220,12 @@ export function trackWindows(api: Api) {
   // going to the window or to what is in it (#form:…, #chat:…, a message, a pill's jump): what folds
   // it unfolds
   document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
+  // the same inside a docked window (scroll.ts reveal keeps the first from reaching beyond it)
+  document.addEventListener('wp-reveal-in', e => {
+    const target = e.target as Element
+    // a link to a chat names the block around its window (scroll.ts): the window is inside it
+    unfoldTo(target.querySelector('.wp-chat-window') ?? target, (e as CustomEvent<{ within: Element }>).detail.within)
+  })
   // a chat drawn (plugins/chat): its fold
   document.addEventListener('wp-chat-window', () => applyFolds())
   // a window that starts afresh (a task list's chat as its window docks, plugins/task): the reader's

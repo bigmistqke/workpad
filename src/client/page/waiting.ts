@@ -16,12 +16,13 @@
  * counted in a third pill, a clock in the warning colour, which goes to each
  * `data-wp-delivery="late"` element.
  */
-import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
+import type { Api, AttentionItem, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { CHAT_ICON, FOLD_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
 import { fromReader, isQuestionName, isVersion, settleOf } from '../../status.ts'
 import { answerParts, dropDraft, fillAnswer, hasDraft, readForm } from '../forms'
 import { setAttr, setHidden, setText } from '../dom'
 import { jumpTo } from '../scroll'
+import { followItem } from '../destination'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge } from './badge'
 import { applyFolds, decidedOpen, setDecidedOpen } from './window'
@@ -52,8 +53,25 @@ function waitingForms(): HTMLFormElement[] {
   return forms.filter(f => open.has(`form:${f.name}`) && f.form.isConnected).map(f => f.form)
 }
 
-/** The agent's messages the reader hasn't read, by id: what of the attention list is to read, but a block's version. */
-const unreadIds = () => api.attention().flatMap(i => (i.kind === 'read' && !isVersion(i.id) ? [i.id] : []))
+/** The agent's messages the reader hasn't read: what of the attention list is to read, but a block's version. */
+const unreadItems = () => api.attention().filter(i => i.kind === 'read' && !isVersion(i.id))
+
+/** The same, by id. */
+const unreadIds = () => unreadItems().map(i => i.id)
+
+// What stands in the pill's list for an unread message whose place is not drawn: one that needs a
+// view the address doesn't have yet (a task list's chat, in its window, docked: AttentionItem.view).
+// It counts, and going to it follows its destination (src/client/destination.ts), which draws it.
+// Detached, so it has no place on the page (topOf: last); one for each id, so the pill keeps its place.
+const standIns = new Map<string, HTMLElement>()
+const standInItem = new WeakMap<HTMLElement, AttentionItem>()
+function standIn(item: AttentionItem): HTMLElement | null {
+  if (!item.view || !Object.keys(item.view).length) return null
+  let el = standIns.get(item.id)
+  if (!el) standIns.set(item.id, (el = document.createElement('span')))
+  standInItem.set(el, item)
+  return el
+}
 
 /**
  * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one
@@ -76,8 +94,8 @@ function targets(kind: 'all' | 'questions' | 'messages' = 'all'): HTMLElement[] 
     ...(kind !== 'messages' ? waitingForms() : []),
     ...(kind === 'questions' ? lateTargets().filter(el => el.matches('form')) : []),
     ...(kind !== 'questions'
-      ? unreadIds()
-          .map(id => messageTarget(id))
+      ? unreadItems()
+          .map(item => messageTarget(item.id) ?? standIn(item))
           .filter((el): el is HTMLElement => !!el)
       : []),
   ]
@@ -655,6 +673,8 @@ function lateTargets(): HTMLElement[] {
  * no hashchange, so the page doesn't scroll again. The outline's jump is not this one.
  */
 function jumpToPill(target: HTMLElement) {
+  const item = standInItem.get(target)
+  if (item) return followItem(item)
   jumpTo(target)
   const at = target.id ? target : target.closest<HTMLElement>('[id^="form:"], [id^="message:"]')
   if (at?.id) {

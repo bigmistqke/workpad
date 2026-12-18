@@ -14,6 +14,7 @@ import {
   attention as attentionNow,
   attentionIn,
   connectReading,
+  setDangling,
   eventsChanged,
   flag,
   markRead,
@@ -328,6 +329,9 @@ const api: Api = {
   },
   attention,
   attentionIn,
+  dangling: anchors => {
+    if (setDangling(anchors)) attentionChanged()
+  },
   markRead: ids => {
     markRead(ids)
     attentionChanged()

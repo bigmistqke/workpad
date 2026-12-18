@@ -83,6 +83,9 @@ export const isTaskId = (id: string) => /^[A-Za-z0-9_-]+$/.test(id)
  */
 export const chatOf = (id: string) => `task-${id}`
 
+/** The task list a chat is the chat of (chatOf), or null for any other chat. */
+export const taskOfChat = (chat: string): string | null => /^task-(.+)$/.exec(chat)?.[1] ?? null
+
 /** The `source` of a task list's chat's birth: the task plugin draws it, not the page's markdown. */
 export const CHAT_SOURCE = 'task'
 

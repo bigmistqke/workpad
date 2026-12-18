@@ -6,6 +6,7 @@
  * archived page left the pages and the log (src/archive.ts), so its chats are in none of it.
  */
 import type { IndexChat, WpEvent } from './define.ts'
+import { destinationOf, destinationUrl } from './destination.ts'
 import { pageUrl, type StateSource } from './state.ts'
 import { CHAT_MESSAGE, agentLabel, formOfChat, namesOf } from './status.ts'
 
@@ -41,6 +42,8 @@ export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'even
     const last = messages.findLast(m => !replaced.has(m.id) && typeof m.data.text === 'string' && m.data.text.trim())
     if (!last) continue
     const status = statuses.get(page)!
+    // a chat gone from its page is an error to settle, not a conversation to go to
+    if (status.dangling?.includes(chat)) continue
     const form = formOfChat(chat, status.asks)
     const label =
       chat === 'page' ? '' : form ? (s.details(page).find(d => d.name === form)?.question ?? form) : chat
@@ -49,7 +52,7 @@ export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'even
       title: status.title,
       chat,
       label,
-      url: `${pageUrl(s.base, page)}#chat:${chat}`,
+      url: destinationUrl(pageUrl(s.base, page), destinationOf(`chat:${chat}`, chat)),
       last: firstLine(String(last.data.text)),
       ts: Date.parse(last.ts),
       // what waits for the reader there: the page's attention that is one of the chat's messages

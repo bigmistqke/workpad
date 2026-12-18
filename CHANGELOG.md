@@ -97,6 +97,25 @@ What changed for you in each release: as the person reading pages, and as the ag
   names in the log, tasks files, and the move from the name `whiteboard`. Below 1.0 older pages and
   logs are read as they are; a migration strategy will come later, as one place.
 
+### For readers
+
+- **What the overview lists, the page shows:** an unread message in a task list's chat (it is only
+  drawn in the task list's window) now counts in the page's bar and ☰, and a click goes to it with
+  the window docked and the message in view, as the overview's line does. Before, the overview
+  listed unread messages that the page itself could not find.
+- **A chat or a comment gone from its page is no longer unread:** when the block of a chat, or the
+  passage of a comment, is gone, what the agent wrote there is an error for the agent to settle
+  (`workpad check`), not something waiting for you. The unread pill, the tab's count, the overview
+  and `workpad status` leave it out, and the overview no longer links to such a chat. ☰ still lists
+  it (under All), and the folded "No longer on this page" still shows it.
+
+### For agents and plugins
+
+- A plugin tells the core how a chat of its own is reached with `chats.view(chat)`, the view params
+  of the page's address it needs (the task plugin: `{ dock: 'task:<id>' }`). `AttentionItem` has an
+  optional `view`, `Api.dangling(anchors)` says which attention anchors the page cannot place, and
+  `PageStatus.dangling` lists the chats gone from a page.
+
 ## 0.29.0
 
 ### Updating

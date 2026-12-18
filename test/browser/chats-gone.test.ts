@@ -6,14 +6,14 @@
 // under it again and the list is empty.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { becomes, browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, still, until, type Project } from './project.ts'
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const FORM = ':::form{name=pick}\n:radio[A]{name=x}\n:::\n'
 
-test('a chat whose form is gone is listed after the page, unread until read there; the form back, it is under it again', { timeout: 60000 }, async t => {
+test('a chat whose form is gone is listed after the page, never unread; the form back, it is under it again', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { q: `# Q\n\n${FORM}` } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -61,15 +61,16 @@ test('a chat whose form is gone is listed after the page, unread until read ther
     'after the content',
   )
 
-  // the agent writes in it: unread, counted, and read once in view there
+  // the agent writes in it: shown there, but not unread: a chat gone from the page is an error for
+  // the agent to settle, never waiting for the reader (so nothing counts it, and being in view reads nothing)
   say(proj, 'q', 'pick', 'still here')
   await until('drawn in the list', () =>
     page.evaluate(() => document.querySelector('.wp-chats-gone [data-chat=pick]')?.textContent?.includes('still here') || null),
   )
-  const read = () => proj.events().filter(e => e.type === 'workpad:flag').flatMap(e => e.data.ids as string[])
   const latest = proj.events().findLast(e => e.type === 'chat:message')!
   await page.locator(`.wp-chats-gone [data-wp-message="${latest.id}"]`).scrollIntoViewIfNeeded()
-  await until('read where it is listed', () => read().includes(latest.id) || null)
+  await still()
+  await becomes(() => page.locator('#wp-bar [data-pill=unread]').isVisible(), false, 'no unread pill for it')
 
   // the form comes back: its chat is under it, and the list is gone
   proj.page('q', `# Q\n\n${FORM}`)
@@ -81,7 +82,7 @@ test('a chat whose form is gone is listed after the page, unread until read ther
   assert.deepEqual(errors, [])
 })
 
-test('an unread message in a chat whose form is gone is counted, and its remove button prunes the chat', { timeout: 60000 }, async t => {
+test('a message in a chat whose form is gone is not counted, and its remove button prunes the chat', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { q: '# Q\n\nRewritten: no form here.\n' } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -95,37 +96,28 @@ test('an unread message in a chat whose form is gone is counted, and its remove 
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
   await page.goto(proj.url('q'))
   const pill = page.locator('#wp-bar [data-pill=unread]')
-  await pill.waitFor({ state: 'visible' })
-  await becomes(() => pill.getAttribute('aria-label'), 'unread: 1', 'counted though its form is gone')
-  await until('a count in the tab title', async () => /^\(/.test(await page.title()) || null)
-
-  // the pill goes to it: in the list after the page, which shows, and lands on the message
   const place = page.locator('[data-wp-frame="gone"]')
   await becomes(() => place.getAttribute('hidden'), 'until-found', 'hidden until gone to')
-  await pill.click()
+  await still()
+  await becomes(() => pill.isVisible(), false, 'not counted: its form is gone')
+  await becomes(async () => /^\(/.test(await page.title()), false, 'no count in the tab title')
+  // ☰ lists it under Dangling, and its line shows it
+  await page.locator('#wp-bar .wp-bar-menu').click()
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
+  await page.locator('#wp-outline .wp-outline-line[data-chat=pick]').locator('.wp-outline-title').click()
   const listed = page.locator('.wp-chat-gone[data-chat-gone=pick]')
   await listed.waitFor({ state: 'visible' })
-  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), true, 'unfolded')
-  const message = proj.events().findLast(e => e.type === 'chat:message')!
-  await until('the message in view', () =>
-    page.evaluate(id => {
-      const el = document.querySelector(`.wp-chat-gone [data-wp-message="${id}"]`)
-      const r = el?.getBoundingClientRect()
-      return (!!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight) || null
-    }, message.id),
-  )
 
   // removed: asked first; then out of the list, the log and the count
   page.once('dialog', d => d.accept())
   await listed.locator('.wp-chat-gone-remove').click()
   await until('out of the log', () => proj.events().every(e => e.data?.chat !== 'pick' && e.type !== 'pick/1') || null)
   await until('out of the list', async () => (await page.locator('.wp-chats-gone').count()) === 0 || null)
-  await until('no longer counted', () => pill.isHidden())
   await until('no details', async () => !(await place.isVisible()) || null)
   assert.deepEqual(errors, [])
 })
 
-test('a gone chat and a gone comment thread share one details: two headings, chats first, both counted; ☰ lists them under Dangling', { timeout: 60000 }, async t => {
+test('a gone chat and a gone comment thread share one details: two headings, chats first; ☰ lists them under Dangling, and nothing counts them', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { q: '# Q\n\nRewritten: no form here.\n' } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {

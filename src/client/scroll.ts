@@ -139,6 +139,8 @@ export function unhide(target: HTMLElement): HTMLElement {
   top?.addEventListener('wp-reveal', stop)
   target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true, detail }))
   top?.removeEventListener('wp-reveal', stop)
+  // what folds inside the popover (a task list's chat, in its docked window) unfolds, as anywhere
+  if (top) target.dispatchEvent(new CustomEvent('wp-reveal-in', { bubbles: true, detail: { within: top } }))
   return detail.to ?? target
 }
 

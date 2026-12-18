@@ -16,6 +16,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { versionsOf } from '../set.ts'
+import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
@@ -134,9 +135,9 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 /** A time said short ("4h", "12/1"), as the overview's rows say how old a page is (main.ts tickTimes). */
 
-/** A link's `#…` for an anchor (`#form:logger`), nothing without one; the colon stays as it is. */
-const hashOf = (anchor: string | null | undefined) =>
-  anchor ? `#${encodeURIComponent(anchor).replace(/%3A/gi, ':')}` : ''
+/** A link to a page at an anchor, with the view its place needs (src/destination.ts); the page's own without one. */
+const toAnchor = (url: string, anchor: string | null | undefined, view?: Record<string, string>) =>
+  anchor ? destinationUrl(url, { view: view ?? {}, anchor }) : url
 
 function pageList(pages: PagesPage['pages'], base: string) {
   return html`<ul class="wp-index">
@@ -147,7 +148,7 @@ function pageList(pages: PagesPage['pages'], base: string) {
             p.awaiting > 0 &&
             html` <a
               class="wp-awaiting"
-              href="${base}/${p.id}${hashOf(p.first)}"
+              href="${toAnchor(`${base}/${p.id}`, p.first, p.firstView)}"
               title="${awaitingLabel(p.awaiting)}"
               aria-label="${awaitingLabel(p.awaiting)}"
               >${raw(INBOX_ICON)}${p.awaiting}</a
@@ -471,7 +472,7 @@ function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
   const pill = (kind: 'question' | 'unread' | 'unreceived', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${url}${hashOf(first?.[kind])}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${toAnchor(url, first?.[kind], kind === 'unread' ? first?.views?.unread : undefined)}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet

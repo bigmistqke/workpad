@@ -41,6 +41,7 @@ import {
   parseCount,
   parseMove,
   taskListsOf,
+  taskOfChat,
   PLAN,
   TICK,
 } from './state.ts'
@@ -116,6 +117,13 @@ export default function task(options: TaskOptions = {}): Plugin {
     public: builtinPublic('task'),
     // its window has no ↖ (window.ts)
     style: 'style.css',
+    // its chat is drawn only in its window, which a page shows docked (`?dock=task:<id>`)
+    chats: {
+      view: chat => {
+        const id = taskOfChat(chat)
+        return id ? { dock: `task:${id}` } : null
+      },
+    },
     events: {
       [UPDATE]: {
         description:

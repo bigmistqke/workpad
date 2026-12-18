@@ -23,11 +23,13 @@ export const SAY_MAX = 120
 const shared = ((globalThis as Record<symbol, unknown>)[Symbol.for('workpad.chat-hooks')] ??= {
   replyIns: new Map(),
   contexts: new Map(),
+  views: new Map(),
 }) as {
   replyIns: Map<string, (e: WpEvent) => string>
   contexts: Map<string, NonNullable<PluginChats['context']>>
+  views: Map<string, NonNullable<PluginChats['view']>>
 }
-const { replyIns, contexts } = shared
+const { replyIns, contexts, views } = shared
 
 /** The plugins as loaded: their `replyIn`s and their chats' `context`. A plugin loaded again replaces its own. */
 export function registerPlugins(plugins: readonly Plugin[]): void {
@@ -38,7 +40,25 @@ export function registerPlugins(plugins: readonly Plugin[]): void {
     const context = p.chats?.context
     if (typeof context === 'function') contexts.set(p.name, context.bind(p.chats))
     else contexts.delete(p.name)
+    const view = p.chats?.view
+    if (typeof view === 'function') views.set(p.name, view.bind(p.chats))
+    else views.delete(p.name)
   }
+}
+
+/**
+ * The view params of the page's address a chat needs to be reachable (PluginChats.view): what the
+ * plugins that say so agree on, merged; empty for a chat on the page as it opens.
+ */
+export function chatView(chat: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const view of views.values())
+    try {
+      Object.assign(out, view(chat) ?? {})
+    } catch {
+      /* a plugin that fails says nothing */
+    }
+  return out
 }
 
 /**

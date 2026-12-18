@@ -53,8 +53,9 @@
  */
 import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
-import { CHAT_NEW } from './chat-new.ts'
+import { CHAT_NEW, DOCUMENT, chatSources } from './chat-new.ts'
 import { repliedInChat, replyChat } from './chat-hooks.ts'
+import { destinationOf } from './destination.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -62,6 +63,28 @@ import { repliedInChat, replyChat } from './chat-hooks.ts'
  * named after its owner, so a form's answers never mix with their events.
  */
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
+
+/** The chat the page itself has at its foot (plugins/chat): on every page, though no markdown names it. */
+const PAGE_CHAT = 'page'
+
+/**
+ * The chats with messages that nothing on the page shows any more (dangling): a chat the page's
+ * markdown drew (its birth says so, chat-new.ts) whose block is gone, a form's chat of a form that is
+ * gone. A chat a plugin opened (a task list's) is never dangling. They are an error for the agent to
+ * settle (`workpad check`), not something for the reader to read, so what waits for the reader leaves
+ * them out, in every place that counts it. `chats` are the page's chats and its forms (`asks`).
+ */
+export function danglingChats(events: readonly WpEvent[], chats: readonly string[], asks: readonly string[]): Set<string> {
+  const sources = chatSources(events)
+  const gone = new Set<string>()
+  for (const e of events) {
+    const chat = e.type === CHAT_MESSAGE ? e.data?.chat : undefined
+    if (typeof chat !== 'string' || gone.has(chat)) continue
+    if (chat === PAGE_CHAT || chats.includes(chat) || formOfChat(chat, asks) || (sources.get(chat) ?? DOCUMENT) !== DOCUMENT) continue
+    gone.add(chat)
+  }
+  return gone
+}
 
 /**
  * The form a chat is about, of the page's forms (`forms`): its own chat has its name, and a chat
@@ -397,8 +420,17 @@ export function firstAnchors(
   const question = open ? `form:${open}` : null
   const unreceived = answersFor(p, 'unreceived')[0]?.anchor ?? null
   const first = p.unread[0]
-  const unread = first ? (p.attention.find(i => i.id === first.id)?.anchor ?? `message:${first.id}`) : null
-  return { question, unreceived, unread, any: question ?? unread ?? unreceived }
+  const item = first ? p.attention.find(i => i.id === first.id) : undefined
+  const unread = first ? (item?.anchor ?? `message:${first.id}`) : null
+  const any = question ?? unread ?? unreceived
+  const unreadView = item?.view
+  return {
+    question,
+    unreceived,
+    unread,
+    any,
+    ...(unreadView ? { views: { unread: unreadView, ...(any === unread ? { any: unreadView } : {}) } } : {}),
+  }
 }
 
 /**
@@ -591,6 +623,8 @@ export interface StatusPage {
   /** its labels, from its frontmatter (PageStatus.labels); none without */
   labels?: string[]
   asks: string[]
+  /** the chats of the page, by name (its markdown's and those a plugin opened); when given, the chats with messages not among them are dangling */
+  chats?: readonly string[]
   /** its forms written `parked`: set aside, they wait for no one while unanswered */
   parked?: string[]
   /** the forms in its chats' agent messages, by name (`<chat>/<form>`), each with its message's id */
@@ -652,7 +686,11 @@ export function attentionOf(
     )?.ts ?? written
   return [
     ...page.open.map(name => ({ id: `form:${name}`, kind: 'answer' as const, anchor: `form:${name}`, since: openedAt(name) })),
-    ...page.unread.map(e => ({ id: e.id, kind: 'read' as const, anchor: messageAnchor(e, anchors), since: e.ts })),
+    ...page.unread.map(e => {
+      const anchor = messageAnchor(e, anchors)
+      const { view } = destinationOf(anchor, replyChat(e))
+      return { id: e.id, kind: 'read' as const, anchor, since: e.ts, ...(Object.keys(view).length ? { view } : {}) }
+    }),
     ...unseenVersions(page.versions ?? [], flagged(events, 'seen')).map(id => ({
       id,
       kind: 'read' as const,
@@ -764,7 +802,9 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
       ).map(({ name, state }) => ({ name, state }))
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
-      const unread = unreadMessages(own, forReader)
+      // a page that knows its chats: those of them gone from it aren't waiting for the reader
+      const dangling = p.chats ? danglingChats(own, p.chats, p.asks) : new Set<string>()
+      const unread = unreadMessages(own, forReader).filter(e => !dangling.has(String(e.data?.chat)))
       // open, but passed over by the reader's later message in its chat: not the reader's attention,
       // so not an agent's reminder either (it can still be settled, `open` lists it)
       const passed = open.filter(name => {
@@ -779,6 +819,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         file: p.file,
         subscribers: hears.of(p.id),
         asks: p.asks,
+        dangling: [...dangling],
         questions,
         open,
         passed,
