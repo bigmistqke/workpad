@@ -73,3 +73,11 @@ changes only when you run `npm run build`. Without a global command,
 [DESIGN.md](https://github.com/bigmistqke/workpad/blob/main/DESIGN.md)
 records how workpad works and why: the principles, the engine, the
 plugin contract and the page in the browser.
+
+## Working agreement
+
+A design is settled on a one-page sketch before it is built. Draw the
+design on one page (a workpad page, or a sketch in it: what it looks like,
+what it does, what it leaves out), and the person reviewing it says go or
+what to change. Build only after that, and when the build turns up
+something the sketch didn't settle, go back to the page, not to a guess.
