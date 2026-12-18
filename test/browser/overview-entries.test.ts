@@ -202,7 +202,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   // another machine's card: `mini:` before its project, in its entry's colour; a local card plain
   const card = (title: string) => tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: title })
   await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini:develop')
-  await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'gh › mini')
+  await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'mini-2')
   // no bar on the card's edge: only its `mini:` takes the entry's colour
   await becomes(() => card('Remote plan').evaluate(el => getComputedStyle(el).boxShadow), 'none')
   const host = card('Remote plan').locator('.wp-board-host')

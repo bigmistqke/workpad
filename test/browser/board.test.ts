@@ -106,7 +106,7 @@ test(
       state.every(c => c.visible),
       'the columns by state show first',
     )
-    assert.deepEqual(state[0]!.cards, ['Plan @ jobs › asks'])
+    assert.deepEqual(state[0]!.cards, ['Plan @ asks'])
     assert.ok(state[0]!.waits, 'the column of what waits is marked')
     // what the column holds, said on hover
     await becomes(
@@ -166,15 +166,15 @@ test(
     await tab.goBack()
     await tab.waitForSelector('.wp-board-card')
     // changed in the last three hours, nothing waiting: newest first
-    assert.deepEqual(state[1]!.cards, ['Draft @ jobs › busy', 'Asks notes @ jobs › asks'])
-    assert.deepEqual(state[2]!.cards.slice(0, 2), ['Old report @ jobs › old', 'More 1 @ jobs › more-1'])
+    assert.deepEqual(state[1]!.cards, ['Draft @ busy', 'Asks notes @ asks'])
+    assert.deepEqual(state[2]!.cards.slice(0, 2), ['Old report @ old', 'More 1 @ more-1'])
     assert.equal(state[2]!.cards.length, 7)
     // the projects without pages: one folded column, their names inside
     await becomes(() => tab.isVisible('.wp-board[data-board=state] .wp-board-empty li'), false)
     await tab.click('.wp-board[data-board=state] .wp-board-empty summary')
     await becomes(
       () => tab.$$eval('.wp-board[data-board=state] .wp-board-empty li', lis => lis.map(l => l.textContent)),
-      ['worktrees › docs-only', 'worktrees › empty-a', 'worktrees › empty-b'],
+      ['docs-only', 'empty-a', 'empty-b'],
     )
 
     // the layout's select: a column per project, the one changed last first, what waits in its header
@@ -191,11 +191,11 @@ test(
     assert.deepEqual(
       projects.map(c => c.title),
       [
-        'jobs › busy',
-        'jobs › asks',
-        'jobs › old',
-        ...[1, 2, 3, 4, 5, 6].map(n => `jobs › more-${n}`),
-        'worktrees › docs-only',
+        'busy',
+        'asks',
+        'old',
+        ...[1, 2, 3, 4, 5, 6].map(n => `more-${n}`),
+        'docs-only',
         'Without pages',
       ],
     )
@@ -223,14 +223,14 @@ test(
     projects = await columns('project')
     assert.deepEqual(
       projects.filter(c => c.visible).map(c => c.title),
-      ['worktrees › docs-only'],
+      ['docs-only'],
       'only the project whose name or files match',
     )
     await tab.fill('.wp-board-search', 'asks plan')
     projects = await columns('project')
     assert.deepEqual(
       projects.filter(c => c.visible).map(c => c.title),
-      ['jobs › asks'],
+      ['asks'],
     )
     await becomes(
       () => tab.$$eval('.wp-board[data-board=project] .wp-board-card:not([hidden]) .wp-board-title', as =>
@@ -275,14 +275,14 @@ test(
     page('jobs/old', 'fresh', '# Fresh one\n')
     await until('the new page', () => tab.$('.wp-board[data-board=project] .wp-board-card:has-text("Fresh one")'))
     projects = await columns('project')
-    assert.equal(projects[0]!.title, 'jobs › old', 'the project changed last comes first')
+    assert.equal(projects[0]!.title, 'old', 'the project changed last comes first')
     assert.ok(
       projects.every(c => c.visible),
       'still by project after the update',
     )
     await becomes(() => tab.inputValue('select.wp-board-view'), 'project')
     state = await columns('state')
-    assert.deepEqual(state[1]!.cards[0], 'Fresh one @ jobs › old')
+    assert.deepEqual(state[1]!.cards[0], 'Fresh one @ old')
 
     // the view is the address's alone: the bare address shows the columns by state
     await tab.goto(`${base}/`)
