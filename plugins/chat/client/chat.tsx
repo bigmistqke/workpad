@@ -35,6 +35,7 @@ import { filesOf, useComposer } from './composer'
 import { useDrop } from './drop'
 import { useWindow } from './window'
 import { useScroll } from './scroll'
+import { reveal } from '../../../src/client/scroll.ts'
 import { useUnread } from './unread'
 import { Bubble } from './bubble'
 
@@ -56,7 +57,7 @@ export function Chat(props: ChatProps) {
   const { thumbs, restore, remove, attach, post, state, settle } = useComposer(props, chat, () => box.focus(), () => list)
   const { dragEnter, dragOver, dragLeave, drop } = useDrop(() => win, () => box.focus(), attach)
   const { grows, noGlimpse, docked } = useWindow(props, banded, () => win, () => list)
-  const { pageAtEnd } = useScroll({ win: () => win, list: () => list, home: () => home, grows, noGlimpse, docked })
+  useScroll({ win: () => win, list: () => list, home: () => home, grows, noGlimpse, docked })
   const { fresh, line } = useUnread(chat)
 
   /** The messages and the box, in the window. */
@@ -142,7 +143,10 @@ export function Chat(props: ChatProps) {
               // and the cursor in its box, to answer at once; the scroll below is what moves the view
               box.focus({ preventScroll: true })
               if (!grows() || docked()) return list.scrollTo({ top: list.scrollHeight, behavior })
-              scrollTo({ top: pageAtEnd(), behavior })
+              // grown, what scrolls it does (the page, or a box it is in: the editor's): its end,
+              // the box to write in, at the bottom of that box's view; the boxes around that one
+              // only as far as shows it
+              reveal(list.parentElement!, { align: ({ depth }) => (depth ? 'nearest' : 'end') })
             }}
           >
             {fresh() ? `↓ ${fresh()} new` : '↓'}

@@ -1,12 +1,12 @@
 // reveal (src/client/scroll.ts): an element in boxes that scroll, inside each other, brought into
 // view in each and in the page, below what sticks over them, and kept there while what is around it
-// grows.
+// grows. And the chat's ↓ in a box that scrolls (a window with a height) moves that box, not the page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { build } from 'rolldown'
 import type { Page } from 'playwright'
-import { becomes, browser, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 /** scroll.ts on its own, as a script that puts its exports on `window.wpScroll`. */
 async function scrollModule(): Promise<string> {
@@ -115,5 +115,53 @@ test('reveal: two boxes deep, in view in each and in the page, below the sticky 
   })
   await still()
   await becomes(() => where(page).then(w => w.top), left.top + 200, 'after the reader scrolled, the page is no longer followed')
+  assert.deepEqual(errors, [])
+})
+
+const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
+
+test("the chat's ↓ in a window with a height moves the window's box to the chat's end, the page left still", { timeout: 60000 }, async t => {
+  const proj = await project({
+    pages: {
+      p: `# P\n\n${filler(6, 'Above')}\n\n:::window{height=300px title=Box}\n${filler(20, 'In the box')}\n\n::chat{name=talk height=auto}\n:::\n\n${filler(60, 'Below')}\n`,
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  proj.cliAll(
+    Array.from({ length: 25 }, (_, i) => [
+      'append',
+      '--page',
+      'p',
+      '--type',
+      'chat:message',
+      '--data',
+      JSON.stringify({ chat: 'talk', text: `Message ${i} from the agent.` }),
+    ]),
+  )
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('p'))
+  const box = page.locator('.wp-window-body').filter({ has: page.locator('.wp-chat-window[data-chat=talk]') })
+  await until('the messages drawn', () => page.locator('.wp-chat-window[data-chat=talk] .wp-chat-message').count().then(n => n >= 25 || null))
+  // the box's top in view, the chat below what it shows: its ↓ shows
+  await page.evaluate(() => scrollTo({ top: 120, behavior: 'instant' }))
+  await box.evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }))
+  const latest = page.locator('.wp-chat-window[data-chat=talk] .wp-chat-latest')
+  await until('the ↓ shows', () => latest.isVisible().then(v => v || null))
+  const pageAt = await page.evaluate(() => scrollY)
+  await latest.click()
+  await until('the box at the chat\'s end', () =>
+    box.evaluate(el => {
+      const end = el.querySelector('.wp-chat-window .wp-chat')!.getBoundingClientRect().bottom
+      const view = el.getBoundingClientRect().top + el.clientTop + el.clientHeight
+      // at the bottom of the box's view, a margin above it unless the box ends first
+      return el.scrollTop > 0 && end <= view + 1 && end >= view - 10 ? true : null
+    }),
+  )
+  await still()
+  await becomes(() => page.evaluate(() => scrollY), pageAt, 'the page stays where it was')
   assert.deepEqual(errors, [])
 })

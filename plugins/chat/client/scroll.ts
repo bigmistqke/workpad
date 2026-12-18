@@ -17,14 +17,6 @@ export interface ScrollWindow {
 }
 
 export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollWindow) {
-  /** Grown: where the page is scrolled to with the chat's end in view, its box just above the
-   *  page's bar. */
-  const pageAtEnd = () => {
-    const end = list().parentElement!.getBoundingClientRect().bottom
-    const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
-    const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
-    return scrollY + end - innerHeight + clear
-  }
   onSettled(() => {
     win()!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
     // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only
@@ -226,5 +218,4 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       scroller.removeEventListener('scroll', remember)
     }
   })
-  return { pageAtEnd }
 }
