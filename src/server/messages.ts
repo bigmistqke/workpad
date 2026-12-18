@@ -1,10 +1,14 @@
-// A chat message renders the same as long as what it is rendered from stays: its text, where it is
-// (its page and chat, and for an agent's, the number its unnamed forms start from), the config
-// (each load renders anew) and which of the project's files are shown. Each is kept by its event's
-// id (a reader's by its text, which is all it is rendered from), so a page with a long chat
-// renders only what is new or edited; a message replaced by another goes once it is seen to be.
-// What a message's blocks read besides (a file beside the pages, the config's imports) changing
-// forgets them all (servedFileChanged, onSourceChange).
+/**
+ * Caches the rendering of chat messages, by the event's id, until what they render from changes.
+ *
+ * A chat message renders the same as long as what it is rendered from stays: its text, where it is
+ * (its page and chat, and for an agent's, the number its unnamed forms start from), the config
+ * (each load renders anew) and which of the project's files are shown. Each is kept by its event's
+ * id (a reader's by its text, which is all it is rendered from), so a page with a long chat
+ * renders only what is new or edited; a message replaced by another goes once it is seen to be.
+ * What a message's blocks read besides (a file beside the pages, the config's imports) changing
+ * forgets them all (servedFileChanged, onSourceChange).
+ */
 import path from 'node:path'
 import type { WpEvent } from '../define.ts'
 import { readEvents } from '../events.ts'

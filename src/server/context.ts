@@ -1,6 +1,10 @@
-// What every part of a project's server (src/server.ts, createServer) shares: the project, where it
-// is served, its config, and how to tell whoever listens what the server heard. Anything else a part
-// needs of another, createServer hands it by name.
+/**
+ * What every part of a project's server shares: the project, its config, and how to tell listeners.
+ *
+ * What every part of a project's server (src/server.ts, createServer) shares: the project, where it
+ * is served, its config, and how to tell whoever listens what the server heard. Anything else a part
+ * needs of another, createServer hands it by name.
+ */
 import type { Project } from '../config.ts'
 import type { LoadedConfig } from '../loader.ts'
 import type { Change } from '../define.ts'

@@ -1,15 +1,19 @@
-// An open <details>'s summary stays at the top while its content is read, below the page's header,
-// and a window's bar (.wp-window-bar; a fold's, .wp-fold, page/window.ts, is its summary) while any
-// of its window is in view: each stacked under the bars of what is around it. CSS makes them sticky
-// (base.css) at the stack they are in, `--wp-sticky-at`, and the stack is CSS variables, inherited:
-// each level (what a bar is the first of: a details, a window's fold, a finished question's box)
-// holds `--wp-sticky` for what is inside it, the stack it is in plus its bar's height, measured here
-// (a bar can take more than one line). A stack starts again in whatever scrolls by itself (a window's
-// body, a chat's messages, the dock): sticky goes by the nearest box that clips its overflow, and so
-// does this. Measured again when a details opens or closes, the window resizes, or the page updates.
-// The header's height is the page's too (--wp-nav-height). Closing a details by its title while the
-// title is stuck (its start is above the view) scrolls back to it, so the reader lands at the title,
-// not somewhere far below where the content was.
+/**
+ * Stacks open details' summaries and window bars at the top while their content is read.
+ *
+ * An open <details>'s summary stays at the top while its content is read, below the page's header,
+ * and a window's bar (.wp-window-bar; a fold's, .wp-fold, page/window.ts, is its summary) while any
+ * of its window is in view: each stacked under the bars of what is around it. CSS makes them sticky
+ * (base.css) at the stack they are in, `--wp-sticky-at`, and the stack is CSS variables, inherited:
+ * each level (what a bar is the first of: a details, a window's fold, a finished question's box)
+ * holds `--wp-sticky` for what is inside it, the stack it is in plus its bar's height, measured here
+ * (a bar can take more than one line). A stack starts again in whatever scrolls by itself (a window's
+ * body, a chat's messages, the dock): sticky goes by the nearest box that clips its overflow, and so
+ * does this. Measured again when a details opens or closes, the window resizes, or the page updates.
+ * The header's height is the page's too (--wp-nav-height). Closing a details by its title while the
+ * title is stuck (its start is above the view) scrolls back to it, so the reader lands at the title,
+ * not somewhere far below where the content was.
+ */
 
 /** A details whose summary is a title of the page: not a window's fold. */
 const TITLED = 'details:not(.wp-fold)'

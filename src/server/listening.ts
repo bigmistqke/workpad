@@ -1,6 +1,10 @@
-// Who listens: the agents waiting for answers (/api/wp/listen, listeners.ts), each with the name its
-// agent gave itself; the agents' channels and the pings that confirm them; and the listens held on
-// the pages no one follows.
+/**
+ * Keeps who listens: agents waiting for answers, their channels and pings, and unfollowed pages.
+ *
+ * Who listens: the agents waiting for answers (/api/wp/listen, listeners.ts), each with the name its
+ * agent gave itself; the agents' channels and the pings that confirm them; and the listens held on
+ * the pages no one follows.
+ */
 import crypto from 'node:crypto'
 import type { Listener, PagesSource, WpEvent } from '../define.ts'
 import { appendEvent, namesOf, readEvents } from '../events.ts'

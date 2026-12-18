@@ -1,10 +1,14 @@
-// A chat, headless (Api.chat): its messages, what of them is unread, where the reader's latest went,
-// and sending, for a plugin that draws a chat of its own, and for the chat block itself
-// (plugins/chat/client.tsx), which is one more consumer. And the box the reader writes in
-// (`composer`, `bindComposer`): Enter sends, Shift+Enter starts a new line, an input method's
-// composing is left alone, what is typed is kept as a draft until it is sent, pictures pasted or
-// dropped are uploaded and go with the message, and a message that never got there goes back in the
-// box with a toast. One implementation for the chat block's box and every plugin's.
+/**
+ * A chat without a screen: its messages, unread ones, and sending, for plugins that draw their own.
+ *
+ * A chat, headless (Api.chat): its messages, what of them is unread, where the reader's latest went,
+ * and sending, for a plugin that draws a chat of its own, and for the chat block itself
+ * (plugins/chat/client.tsx), which is one more consumer. And the box the reader writes in
+ * (`composer`, `bindComposer`): Enter sends, Shift+Enter starts a new line, an input method's
+ * composing is left alone, what is typed is kept as a draft until it is sent, pictures pasted or
+ * dropped are uploaded and go with the message, and a message that never got there goes back in the
+ * box with a toast. One implementation for the chat block's box and every plugin's.
+ */
 import type { Api, ChatHandle, ChatOptions, ComposerOptions, Delivery, Reactive, WpEvent } from '../define.ts'
 import { CHAT_MESSAGE, chatsByName, unreadIn, type ChatMessage } from '../chat-model.ts'
 import { CHAT_NEW } from '../chat-new.ts'

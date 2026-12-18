@@ -1,8 +1,12 @@
-// The shared server's overview as columns (src/pages/board.ts): every layout is on the page, a
-// column per state, a column per project and a column per label, and the reader's choice (a select) shows one.
-// The choice is the page's address (`?columns=project`, `?columns=label`), so a link keeps it; the
-// bare address shows the columns by state. It lives on <html>, outside what a live update writes
-// again, so an update never switches back.
+/**
+ * The shared server's overview in the browser: the choice of columns by state, project or label.
+ *
+ * The shared server's overview as columns (src/pages/board.ts): every layout is on the page, a
+ * column per state, a column per project and a column per label, and the reader's choice (a select) shows one.
+ * The choice is the page's address (`?columns=project`, `?columns=label`), so a link keeps it; the
+ * bare address shows the columns by state. It lives on <html>, outside what a live update writes
+ * again, so an update never switches back.
+ */
 import { setView, viewList, viewParam } from '../url.ts'
 import { storageKey } from '../base.ts'
 const VIEWS = ['state', 'project', 'label'] as const

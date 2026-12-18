@@ -1,4 +1,6 @@
-// The blocks of a project's plugins, checked and resolved into what the markdown engine uses.
+/**
+ * The blocks of a project's plugins, checked and resolved into what the markdown engine uses.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

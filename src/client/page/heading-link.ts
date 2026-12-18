@@ -1,7 +1,11 @@
-// A click on a section's number (the `1.2` hanging before one of the page's own headings) copies the
-// heading's link and puts it in the address bar, without scrolling. The number is the heading's
-// ::before (base.css), so a click on it lands on the heading itself: it is a click on the number when
-// it falls before where the heading's text starts. For a moment the number shows it was copied.
+/**
+ * Copies a heading's link when the reader clicks the section number before it.
+ *
+ * A click on a section's number (the `1.2` hanging before one of the page's own headings) copies the
+ * heading's link and puts it in the address bar, without scrolling. The number is the heading's
+ * ::before (base.css), so a click on it lands on the heading itself: it is a click on the number when
+ * it falls before where the heading's text starts. For a moment the number shows it was copied.
+ */
 
 /** The heading whose number was clicked, if the click was on one. */
 function numberOf(main: HTMLElement, e: MouseEvent): HTMLElement | null {

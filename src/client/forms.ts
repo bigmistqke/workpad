@@ -1,25 +1,29 @@
-// Named forms: workpad's one interaction primitive, in the browser. A `<form name>` without an
-// `action` (one with an action submits normally) is a question; submitting it appends an event
-// whose type is the form's name, the button its `action` and the fields its `data`. This holds on
-// every page.
-//
-// What the core does with such a form, without drawing anything:
-// - sends a submit as an event, shown at once (optimistic), and says how that went: `data-wp-state`
-//   is sending (shown, not yet confirmed), sent or failed (taken back);
-// - keeps what the reader typed until it is sent (localStorage, per page and form), across
-//   re-renders and reloads;
-// - puts the last answer back into the form, and its button in `data-wp-sent`;
-// - marks where the form stands, from the log and the listeners, with one of these attributes:
-//     data-wp-open / -pending / -received / -handled / -held / -settled / -parked: the question's
-//     state, as in status.ts. -handled has data-wp-outcome quoting the answer in one line; -held
-//     holds the reason (also on the form: `.wp-form-held`); a form settled by a chat message
-//     (`workpad append --settles`) links to it at its top (`.wp-form-settled`); -parked is written
-//     (`data-parked`) and unanswered: an idea set aside
-// and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
-//
-// How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
-// marked `data-wp-self` (or inside an element that is) keeps its own fields: no drafts and no last
-// answer are written into it, for a block's component that shows them itself.
+/**
+ * Named forms in the browser: workpad's one interaction primitive, a submit appends an event.
+ *
+ * Named forms: workpad's one interaction primitive, in the browser. A `<form name>` without an
+ * `action` (one with an action submits normally) is a question; submitting it appends an event
+ * whose type is the form's name, the button its `action` and the fields its `data`. This holds on
+ * every page.
+ *
+ * What the core does with such a form, without drawing anything:
+ * - sends a submit as an event, shown at once (optimistic), and says how that went: `data-wp-state`
+ *   is sending (shown, not yet confirmed), sent or failed (taken back);
+ * - keeps what the reader typed until it is sent (localStorage, per page and form), across
+ *   re-renders and reloads;
+ * - puts the last answer back into the form, and its button in `data-wp-sent`;
+ * - marks where the form stands, from the log and the listeners, with one of these attributes:
+ *     data-wp-open / -pending / -received / -handled / -held / -settled / -parked: the question's
+ *     state, as in status.ts. -handled has data-wp-outcome quoting the answer in one line; -held
+ *     holds the reason (also on the form: `.wp-form-held`); a form settled by a chat message
+ *     (`workpad append --settles`) links to it at its top (`.wp-form-settled`); -parked is written
+ *     (`data-parked`) and unanswered: an idea set aside
+ * and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
+ *
+ * How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
+ * marked `data-wp-self` (or inside an element that is) keeps its own fields: no drafts and no last
+ * answer are written into it, for a block's component that shows them itself.
+ */
 import type { ActionPlace, Api, FormState, FormStatus } from '../define'
 import { STATES, settleNested, settleOf, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'

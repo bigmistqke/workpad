@@ -1,8 +1,12 @@
-// The overview's chats: the chats with messages across its pages (src/conversations.ts), a column
-// of the board beside its pages, a row each, the latest active first. A row says its page, when its
-// last message came and the messages the reader hasn't read; the chat under it when it isn't the
-// page's own; then that message's first line. The whole row goes to the chat in place on its page
-// (#chat:<name>). All of them: the column scrolls.
+/**
+ * The overview's list of chats across pages, a row each, the latest active first.
+ *
+ * The overview's chats: the chats with messages across its pages (src/conversations.ts), a column
+ * of the board beside its pages, a row each, the latest active first. A row says its page, when its
+ * last message came and the messages the reader hasn't read; the chat under it when it isn't the
+ * page's own; then that message's first line. The whole row goes to the chat in place on its page
+ * (#chat:<name>). All of them: the column scrolls.
+ */
 import { html, raw } from '../html.ts'
 import { CHAT_ICON } from '../icons.ts'
 import type { IndexChat } from '../define.ts'

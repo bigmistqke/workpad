@@ -1,8 +1,12 @@
-// The shared server's overview as columns, side by side (see the overview in DESIGN.md): what goes
-// in which column, with nothing of HTML or the disk in it. Two ways to lay the same projects out:
-// a column per state (what waits for the reader, what changed lately, the rest), the pages of every
-// project mixed; or a column per project, its pages under it. Projects without pages go in neither:
-// they are folded apart, at the end.
+/**
+ * Decides what goes in which column of the shared server's overview, with no HTML or disk in it.
+ *
+ * The shared server's overview as columns, side by side (see the overview in DESIGN.md): what goes
+ * in which column, with nothing of HTML or the disk in it. Two ways to lay the same projects out:
+ * a column per state (what waits for the reader, what changed lately, the rest), the pages of every
+ * project mixed; or a column per project, its pages under it. Projects without pages go in neither:
+ * they are folded apart, at the end.
+ */
 import type { IndexPage, IndexProject, RemoteState } from '../define.ts'
 
 /** A page changed this recently, with nothing waiting on it, is active; older, quiet. */

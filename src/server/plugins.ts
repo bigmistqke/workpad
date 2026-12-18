@@ -1,6 +1,10 @@
-// The plugins: each one's setup run once per loaded config, the core's own plugin (core.ts) set up
-// apart from them, their routes in one table, and what a route gets with its request. Also the
-// server as a client of itself, which is what a plugin's PluginContext.wp is.
+/**
+ * Sets up the plugins once per loaded config, with their routes in one table.
+ *
+ * The plugins: each one's setup run once per loaded config, the core's own plugin (core.ts) set up
+ * apart from them, their routes in one table, and what a route gets with its request. Also the
+ * server as a client of itself, which is what a plugin's PluginContext.wp is.
+ */
 import type { IncomingMessage } from 'node:http'
 import type { Plugin, PluginContext, RouteContext } from '../define.ts'
 import { pluginDir, type LoadedConfig } from '../loader.ts'

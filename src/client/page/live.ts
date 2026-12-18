@@ -1,11 +1,15 @@
-// The dot at the end of the header: is the page live, and does anyone listen for its answers? Green:
-// the live channel is open and a listen covers the page (one on it or above it, or one on every
-// page). Grey: live, but nobody listens, so answers wait in the log. A ring: not connected, the
-// page may be out of date (the core reconnects and catches up). What it says on hover tells them
-// apart. Only the overview and folders have no answers: there it says only whether the page is live.
-// On a page, a click on the dot lists who listens: each by its name, else its id (`--agent`,
-// `WORKPAD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
-// session: `claude --resume <id>`).
+/**
+ * The dot at the end of the header: is the page live, and does anyone listen for its answers.
+ *
+ * The dot at the end of the header: is the page live, and does anyone listen for its answers? Green:
+ * the live channel is open and a listen covers the page (one on it or above it, or one on every
+ * page). Grey: live, but nobody listens, so answers wait in the log. A ring: not connected, the
+ * page may be out of date (the core reconnects and catches up). What it says on hover tells them
+ * apart. Only the overview and folders have no answers: there it says only whether the page is live.
+ * On a page, a click on the dot lists who listens: each by its name, else its id (`--agent`,
+ * `WORKPAD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
+ * session: `claude --resume <id>`).
+ */
 import type { Api, Listener, PageHandle } from '../../define.ts'
 import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
 

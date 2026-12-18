@@ -1,7 +1,11 @@
-// A list the reader can sort: a `<select data-wp-sort="<name>">` sorts the `ul` after its heading
-// by what each `li` carries (`data-order`, `data-updated`, `data-title`: the overview's documents).
-// The choice is in the page's address, per list (`?sort=<name>:<value>`, several comma-joined:
-// ../url.ts), and put back after a live update, which writes the list again in the server's order.
+/**
+ * Lets the reader sort a list, with the choice kept in the page's address.
+ *
+ * A list the reader can sort: a `<select data-wp-sort="<name>">` sorts the `ul` after its heading
+ * by what each `li` carries (`data-order`, `data-updated`, `data-title`: the overview's documents).
+ * The choice is in the page's address, per list (`?sort=<name>:<value>`, several comma-joined:
+ * ../url.ts), and put back after a live update, which writes the list again in the server's order.
+ */
 import { setView, viewList } from '../url.ts'
 
 /** The sorts the address names, by list: `<name>:<value>`, the value after the last `:`. */

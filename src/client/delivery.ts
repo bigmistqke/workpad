@@ -1,8 +1,12 @@
-// Where each of the reader's events for an agent went (Api.delivery): a form's answer, a chat
-// message, a comment. One rule for all of them (deliveryOf in status.ts), from the log's marks and
-// who listens on the page, kept up to date as those change and as an answer waits long enough to be
-// late. What the page draws of it (a line beside what was sent, a count in the corner) is the page's
-// and the plugins'.
+/**
+ * Tells where each of the reader's events for an agent went: received, handled, or late.
+ *
+ * Where each of the reader's events for an agent went (Api.delivery): a form's answer, a chat
+ * message, a comment. One rule for all of them (deliveryOf in status.ts), from the log's marks and
+ * who listens on the page, kept up to date as those change and as an answer waits long enough to be
+ * late. What the page draws of it (a line beside what was sent, a count in the corner) is the page's
+ * and the plugins'.
+ */
 import type { Delivery, Listener, Reactive, WpEvent } from '../define'
 import { NOT_RECEIVED_AFTER, deliveryOf, fromReader, isQuestionName } from '../status.ts'
 import { reactive } from './reactive'

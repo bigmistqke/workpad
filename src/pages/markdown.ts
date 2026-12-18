@@ -1,9 +1,11 @@
-// Markdown → HTML, with directives and fences handed to blocks.
-//
-// A block with a component becomes an island:
-//   <div class="wp-island" data-wp-island="3">fallback html</div>
-// and its props go into the `islands` map the page embeds for the client to mount.
-// A block with only server.ts html() is inlined as static HTML.
+/**
+ * Markdown → HTML, with directives and fences handed to blocks.
+ *
+ * A block with a component becomes an island:
+ *   <div class="wp-island" data-wp-island="3">fallback html</div>
+ * and its props go into the `islands` map the page embeds for the client to mount.
+ * A block with only server.ts html() is inlined as static HTML.
+ */
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { unified } from 'unified'

@@ -1,7 +1,11 @@
-// The path the page's project is served under: '' on a server of its own, `/rg/develop` under a
-// shared server (see Entries in DESIGN.md). The server says it in the page's handoff. Every request
-// the page makes, and every link it writes, starts with it; what the browser keeps (drafts, what
-// was seen) is kept per project with it, since the projects of a shared server share one origin.
+/**
+ * The path a page's project is served under, and what the browser keeps per project.
+ *
+ * The path the page's project is served under: '' on a server of its own, `/rg/develop` under a
+ * shared server (see Entries in DESIGN.md). The server says it in the page's handoff. Every request
+ * the page makes, and every link it writes, starts with it; what the browser keeps (drafts, what
+ * was seen) is kept per project with it, since the projects of a shared server share one origin.
+ */
 const handoff = (() => {
   try {
     return JSON.parse(document.getElementById('wp-page')?.textContent ?? '{}') as { base?: string }

@@ -1,7 +1,11 @@
-// A page on the server: a stored page → the HTML the reader sees. Markdown goes through remark with
-// directives and fences handed to the plugins' blocks (markdown.ts); repository files show as highlighted
-// code, folders as listings with their README on top; around all of it goes the page's frame.
-// What the page draws itself is built with `html` (../html.ts), which escapes every value.
+/**
+ * Renders a page on the server: markdown, repository files and folders, inside the page's frame.
+ *
+ * A page on the server: a stored page → the HTML the reader sees. Markdown goes through remark with
+ * directives and fences handed to the plugins' blocks (markdown.ts); repository files show as highlighted
+ * code, folders as listings with their README on top; around all of it goes the page's frame.
+ * What the page draws itself is built with `html` (../html.ts), which escapes every value.
+ */
 import { fileFilter, type FileFilter } from '../files.ts'
 import { FRONTMATTER, within } from '../site.ts'
 import fs from 'node:fs'

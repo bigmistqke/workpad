@@ -1,10 +1,14 @@
-// The browser's files, served at /_/file/<absolute path>, and only these: the files the core names
-// (its page module and styles, the project's stylesheet), and what is inside a plugin's public folder
-// (public.ts): its client modules, styles, images, fonts. Nothing else of a plugin, and nothing
-// beside its public folder: not its server code, not the project's token, log or config. TypeScript
-// there is served with its types stripped (Node's own type stripping, as for server code: erasable
-// syntax only, positions kept). The folders of what is served are watched from then on. Also the
-// stamps a page gets over what the browser runs and how it looks.
+/**
+ * Serves the browser's files at /_/file/…, and only the ones the core and plugins name.
+ *
+ * The browser's files, served at /_/file/<absolute path>, and only these: the files the core names
+ * (its page module and styles, the project's stylesheet), and what is inside a plugin's public folder
+ * (public.ts): its client modules, styles, images, fonts. Nothing else of a plugin, and nothing
+ * beside its public folder: not its server code, not the project's token, log or config. TypeScript
+ * there is served with its types stripped (Node's own type stripping, as for server code: erasable
+ * syntax only, positions kept). The folders of what is served are watched from then on. Also the
+ * stamps a page gets over what the browser runs and how it looks.
+ */
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import { stripTypeScriptTypes } from 'node:module'

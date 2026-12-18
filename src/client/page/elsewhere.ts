@@ -1,8 +1,12 @@
-// What waits for the reader on other pages: a menu in the page's header, there only while another
-// page has a question they haven't answered or a message from the agent they haven't read. It
-// lists those pages, each with how many; a click goes to the first of them on the page, by its own
-// anchor (`#form:<name>`, `#message:<id>`: the server's FirstAnchors). This page's own are in its
-// corner, not here.
+/**
+ * A menu in the page's header for what waits for the reader on other pages.
+ *
+ * What waits for the reader on other pages: a menu in the page's header, there only while another
+ * page has a question they haven't answered or a message from the agent they haven't read. It
+ * lists those pages, each with how many; a click goes to the first of them on the page, by its own
+ * anchor (`#form:<name>`, `#message:<id>`: the server's FirstAnchors). This page's own are in its
+ * corner, not here.
+ */
 import type { Api, FirstAnchors, PageHandle, PageStatus } from '../../define.ts'
 import { firstAnchors } from '../../status.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../../icons.ts'

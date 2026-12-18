@@ -1,7 +1,11 @@
-// Messages written in markdown (comments, chat messages), as HTML: rendered on the server like a
-// page (code fences highlighted, `#12` linked), without raw HTML or directives (api.markdown). The
-// texts asked for at once go in one request; each text is rendered once, then cached. A
-// stylesheet a message needs (the code block's) is linked once it is first used.
+/**
+ * Renders messages written in markdown (comments, chat messages) as HTML, through the server.
+ *
+ * Messages written in markdown (comments, chat messages), as HTML: rendered on the server like a
+ * page (code fences highlighted, `#12` linked), without raw HTML or directives (api.markdown). The
+ * texts asked for at once go in one request; each text is rendered once, then cached. A
+ * stylesheet a message needs (the code block's) is linked once it is first used.
+ */
 import { url } from './base.ts'
 
 const cache = new Map<string, Promise<string>>()

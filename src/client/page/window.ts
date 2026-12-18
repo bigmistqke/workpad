@@ -1,18 +1,22 @@
-// A window (src/pages/window.ts: the iframe block, `:::window`, any block that draws one) filling the
-// browser window, and back: its header's button, or Esc. Which one is kept across the page's
-// updates by its place among the page's windows.
-//
-// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar, the summary of
-// a <details> (.wp-fold): the browser folds what it holds and opens it for Find-in-page and a link's
-// #fragment. The chevron, the bar's empty part or its title folds and unfolds it; a parked form
-// (data-wp-parked) starts folded. The bar's other controls keep their meaning, as does a bar with a
-// fold already: a docked chat's (plugins/dock), a chat opened under a finished question (waiting.ts
-// folds it back). A decided question (data-wp-decided) folds to its card (waiting.ts) instead, but
-// which one the reader unfolded is kept here (`decidedOpen`).
-// Folding only hides: a folded open form still waits, a folded chat still counts its unread messages.
-// What is folded is the reader's, kept in the address (`?fold=`) by window (`form:<name>`,
-// `chat:<name>`, `decided:<name>`); a fold the browser opened itself counts as the reader's unfold.
-// Going to a window (☰, the pills, a link) unfolds it and what holds it (`unfoldTo`).
+/**
+ * Fills the browser window with a window and puts it back again.
+ *
+ * A window (src/pages/window.ts: the iframe block, `:::window`, any block that draws one) filling the
+ * browser window, and back: its header's button, or Esc. Which one is kept across the page's
+ * updates by its place among the page's windows.
+ *
+ * An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar, the summary of
+ * a <details> (.wp-fold): the browser folds what it holds and opens it for Find-in-page and a link's
+ * #fragment. The chevron, the bar's empty part or its title folds and unfolds it; a parked form
+ * (data-wp-parked) starts folded. The bar's other controls keep their meaning, as does a bar with a
+ * fold already: a docked chat's (plugins/dock), a chat opened under a finished question (waiting.ts
+ * folds it back). A decided question (data-wp-decided) folds to its card (waiting.ts) instead, but
+ * which one the reader unfolded is kept here (`decidedOpen`).
+ * Folding only hides: a folded open form still waits, a folded chat still counts its unread messages.
+ * What is folded is the reader's, kept in the address (`?fold=`) by window (`form:<name>`,
+ * `chat:<name>`, `decided:<name>`); a fold the browser opened itself counts as the reader's unfold.
+ * Going to a window (☰, the pills, a link) unfolds it and what holds it (`unfoldTo`).
+ */
 import type { Api } from '../../define.ts'
 import { setAttr } from '../dom'
 import { setView, viewList } from '../url'

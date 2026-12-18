@@ -1,7 +1,11 @@
-// Writes that change only what differs. A write of the value an element already has is still a
-// mutation (observers see it, the browser lays out again, and an assistive technology may say it
-// again), and for `hidden` a visible collapse and expand: so after a page update, which sets
-// everything again, the page writes through these and leaves what is right alone.
+/**
+ * Writes to the page that change only what differs, so unchanged values cause no mutation.
+ *
+ * Writes that change only what differs. A write of the value an element already has is still a
+ * mutation (observers see it, the browser lays out again, and an assistive technology may say it
+ * again), and for `hidden` a visible collapse and expand: so after a page update, which sets
+ * everything again, the page writes through these and leaves what is right alone.
+ */
 
 /** Set an attribute (`null`/`false` removes it, `true` sets it empty), only when it differs. */
 export function setAttr(el: Element, name: string, value: string | boolean | null) {

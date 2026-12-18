@@ -1,6 +1,10 @@
-// File watching: what in the project folder the server watches (setFiles, by its config's `files`),
-// the folders of the pages it serves, the files a config or a plugin is made of, and the engine's own
-// when it runs from source. A change is told on (live.ts), or reloads the config.
+/**
+ * Watches the project's files, the pages' folders and the engine's own, and tells what changed.
+ *
+ * File watching: what in the project folder the server watches (setFiles, by its config's `files`),
+ * the folders of the pages it serves, the files a config or a plugin is made of, and the engine's own
+ * when it runs from source. A change is told on (live.ts), or reloads the config.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { engineChanged } from '../load.ts'

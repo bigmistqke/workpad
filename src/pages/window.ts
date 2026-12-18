@@ -1,8 +1,12 @@
-// A window around a block: a header with its label (or an address), the buttons other plugins offer
-// on it (`.wp-window-buttons`: src/client/page/window-buttons.ts), a button that opens what it
-// shows on its own (an address, an image), and one that fills the browser window with it (the page
-// does that: src/client/page/window.ts; the same button, or Esc, puts it back). The iframe block
-// is one around a page, `:::window` one around any markdown; any block can draw one.
+/**
+ * Draws the window around a block: its header, buttons and fill-the-browser button.
+ *
+ * A window around a block: a header with its label (or an address), the buttons other plugins offer
+ * on it (`.wp-window-buttons`: src/client/page/window-buttons.ts), a button that opens what it
+ * shows on its own (an address, an image), and one that fills the browser window with it (the page
+ * does that: src/client/page/window.ts; the same button, or Esc, puts it back). The iframe block
+ * is one around a page, `:::window` one around any markdown; any block can draw one.
+ */
 import { html, raw, type Html } from '../html.ts'
 
 // the header's buttons, as icons

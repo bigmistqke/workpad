@@ -1,12 +1,16 @@
-// New-content tracking. A top-level block of the page is "new" when its content was not on the
-// page last time the reader saw it: since the previous live update, or since their previous
-// visit. What they saw is in the log: each top-level block carries its version (`data-wp-version`,
-// its anchor and a hash of its markdown: src/set.ts versionsOf), and the page flags the versions the
-// reader has seen `seen` (api.flag: a `workpad:flag` event); the server lists those changed since
-// as waiting for them (status.ts, api.attention), and those are new on a visit. New blocks get
-// .wp-new (a bar on their left; a card's own left edge) until they have been in view for a moment
-// with the tab visible. A pill in the page's bar (bottom right) goes from one unseen block to the
-// next (cycle.ts); the tab's title counts them (the runtime, from the list).
+/**
+ * Marks blocks of the page that are new since the reader last saw them.
+ *
+ * New-content tracking. A top-level block of the page is "new" when its content was not on the
+ * page last time the reader saw it: since the previous live update, or since their previous
+ * visit. What they saw is in the log: each top-level block carries its version (`data-wp-version`,
+ * its anchor and a hash of its markdown: src/set.ts versionsOf), and the page flags the versions the
+ * reader has seen `seen` (api.flag: a `workpad:flag` event); the server lists those changed since
+ * as waiting for them (status.ts, api.attention), and those are new on a visit. New blocks get
+ * .wp-new (a bar on their left; a card's own left edge) until they have been in view for a moment
+ * with the tab visible. A pill in the page's bar (bottom right) goes from one unseen block to the
+ * next (cycle.ts); the tab's title counts them (the runtime, from the list).
+ */
 
 import { html } from '../../html.ts'
 import type { Api } from '../../define.ts'

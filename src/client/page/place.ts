@@ -1,20 +1,24 @@
-// The reader's place stays where it is on screen, whatever changes around it: a page update, a chat
-// message drawn by its island above them, a block's markdown or diagram drawn after it showed. The
-// place is one element: the field the reader is typing in, if any, else the innermost element at the
-// middle of the view (below the header), where the reader reads: a change between the top of the view
-// and there moves the top instead, never what they are reading. Whenever anything on the page changes or resizes and it moved
-// without the reader scrolling, the page scrolls by as much. The reader's own scrolling sets the
-// new place. At the very top of the page there is no place to keep: what comes in above shows.
-//
-// What the reader is on comes before the top of the view: the field they type in, or the control
-// they last used (a radio they clicked in the form they answer, which WebKit doesn't focus), while
-// it is in view. Otherwise a form answered above them would be the place, and what changes in it (a
-// reply in its chat, it folding) would move the form they are in.
-//
-// This is the browser's scroll anchoring, done by the page: WebKit has none, and Chromium's loses its
-// anchor when an update replaces elements, so the browser's own is turned off to keep the two from
-// both correcting. A page update replaces the blocks it changed; the place in one is found again in
-// its new render, by where it was in the block (see `beforeUpdate`).
+/**
+ * Keeps the reader's place on screen steady while the page changes around it.
+ *
+ * The reader's place stays where it is on screen, whatever changes around it: a page update, a chat
+ * message drawn by its island above them, a block's markdown or diagram drawn after it showed. The
+ * place is one element: the field the reader is typing in, if any, else the innermost element at the
+ * middle of the view (below the header), where the reader reads: a change between the top of the view
+ * and there moves the top instead, never what they are reading. Whenever anything on the page changes or resizes and it moved
+ * without the reader scrolling, the page scrolls by as much. The reader's own scrolling sets the
+ * new place. At the very top of the page there is no place to keep: what comes in above shows.
+ *
+ * What the reader is on comes before the top of the view: the field they type in, or the control
+ * they last used (a radio they clicked in the form they answer, which WebKit doesn't focus), while
+ * it is in view. Otherwise a form answered above them would be the place, and what changes in it (a
+ * reply in its chat, it folding) would move the form they are in.
+ *
+ * This is the browser's scroll anchoring, done by the page: WebKit has none, and Chromium's loses its
+ * anchor when an update replaces elements, so the browser's own is turned off to keep the two from
+ * both correcting. A page update replaces the blocks it changed; the place in one is found again in
+ * its new render, by where it was in the block (see `beforeUpdate`).
+ */
 
 import { signature } from './fresh'
 import { LATE, PLACE_KEY, reloaded } from '../scroll'

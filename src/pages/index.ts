@@ -1,6 +1,10 @@
-// Markdown pages: how the core turns a stored page into what the reader sees, with the blocks the
-// project's plugins bring (`:::name`, `::name`, `:name`, ```` ```name ````). The loader makes one per
-// loaded config (see loader.ts); the server renders with it.
+/**
+ * Turns a stored markdown page into what the reader sees, with the blocks the plugins bring.
+ *
+ * Markdown pages: how the core turns a stored page into what the reader sees, with the blocks the
+ * project's plugins bring (`:::name`, `::name`, `:name`, ```` ```name ````). The loader makes one per
+ * loaded config (see loader.ts); the server renders with it.
+ */
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
 import {
   createAgentMessageRender,

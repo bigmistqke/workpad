@@ -1,5 +1,9 @@
-// How long ago something happened, as the page says it beside it ("5m ago"): written into each
-// `<time data-ts>` as time passes (main.ts), and by what draws one (waiting.ts).
+/**
+ * Writes how long ago something happened ("5m ago") into the page's time elements.
+ *
+ * How long ago something happened, as the page says it beside it ("5m ago"): written into each
+ * `<time data-ts>` as time passes (main.ts), and by what draws one (waiting.ts).
+ */
 
 /** `ts` (ms) as the page says it: just now, 40s ago, 5m ago, 2h ago, else its date. */
 export function ago(ts: number) {

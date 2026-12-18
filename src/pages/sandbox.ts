@@ -1,13 +1,17 @@
-// HTML documents a block shows in a frame, each at an address of its own (BaseContext.sandboxUrl):
-// a sketch (plugins/iframe). Served at `<base>/_/sandbox/<hash>.html` with a sandbox in their own
-// Content-Security-Policy, so their scripts run without any origin: they reach nothing of the page
-// (its document, its cookies, the project's token) nor of another project, also when opened on their
-// own, outside the frame. A frame's `srcdoc` would take on the page's own policy, which runs no
-// inline script (src/document.ts), so a sketch's scripts would not run there.
-//
-// Kept in memory by the hash of their content, as the pages render them: the last KEPT of them, so
-// a page open long ago shows them again once it renders again (a reload). A build writes them as
-// files beside its pages instead (src/build.ts).
+/**
+ * Serves the HTML documents a block shows in a frame, each at its own address with a sandbox policy.
+ *
+ * HTML documents a block shows in a frame, each at an address of its own (BaseContext.sandboxUrl):
+ * a sketch (plugins/iframe). Served at `<base>/_/sandbox/<hash>.html` with a sandbox in their own
+ * Content-Security-Policy, so their scripts run without any origin: they reach nothing of the page
+ * (its document, its cookies, the project's token) nor of another project, also when opened on their
+ * own, outside the frame. A frame's `srcdoc` would take on the page's own policy, which runs no
+ * inline script (src/document.ts), so a sketch's scripts would not run there.
+ *
+ * Kept in memory by the hash of their content, as the pages render them: the last KEPT of them, so
+ * a page open long ago shows them again once it renders again (a reload). A build writes them as
+ * files beside its pages instead (src/build.ts).
+ */
 import crypto from 'node:crypto'
 
 /** What a document served here may do: scripts, popups and forms, never an origin (no allow-same-origin). */

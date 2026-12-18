@@ -1,20 +1,24 @@
-// An agent shows the reader a place on the page (`workpad scroll <page> <where>`): the live
-// channel says where, and the page goes there. `where` is, in this order: a heading whose text it
-// is (or, failing that, contains), a form of that name, an element with that id, or the first text
-// that contains it. A <details> around it opens; it is scrolled to just below the header and the
-// titles of open details that stick above it, and lit up a moment, so the eye finds it.
-//
-// A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
-// (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
-// `#details:…`, `#message:<id>`; in a slot beside the content, a comment's thread `#comment:<id>`),
-// and what hides it shows it (`reveal`). What a plugin hides is
-// hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
-// Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
-// The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
-// page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
-// popover: the docked chat, plugins/dock) is drawn whatever hides its place: only what hides it
-// inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
-// after the page (a chat's messages) is waited for a moment. Ids starting `wp-` are the page's own and left alone.
+/**
+ * Scrolls the page to the place an agent showed with `workpad scroll`.
+ *
+ * An agent shows the reader a place on the page (`workpad scroll <page> <where>`): the live
+ * channel says where, and the page goes there. `where` is, in this order: a heading whose text it
+ * is (or, failing that, contains), a form of that name, an element with that id, or the first text
+ * that contains it. A <details> around it opens; it is scrolled to just below the header and the
+ * titles of open details that stick above it, and lit up a moment, so the eye finds it.
+ *
+ * A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
+ * (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
+ * `#details:…`, `#message:<id>`; in a slot beside the content, a comment's thread `#comment:<id>`),
+ * and what hides it shows it (`reveal`). What a plugin hides is
+ * hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
+ * Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
+ * The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
+ * page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
+ * popover: the docked chat, plugins/dock) is drawn whatever hides its place: only what hides it
+ * inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
+ * after the page (a chat's messages) is waited for a moment. Ids starting `wp-` are the page's own and left alone.
+ */
 
 import { ofPage, untilFound } from './dom'
 

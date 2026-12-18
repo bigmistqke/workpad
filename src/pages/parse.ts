@@ -1,6 +1,10 @@
-// Markdown → its tree (mdast), and what is read off a tree without rendering it: the part of the
-// markdown pipeline (markdown.ts) that runs in the browser too, so it imports nothing of Node. A
-// plugin's browser code that reads markdown (a task list's plan, plugins/task) parses with it.
+/**
+ * Parses markdown into its tree and reads facts off it, with nothing of Node in it.
+ *
+ * Markdown → its tree (mdast), and what is read off a tree without rendering it: the part of the
+ * markdown pipeline (markdown.ts) that runs in the browser too, so it imports nothing of Node. A
+ * plugin's browser code that reads markdown (a task list's plan, plugins/task) parses with it.
+ */
 import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkGfm from 'remark-gfm'

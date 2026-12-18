@@ -1,19 +1,23 @@
-// A window's buttons from elsewhere: a plugin that offers an action on other plugins' windows (the
-// dock's ↘, plugins/dock/buttons.ts) renders its button once on the page, as a template:
-//
-//   <template data-wp-window-button for="[data-wp-dockable]">
-//     <button type="button" class="wp-window-button" command="--dock" commandfor>…</button>
-//   </template>
-//
-// and the page copies its content into the button area of the bar (`.wp-window-buttons`) of every
-// window that matches `for`, a CSS selector on the window itself. In each copy, every `commandfor`
-// is set to the window's id (one is given to a window without), so a press on the button sends its
-// command to that window (HTML's invoker commands: a `command` event on the window, its `source`
-// the button). A window that stops matching loses its copy at the next pass, and one that starts gets it.
-//
-// Copied in the browser: the windows that take buttons today are islands the browser draws (a chat),
-// which the server never sees. As each window appears (a mutation anywhere on the page) and after
-// every patch of the page. What the buttons do is the plugin's; this knows only templates and bars.
+/**
+ * Copies window buttons that plugins offer into the bars of the windows they apply to.
+ *
+ * A window's buttons from elsewhere: a plugin that offers an action on other plugins' windows (the
+ * dock's ↘, plugins/dock/buttons.ts) renders its button once on the page, as a template:
+ *
+ *   <template data-wp-window-button for="[data-wp-dockable]">
+ *     <button type="button" class="wp-window-button" command="--dock" commandfor>…</button>
+ *   </template>
+ *
+ * and the page copies its content into the button area of the bar (`.wp-window-buttons`) of every
+ * window that matches `for`, a CSS selector on the window itself. In each copy, every `commandfor`
+ * is set to the window's id (one is given to a window without), so a press on the button sends its
+ * command to that window (HTML's invoker commands: a `command` event on the window, its `source`
+ * the button). A window that stops matching loses its copy at the next pass, and one that starts gets it.
+ *
+ * Copied in the browser: the windows that take buttons today are islands the browser draws (a chat),
+ * which the server never sees. As each window appears (a mutation anywhere on the page) and after
+ * every patch of the page. What the buttons do is the plugin's; this knows only templates and bars.
+ */
 import type { Api } from '../../define.ts'
 
 const TEMPLATES = 'template[data-wp-window-button][for]'

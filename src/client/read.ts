@@ -1,11 +1,15 @@
-// What waits for the reader on the page (PageStatus.attention: its open questions, the agent's
-// messages unread, its blocks changed since the reader saw them), as the server last sent it, with
-// what the reader did here since taken off at once (an answer, a settle, a flag), so the page never
-// waits on the server to show it. And the flags the page sets: an element marked
-// `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads its message once
-// it has been mostly in view (most of it on screen, or filling most of the window) while the tab is
-// visible, and page/fresh.ts flags the blocks the reader saw. Flags are sent together, a moment
-// later, as one `workpad:flag` event.
+/**
+ * Tracks what waits for the reader on the page, with the reader's own actions applied at once.
+ *
+ * What waits for the reader on the page (PageStatus.attention: its open questions, the agent's
+ * messages unread, its blocks changed since the reader saw them), as the server last sent it, with
+ * what the reader did here since taken off at once (an answer, a settle, a flag), so the page never
+ * waits on the server to show it. And the flags the page sets: an element marked
+ * `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads its message once
+ * it has been mostly in view (most of it on screen, or filling most of the window) while the tab is
+ * visible, and page/fresh.ts flags the blocks the reader saw. Flags are sent together, a moment
+ * later, as one `workpad:flag` event.
+ */
 import type { AttentionItem, WpEvent } from '../define.ts'
 import { FLAG, READER_SETTLE, flagged, fromReader, isQuestionName, isVersion, type Flag } from '../status.ts'
 

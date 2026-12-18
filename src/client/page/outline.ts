@@ -1,26 +1,30 @@
-// ☰ in the page's bar (bar.ts) opens the page's table of contents above it, numbered as the page is
-// (base.css counts the page's own headings): a line per `##` and `###`, its number (2, 2.1) in a
-// column of its own and its text in the page's serif, a `##` in the strong weight. Under a heading,
-// a line per question (a form) and per chat that is not a question's own, muted, starting where the
-// heading's text starts. A question's own chat is on the question's line: its unread as a pill, or
-// how many messages it holds. At a line's end, flush with the panel's edge, the page's pills: a
-// unread messages; before a question's title a little box: empty while it waits (its row bright), ticked once decided. The page's own chat last. The
-// section the reader is reading is lit at the panel's left edge, following the scroll
-// while the panel is open.
-//
-// At its foot, All | Questions & chats | Needs you: All, every heading; Questions & chats, only the
-// headings that hold a question or a chat, and those; Needs you (the default), only what waits for
-// the reader (an open question, unread messages) and its headings. Which one is the reader's, kept
-// in this browser.
-//
-// A heading's line goes to the heading. A question's line goes to the question (as the bar's pill
-// does: waiting.ts jumpToWaiting); its chat's count, and a chat's line, to the chat, open in place (a
-// finished question opens again around it), the messages they came for marked. A docked chat's
-// line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
-// back, as the chat's own ↘ on the page does: it is a button that sends `--dock` to the chat's window
-// (plugins/dock takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
-// panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
-// Opened after the docked chat, which is a popover too (plugins/dock), it is drawn above it.
+/**
+ * The page's table of contents panel, opened from the bar, with its questions and chats.
+ *
+ * ☰ in the page's bar (bar.ts) opens the page's table of contents above it, numbered as the page is
+ * (base.css counts the page's own headings): a line per `##` and `###`, its number (2, 2.1) in a
+ * column of its own and its text in the page's serif, a `##` in the strong weight. Under a heading,
+ * a line per question (a form) and per chat that is not a question's own, muted, starting where the
+ * heading's text starts. A question's own chat is on the question's line: its unread as a pill, or
+ * how many messages it holds. At a line's end, flush with the panel's edge, the page's pills: a
+ * unread messages; before a question's title a little box: empty while it waits (its row bright), ticked once decided. The page's own chat last. The
+ * section the reader is reading is lit at the panel's left edge, following the scroll
+ * while the panel is open.
+ *
+ * At its foot, All | Questions & chats | Needs you: All, every heading; Questions & chats, only the
+ * headings that hold a question or a chat, and those; Needs you (the default), only what waits for
+ * the reader (an open question, unread messages) and its headings. Which one is the reader's, kept
+ * in this browser.
+ *
+ * A heading's line goes to the heading. A question's line goes to the question (as the bar's pill
+ * does: waiting.ts jumpToWaiting); its chat's count, and a chat's line, to the chat, open in place (a
+ * finished question opens again around it), the messages they came for marked. A docked chat's
+ * line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
+ * back, as the chat's own ↘ on the page does: it is a button that sends `--dock` to the chat's window
+ * (plugins/dock takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
+ * panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
+ * Opened after the docked chat, which is a popover too (plugins/dock), it is drawn above it.
+ */
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { BOX_ICON, CHAT_ICON, QUESTION_ICON } from '../../icons.ts'

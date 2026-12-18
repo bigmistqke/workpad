@@ -1,6 +1,10 @@
-// The API onto the project's state (state.ts, guide/api.md): the lists it answers with, the stream
-// of its log, the page an id names now, and its writes (a page, a move, a form's state, handled
-// events, an event the browser appends), each a route of the core's plugin (core.ts).
+/**
+ * The core's API routes onto the project's state: lists, the log stream, pages and writes.
+ *
+ * The API onto the project's state (state.ts, guide/api.md): the lists it answers with, the stream
+ * of its log, the page an id names now, and its writes (a page, a move, a form's state, handled
+ * events, an event the browser appends), each a route of the core's plugin (core.ts).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Listener, PagesSource, WpEvent } from '../define.ts'

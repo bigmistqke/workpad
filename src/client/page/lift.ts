@@ -1,9 +1,13 @@
-// What the toasts (client/toast.ts, document.ts CORNER_STYLE) sit above: while the docked window or
-// ☰'s panel is open above the bar, each says how far its top edge is from the window's bottom, in a
-// custom property on :root (`--wp-dock-top`, `--wp-outline-top`), and the toasts' stylesheet lifts
-// their stack over the higher of the two. Closed, the property is gone and the stack is at the bottom.
-// A ResizeObserver keeps it right while the panel grows or shrinks (a message comes in, the window
-// resizes); the panel's bottom is fixed, so its top moves only when its size does.
+/**
+ * Tells the toasts how far the docked window or outline panel reaches up, so they sit above it.
+ *
+ * What the toasts (client/toast.ts, document.ts CORNER_STYLE) sit above: while the docked window or
+ * ☰'s panel is open above the bar, each says how far its top edge is from the window's bottom, in a
+ * custom property on :root (`--wp-dock-top`, `--wp-outline-top`), and the toasts' stylesheet lifts
+ * their stack over the higher of the two. Closed, the property is gone and the stack is at the bottom.
+ * A ResizeObserver keeps it right while the panel grows or shrinks (a message comes in, the window
+ * resizes); the panel's bottom is fixed, so its top moves only when its size does.
+ */
 
 /**
  * Publish how far a panel's top edge is above the window's bottom, as `property`, while it is shown.

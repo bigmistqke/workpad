@@ -1,10 +1,14 @@
-// A pill in the page's bar at the bottom right (bar.ts) for one kind of thing that waits (open
-// questions, unread, not received, new): its icon (or, without one, its name) and how many there
-// are, as the overview's rows say it (base.css .wp-count-pill). Once the reader went to one, and
-// while they stay there, the number says where they are among them ("2/5"); its title and what a
-// screen reader hears say both ("open questions: 5, at 2"). A click goes to the next, a shift-click
-// to the one before, round at either end. What the list is, top to bottom, and how to go to one,
-// are the caller's.
+/**
+ * A pill in the page's bar for one kind of waiting thing, which steps through them on a click.
+ *
+ * A pill in the page's bar at the bottom right (bar.ts) for one kind of thing that waits (open
+ * questions, unread, not received, new): its icon (or, without one, its name) and how many there
+ * are, as the overview's rows say it (base.css .wp-count-pill). Once the reader went to one, and
+ * while they stay there, the number says where they are among them ("2/5"); its title and what a
+ * screen reader hears say both ("open questions: 5, at 2"). A click goes to the next, a shift-click
+ * to the one before, round at either end. What the list is, top to bottom, and how to go to one,
+ * are the caller's.
+ */
 import { CLOSE_ICON } from '../../icons.ts'
 import { bottomBar } from './bar'
 import { viewBottom } from './view'

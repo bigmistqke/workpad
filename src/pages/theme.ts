@@ -1,11 +1,15 @@
-// Workpad's own stylesheets that HTML in a page can link as `@workpad/<name>` (a sketch in an
-// iframe block): served at `<base>/_/<name>` without the project's token, as pages are (a sandboxed
-// frame asks from no origin, with no cookie), and written beside a build's pages.
-//
-//   theme.css   the page's look and nothing more: base.css's :root variables, each a light-dark()
-//               pair under `color-scheme: light dark`, and its background, colour and font on html
-//               and body. Light or dark follows the system: a frame doesn't see the page's toggle.
-//   base.css    the page's whole base stylesheet: its buttons, inputs, tables and type too
+/**
+ * Serves workpad's own stylesheets that HTML in a page can link as `@workpad/<name>`.
+ *
+ * Workpad's own stylesheets that HTML in a page can link as `@workpad/<name>` (a sketch in an
+ * iframe block): served at `<base>/_/<name>` without the project's token, as pages are (a sandboxed
+ * frame asks from no origin, with no cookie), and written beside a build's pages.
+ *
+ *   theme.css   the page's look and nothing more: base.css's :root variables, each a light-dark()
+ *               pair under `color-scheme: light dark`, and its background, colour and font on html
+ *               and body. Light or dark follows the system: a frame doesn't see the page's toggle.
+ *   base.css    the page's whole base stylesheet: its buttons, inputs, tables and type too
+ */
 import fs from 'node:fs'
 import { packagePath } from '../package.ts'
 

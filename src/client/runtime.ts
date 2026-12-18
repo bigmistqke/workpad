@@ -1,6 +1,10 @@
-// The core in the browser: the page's events, the live channel, and handing the page to the page
-// module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
-// to load, the page is its raw text: the server's HTML, replaced when it changes.
+/**
+ * The core in the browser: the page's events, the live channel, and handing over to the page module.
+ *
+ * The core in the browser: the page's events, the live channel, and handing the page to the page
+ * module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
+ * to load, the page is its raw text: the server's HTML, replaced when it changes.
+ */
 import type { ActionPlace, Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'

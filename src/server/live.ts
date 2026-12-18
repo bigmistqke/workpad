@@ -1,7 +1,10 @@
-// Live changes: which tabs show which page, and what changed told to them (ServerContext.tell). The
-// core's live channel (live.ts) says which page a tab shows with `follow`: the page's folder is
-// watched from then on (watching.ts), and the tabs counted (what `workpad scroll` and `workpad new`
-// say they reached). A page, the log or a served file changing is told here.
+/**
+ * Live changes: which tabs show which page, and what changed told to them (ServerContext.tell).
+ *
+ * The core's live channel (live.ts) says which page a tab shows with `follow`: the page's folder is
+ * watched from then on (watching.ts), and the tabs counted (what `workpad scroll` and `workpad new`
+ * say they reached). A page, the log or a served file changing is told here.
+ */
 import fs from 'node:fs'
 import type { WpEvent } from '../define.ts'
 import { readEvents } from '../events.ts'

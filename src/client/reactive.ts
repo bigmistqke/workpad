@@ -1,5 +1,9 @@
-// The api's changing values (Reactive in define.ts): a function for what it is now, `.on` to hear
-// each change. Whoever owns the value calls `notify()` after it changed.
+/**
+ * The api's changing values: a function for what it is now, and `.on` to hear each change.
+ *
+ * The api's changing values (Reactive in define.ts): a function for what it is now, `.on` to hear
+ * each change. Whoever owns the value calls `notify()` after it changed.
+ */
 import type { Reactive } from '../define.ts'
 
 export function reactive<T>(get: () => T): Reactive<T> & { notify(): void } {

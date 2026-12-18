@@ -1,6 +1,10 @@
-// The server over HTTP: a request answered (a page, the browser's files, the API and the plugins'
-// routes, the token's cookie), what a page id resolves to, the page as served with what the plugins
-// add, and an upgrade to a plugin route's WebSocket (the core's live channel among them).
+/**
+ * Answers requests over HTTP: pages, the browser's files, the API, plugin routes and upgrades.
+ *
+ * The server over HTTP: a request answered (a page, the browser's files, the API and the plugins'
+ * routes, the token's cookie), what a page id resolves to, the page as served with what the plugins
+ * add, and an upgrade to a plugin route's WebSocket (the core's live channel among them).
+ */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import fs from 'node:fs'

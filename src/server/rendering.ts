@@ -1,6 +1,10 @@
-// Rendering: a stored page rendered as markdown with the plugins' blocks (or as raw text when the
-// config fails to load), what each page asks (its questions, title, labels: kept while its file and
-// the config stay as they are), and the project's status made from them (status.ts).
+/**
+ * Renders stored pages with the plugins' blocks, and makes the project's status from them.
+ *
+ * Rendering: a stored page rendered as markdown with the plugins' blocks (or as raw text when the
+ * config fails to load), what each page asks (its questions, title, labels: kept while its file and
+ * the config stay as they are), and the project's status made from them (status.ts).
+ */
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import path from 'node:path'
