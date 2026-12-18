@@ -147,6 +147,11 @@ details.wp-task-log > summary {
   margin: 0 0 var(--space-sm, 6px);
   padding-left: 1.2em;
 }
+/* a label with only its name (a list follows) sits as close to what it names as "Next" does its words */
+.wp-task-reflection > p:has(+ ul),
+.wp-task-reflection > p:has(+ ol) {
+  margin-bottom: 0;
+}
 .wp-task-reflection > p > strong:first-child {
   position: static;
   display: block;
