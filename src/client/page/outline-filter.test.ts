@@ -35,8 +35,8 @@ test('Chats: chats and comments, the page’s chat under no heading; its toggles
   assert.deepEqual(names('chats', { chats: false, comments: false }), [])
 })
 
-test('Needs You: what waits, a dangling one too, under no heading', () => {
-  assert.deepEqual(names('needs'), ['Plan', 'pick', 'Details', '“a passage”', 'gone chat'])
+test('Needs You: what waits, not what dangles even when it waits', () => {
+  assert.deepEqual(names('needs'), ['Plan', 'pick', 'Details', '“a passage”'])
 })
 
 test('Dangling: only what is no longer on the page', () => {

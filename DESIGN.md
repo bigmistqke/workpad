@@ -1970,8 +1970,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    starting where the heading's text starts (the numbers pay for the
    indent, so a title loses nothing to it), its icon before it: a
    question's box, a chat's bubble, a comment's bubble with two lines;
-   in the accent while it waits for the reader, dashed when what it was on
-   is gone, and no counts. A question's own chat is a bubble at its line's
+   in the accent while it waits for the reader, and no counts. A question's own chat is a bubble at its line's
    end. ↘ on hover in a column of its own, and the page's own chat last
    after a gap. The section being read is lit at the panel's left edge,
    following the scroll. At its foot, one row, **All · Forms · Chats ·
@@ -1979,7 +1978,8 @@ interface above; in the browser, the page module (`src/client/page/`).
    questions; the chats and comments (two icon toggles above the lines
    hide either kind); only what waits (the default, a dot on it while
    something does); what is no longer on the page (there only while
-   something is). The headings above what a filter keeps go with it. The
+   something is, and only there: not under Needs You, though the bar's
+   pills count its unread). The headings above what a filter keeps go with it. The
    choice and the toggles are kept in localStorage. A heading's line goes to the heading; a
    question's to the question (as a pill does), a chat's to the chat open
    in place (a finished question's chat opened under it) with its unread

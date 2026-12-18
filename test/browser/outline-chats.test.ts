@@ -180,7 +180,7 @@ test(
     )
     await show(page, 'dangling')
     await becomes(() => lines(page), ['  chat old (gone)', '  comment “passage that will go” (gone)'])
-    // its icon dashed
+    // its icon the ordinary one, not dashed
     await becomes(
       () =>
         page.evaluate(
@@ -189,8 +189,13 @@ test(
               p => getComputedStyle(p).strokeDasharray,
             )[0],
         ),
-      '2px, 2px',
+      'none',
     )
+    // not under Needs You, though the unread in the gone chat still counts in the bar's pill
+    await show(page, 'needs')
+    await becomes(() => lines(page), ['1 Plan', '  form Which one?', '2 Talk', '  chat notes'])
+    await becomes(() => page.locator('#wp-bar [data-pill=unread]').getAttribute('aria-label'), 'unread: 2')
+    await show(page, 'dangling')
 
     // the comment's line goes to it: its thread open, its quote shown in the place after the content
     await page.locator('#wp-outline .wp-outline-line[data-comment][data-dangling] .wp-outline-title').click()

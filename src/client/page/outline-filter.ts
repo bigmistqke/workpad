@@ -57,7 +57,7 @@ function keeps(line: Exclude<FilterLine, { kind: 'heading' }>, which: Filter, ki
     case 'chats':
       return line.kind === 'chat' && !dangling && (line.comment ? kinds.comments : kinds.chats)
     case 'needs':
-      return line.needs
+      return line.needs && !dangling
     case 'dangling':
       return dangling
   }
@@ -66,7 +66,7 @@ function keeps(line: Exclude<FilterLine, { kind: 'heading' }>, which: Filter, ki
 /**
  * What a filter keeps of the page's lines (in the page's order, what dangles last): with All, every
  * heading and what is on the page; else the lines it keeps and the headings above them, a `##` with
- * its `###`. What dangles shows under Dangling, and under Needs You when it waits, under no heading.
+ * its `###`. What dangles shows only under Dangling, under no heading, even while it waits.
  */
 export function kept<L extends FilterLine>(all: L[], which: Filter, kinds: Kinds): L[] {
   const out: L[] = []

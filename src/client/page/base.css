@@ -2810,8 +2810,7 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 }
 /* a line's icon, in the number column right before its title: a question's box (its row in the
    text's colour while it waits; ticked once decided, the row muted), a chat's bubble, a comment's
-   bubble with two lines. Muted; in the accent while it needs the reader; dashed when what it was on
-   is gone. A question's own chat: its bubble at the line's end, the same way */
+   bubble with two lines. Muted; in the accent while it needs the reader. A question's own chat: its bubble at the line's end, the same way */
 .wp-outline-line > :is(.wp-outline-done, .wp-outline-open, .wp-outline-icon) {
   grid-column: 1;
   justify-self: end;
@@ -2826,9 +2825,6 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 .wp-outline-line[data-needs] > :is(.wp-outline-done, .wp-outline-open, .wp-outline-icon),
 .wp-outline-talk[data-needs] {
   color: var(--accent);
-}
-.wp-outline-line[data-dangling] > .wp-outline-icon path:first-child {
-  stroke-dasharray: 2 2;
 }
 .wp-outline-line:has(> .wp-outline-open) {
   color: var(--text);

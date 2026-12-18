@@ -97,7 +97,7 @@ Not started.
   chats and comments (two toggles above them hide either kind); only what
   waits for you (the default, with a dot while something does); and, while
   there is any, what is no longer on the page (a chat whose form or block
-  was removed, a comment whose text is gone, dashed); your choice is kept.
+  was removed, a comment whose text is gone); your choice is kept.
   A heading's line takes you to the heading, a question's to the question;
   its chat's bubble, a chat's or a comment's line to that chat, open in
   place with the new messages marked; ↘, on hover, docks

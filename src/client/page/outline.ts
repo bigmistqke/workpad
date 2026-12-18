@@ -7,7 +7,7 @@
  * a line per question (a form), per chat that is not a question's own and per comment, muted,
  * starting where the heading's text starts, its icon before it: a question's box (ticked once
  * decided), a chat's bubble, a comment's bubble with two lines; in the accent while it waits for the
- * reader (an open question, unread messages), dashed when what it was on is gone. No counts. A
+ * reader (an open question, unread messages). No counts. A
  * question's own chat is on the question's line, a bubble at its end. The page's own chat last. The
  * section the reader is reading is lit at the panel's left edge, following the scroll
  * while the panel is open.
@@ -15,7 +15,7 @@
  * A comment is a chat about a place on the page, drawn in a slot beside the content (a comment's
  * thread, plugins/comments): it is listed where the element that opens it (`aria-controls`) is. What is no longer on the page (a chat whose block is gone, a
  * comment whose passage is) is in the folded place after the content (gone.ts): it is listed under
- * Dangling only, and under Needs You while it waits.
+ * Dangling only, not under Needs You even while it waits (the bar's pills still count it).
  *
  * At its foot, All · Forms · Chats · Needs You · Dangling (outline-filter.ts): All, every heading
  * and what is on the page; Forms, the questions; Chats, the chats and comments, with two toggles
@@ -357,8 +357,9 @@ function draw(opening = false) {
   for (const b of panel.querySelectorAll<HTMLElement>('.wp-outline-filter button'))
     b.setAttribute('aria-pressed', String(b.dataset.filter === which))
   panel.querySelector<HTMLElement>('.wp-outline-filter [data-filter=dangling]')!.hidden = !dangles
+  // the dot says Needs You lists something: what dangles isn't in it
   panel.querySelector<HTMLElement>('.wp-outline-filter .wp-outline-dot')!.hidden = !all.some(
-    l => l.kind !== 'heading' && l.needs,
+    l => l.kind !== 'heading' && l.needs && !(l.kind === 'chat' && l.dangling),
   )
   const toggles = panel.querySelector<HTMLElement>('.wp-outline-kinds')!
   toggles.hidden = which !== 'chats'
