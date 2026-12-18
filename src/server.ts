@@ -27,12 +27,9 @@ import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import type { EventQuery, LiveEvent } from './state.ts'
-import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
-import { withAssetsDir } from './assets.ts'
-import { dispatch, findRoute, needsToken, mountRoutes, type MountedRoute } from './plugins.ts'
-import { client, probe, type Target, type Workpad } from './api.ts'
+import { createConfigLoader, toPath, type LoadedConfig } from './loader.ts'
+import { dispatch, findRoute, needsToken } from './plugins.ts'
 import { failure } from './routes.ts'
-import { projectServer } from './running.ts'
 import { createAuth, ownHost, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
@@ -41,9 +38,8 @@ import { projectIndex } from './project-index.ts'
 import type { FileFilter, FilesConfig } from './files.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
-import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
-import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render, type SetUp } from './document.ts'
+import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render } from './document.ts'
 import { isRepoId, pageOf, servedSite, within } from './site.ts'
 import type {
   IndexChat,
@@ -53,16 +49,14 @@ import type {
   StoredPage,
   PagesSource,
   BuildConfig,
-  PluginContext,
-  RouteContext,
-  Plugin,
 } from './define.ts'
-import { workpadPlugin, API_LISTS, type ApiList } from './core.ts'
+import { API_LISTS, type ApiList } from './core.ts'
 import { changes, type ServerContext } from './server/context.ts'
 import { createRendering } from './server/rendering.ts'
 import { createMessages } from './server/messages.ts'
 import { createProjectApi } from './server/project-api.ts'
 import { createListening } from './server/listening.ts'
+import { createPlugins } from './server/plugins.ts'
 import { createLive } from './server/live.ts'
 import { ENGINE_WATCHED, WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
 
@@ -203,170 +197,68 @@ export function createServer(
   }
   const ctx: ServerContext = { project, base, projectName, config, tell }
 
-  // ---- plugins --------------------------------------------------------------------------------
-  // Behaviour on every page: each one's setup runs once per loaded config.
-
-  const setups = new WeakMap<LoadedConfig, Promise<SetUp[]>>()
-  // the plugins' own folders in .workpad/: changes in them reload nothing
-  const pluginDirs = new Set<string>()
-
-  /** Set up a plugin for a loaded config: its hooks, its routes mounted. `dataDir` makes its own folder. */
-  async function setUp(e: Plugin, c: LoadedConfig, dataDir: () => string): Promise<SetUp> {
-    try {
-      const context: PluginContext = withAssetsDir(
-        {
-          project: { name: project.name, dir: project.dir, wp: project.wp },
-          dataDir: dataDir(),
-          authorized: auth.authorized,
-          config: c.config,
-          wp: self,
-          onChange: hear,
-          follow: followPage,
-        },
-        project.wp,
-        e.name,
-      )
-      const hooks = (await e.setup?.(context)) ?? {}
-      // what it serves is in its public folder: its client, named in its hooks
-      const dir = c.publicDirs.get(e.name)
-      const client =
-        hooks.client != null && dir ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
-      return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e, context }
-    } catch (err) {
-      console.error(`plugin ${e.name}:`, err)
-      return { name: e.name, table: [], plugin: e, error: err as Error }
-    }
-  }
-
-  /** The hooks of the loaded config's plugins, set up once per config. */
-  async function pluginHooks(): Promise<SetUp[]> {
-    const c = await config()
-    if (!setups.has(c)) {
-      setups.set(
-        c,
-        Promise.all(
-          c.plugins.map(e => {
-            pluginDirs.add(e.name)
-            return setUp(e, c, () => pluginDir(project.wp, e.name))
-          }),
-        ),
-      )
-    }
-    return setups.get(c)!
-  }
-
-  // The core's own plugin, `workpad` (live.ts): set up apart from the config's plugins, so a config
-  // that fails to load, which has none, still has it. Its folder is .workpad/ itself.
-  const core = workpadPlugin({
-    eventsFile: project.eventsFile,
-    nowId: (id, log) => nowId(id, log),
-    attention: id => attention(id),
-    status: page => status(page),
-    listeners: page => listenersFor(page),
-    read: (what, q) => readList(what, q),
-    channels: () => listening.channelsOpen(),
-    handedOut: async () => [...(await config()).handedOut],
-    stamps: () => stamps(),
-    docs: () => docs(),
-    markdown: texts => messages.markdown(texts),
-    async page(id) {
-      const r = await resolve(id, '/')
-      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
-      return r.page
-    },
-    async render(id, source) {
-      if (source === undefined) {
+  // ---- plugins (server/plugins.ts), and what the core's own plugin asks of the server (core.ts) --
+  const plugins = createPlugins(ctx, {
+    auth,
+    hear,
+    follow: (page, options) => followPage(page, options),
+    core: {
+      eventsFile: project.eventsFile,
+      nowId: (id, log) => nowId(id, log),
+      attention: id => attention(id),
+      status: page => status(page),
+      listeners: page => listenersFor(page),
+      read: (what, q) => readList(what, q),
+      channels: () => listening.channelsOpen(),
+      handedOut: async () => [...(await config()).handedOut],
+      stamps: () => stamps(),
+      docs: () => docs(),
+      markdown: texts => messages.markdown(texts),
+      async page(id) {
         const r = await resolve(id, '/')
         if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
-        const { out, notices } = await render(r.page)
-        return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
-      }
-      await config()
-      const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
-      const { out, notices } = await render(page)
-      return { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) }
+        return r.page
+      },
+      async render(id, source) {
+        if (source === undefined) {
+          const r = await resolve(id, '/')
+          if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+          const { out, notices } = await render(r.page)
+          return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
+        }
+        await config()
+        const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
+        const { out, notices } = await render(page)
+        return { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) }
+      },
+      blocks: (id, texts) => rendering.blocks(id, texts),
+      messages: ids => messages.messages(ids),
+      append: body => api.append(body),
+      scroll: (id, to) => api.scroll(id, to),
+      async created(id) {
+        const { pages: renderer } = await config()
+        const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
+        tell({ type: 'created', page: id, title })
+        return { tabs: liveChanges.tabsNotOn(id) }
+      },
+      ping: body => ping(body),
+      forms: (action, body, by) => api.formWrite(action, body, by),
+      handled: (body, by) => api.handledWrite(body, by),
+      writePage: (body, by) => api.pageWrite(body, by),
+      move: (body, by) => api.moveWrite(body, by),
+      base,
+      hold(end) {
+        streams.add(end)
+        return () => void streams.delete(end)
+      },
+      stream: (q, send) => stream(q, send),
+      // on a page that moved, as the page it is now
+      listen: l => registry.add(l.page ? { ...l, page: nowId(l.page) } : l),
+      unfollowed: (l, onPages) => unfollowed(l, onPages),
+      channel: (id, session, confirmed, send) => listening.openChannel(id, session, confirmed, send),
     },
-    blocks: (id, texts) => rendering.blocks(id, texts),
-    messages: ids => messages.messages(ids),
-    append: body => api.append(body),
-    scroll: (id, to) => api.scroll(id, to),
-    async created(id) {
-      const { pages: renderer } = await config()
-      const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
-      tell({ type: 'created', page: id, title })
-      return { tabs: liveChanges.tabsNotOn(id) }
-    },
-    ping: body => ping(body),
-    forms: (action, body, by) => api.formWrite(action, body, by),
-    handled: (body, by) => api.handledWrite(body, by),
-    writePage: (body, by) => api.pageWrite(body, by),
-    move: (body, by) => api.moveWrite(body, by),
-    base,
-    hold(end) {
-      streams.add(end)
-      return () => void streams.delete(end)
-    },
-    stream: (q, send) => stream(q, send),
-    // on a page that moved, as the page it is now
-    listen: l => registry.add(l.page ? { ...l, page: nowId(l.page) } : l),
-    unfollowed: (l, onPages) => unfollowed(l, onPages),
-    channel: (id, session, confirmed, send) => listening.openChannel(id, session, confirmed, send),
   })
-  const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
-  async function coreHooks(): Promise<SetUp> {
-    const c = await config()
-    if (!coreSetups.has(c)) coreSetups.set(c, setUp(core, c, () => project.wp))
-    return coreSetups.get(c)!
-  }
-
-  /** Every plugin whose routes are mounted: the core's, then the config's. */
-  const withCore = new WeakMap<SetUp[], SetUp[]>()
-  async function routeHooks(): Promise<SetUp[]> {
-    const [own, hooks] = await Promise.all([coreHooks(), pluginHooks()])
-    let all = withCore.get(hooks)
-    if (all?.[0] !== own) withCore.set(hooks, (all = [own, ...hooks]))
-    return all
-  }
-
-  // every plugin's routes in one table, for the set-up plugins they are of
-  const tables = new WeakMap<SetUp[], MountedRoute[]>()
-  function routeTable(hooks: SetUp[]): MountedRoute[] {
-    let table = tables.get(hooks)
-    if (!table) tables.set(hooks, (table = hooks.flatMap(h => h.table)))
-    return table
-  }
-
-  /** What a plugin's route gets with its Request (RouteContext): what its setup got, and the token's check. */
-  function routeContext(hooks: SetUp[], hit: MountedRoute, req: IncomingMessage): RouteContext {
-    const { project, dataDir, config, wp, onChange, follow } = hooks.find(h => h.name === hit.plugin)!.context!
-    const context = { project, dataDir, config, wp, onChange, follow, authorized: auth.authorized(req) }
-    return withAssetsDir(context, project.wp, hit.plugin)
-  }
-
-  // ---- the server as a client of itself -------------------------------------------------------
-  // What a plugin does with the project's state (PluginContext.wp) goes through the server's own
-  // API, as a command's does from outside: the same checks, the same answers. Its address is the one requests come in at, else where it recorded
-  // itself.
-
-  let selfAt: Target | null = null
-  /** Note where this server is, from a request that came in: the socket's own address, and the project's path. */
-  function noteSelf(req: IncomingMessage) {
-    if (selfAt) return
-    const at = req.socket?.localAddress
-    const port = req.socket?.localPort
-    if (!at || !port) return
-    const host = at.startsWith('::ffff:') ? at.slice(7) : at
-    selfAt = { origin: `http://${host.includes(':') ? `[${host}]` : host}:${port}`, base }
-  }
-  const self: Workpad = client(
-    async () => {
-      if (selfAt) return selfAt
-      const url = await projectServer(project)
-      if (!url) throw new Error(`no server serves ${project.dir} yet`)
-      return probe(url)
-    },
-    { token: auth.token, agent: null },
-  )
+  const { pluginDirs, pluginHooks, routeHooks, routeTable, routeContext, noteSelf } = plugins
 
   /**
    * A page as the server serves it: the render with what the plugins add, their failures among its
