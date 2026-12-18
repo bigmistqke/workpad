@@ -197,10 +197,10 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* more above: the messages fade in at their top. Not docked, where bars stick at the top
+/* more above: the messages dim a little at their top, a hint and not a fade. Not docked, where bars stick at the top
    of the messages and would fade with them */
 .wp-chat-window:not([data-wp-docked]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
-  mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.6), #000 0.75rem);
 }
 /* the hint for Alt + wheel: in the bar's row, just before the unread badge and its buttons, spaced
    as they are (the bar's gap), its room kept while hidden so nothing shifts; shown while the
