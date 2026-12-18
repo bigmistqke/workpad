@@ -135,21 +135,21 @@ test('the overview lists them, says the board is up, and links to its pages ther
   assert.ok(page.includes(`href="http://localhost:${port}/"`))
 })
 
-test("with a local entry as well: Entries ▾ lists both, the ssh one's state at its row's end; a remote card's `mini:` in its entry's hue", async () => {
+test("with a folder of the root as well: Servers ▾ lists the root and the remote, the ssh one's state at its row's end; a remote card's `mini:` in its remote's hue", async () => {
   fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
   fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
   config({ box: { include: ['~/box/*'] } }, { mini: { type: 'ssh', ssh: 'mini', port } })
   hub.rescan()
   try {
-    const page = await until(overview, html => html.includes('value="box"') && html.includes('href="/box/box/notes/todo"'))
-    const menu = /<div id="wp-filter-entries"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
-    assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="entries" popovertarget="wp-filter-entries">Entries: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
+    const page = await until(overview, html => html.includes('value="root"') && html.includes('href="/box/box/notes/todo"'))
+    const menu = /<div id="wp-filter-servers"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
+    assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="servers" popovertarget="wp-filter-servers">Servers: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
     const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
     assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-filter-count">([^<]*)/.exec(row!)![1]]), [
-      ['', 'box', '1 project'],
-      ['data-state="up"', 'mini', '1 project'],
+      ['', 'root', '1 page'],
+      ['data-state="up"', 'mini', '1 page'],
     ])
-    // the name a label's chip of its colour; a local entry an empty slot where an ssh one has its dot
+    // the name a label's chip of its colour; the root an empty slot where an ssh remote has its dot
     assert.match(rows[1]![1]!, new RegExp(`<span class="wp-label" style="--wp-label-hue:${labelHue('mini')}">mini</span`))
     assert.match(rows[0]![1]!, /wp-filter-nodot/)
     assert.match(rows[1]![1]!, /wp-board-remote-dot/)

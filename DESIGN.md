@@ -291,10 +291,15 @@ config only says what the server serves, and so what boxes it may be given
   for its entry (`/api/wp/index?entry=`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
   as the entry does, under the overview (`workpad / worktrees › cmux / review`).
-- **Remotes: other servers this one lists.** An entry is folders this server
-  serves; a *remote* (the machine config's `remotes`, each with a `type`) is a
-  server it points at and doesn't own. The two were one word, `entries`, and an
-  ssh item there is no longer read (below 1.0, no migration): it is a remote now.
+- **Root and remotes.** The *root* is this server and the folders it serves
+  itself (the config's `entries`); a *remote* (the config's `remotes`, each with
+  a `type`) is another server it points at, lists and doesn't own. The two were
+  one key, and an ssh item in `entries` is no longer read (below 1.0, no
+  migration): it is a remote now. The overview's *Servers ▾* menu has a row for
+  the root and one for each remote (`serversOf` in `src/pages/board.ts`), with a
+  remote's state at its end (a local one's: whether any of its servers runs),
+  and shows once a remote is listed; a card is of a remote when it has a link of
+  its own (`data-wp-remote`), else of the root. A remote can't be named `root`.
 - **Another machine's board, over ssh.** A remote `{ "type": "ssh", "ssh":
   "mini", "port": 4779 }` (or `"mini:~/rg/develop"`, one project's own server). The
   shared server keeps `localhost:<port>` forwarded to that board's server

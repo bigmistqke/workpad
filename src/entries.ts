@@ -237,6 +237,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     const ports = new Map<number, string>()
     for (const [name, r] of Object.entries(raw.remotes as Record<string, any>)) {
       checkName('remote', name)
+      if (name === 'root') throw new Error(`${file}: remotes.root: root is the name of this server's own row in the overview`)
       if (name in entries) throw new Error(`${file}: remotes.${name} is entries.${name}'s name too`)
       const type = r?.type
       if (type !== 'ssh' && type !== 'local')

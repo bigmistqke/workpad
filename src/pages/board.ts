@@ -206,3 +206,30 @@ export function entriesOf(projects: readonly IndexProject[], remotes: readonly R
   }
   return [...entries.values()]
 }
+
+/** A row of the overview's Servers menu: the root, or one remote. */
+export interface BoardServer {
+  /** `root`, or the remote's name: what the cards of its projects are told by */
+  name: string
+  /** how many pages it lists */
+  pages: number
+  remote?: RemoteState
+}
+
+/** The name of the root's row in the Servers menu: this server and the folders it serves itself. */
+export const ROOT = 'root'
+
+/**
+ * The servers the overview lists: the root first, then each remote in the order the hub gives them,
+ * a remote's state with its row. A remote with no project listed yet (connecting, never reached, no
+ * local server running) is there too, with no pages.
+ */
+export function serversOf(projects: readonly IndexProject[], remotes: readonly RemoteState[] = []): BoardServer[] {
+  const servers = new Map<string, BoardServer>([[ROOT, { name: ROOT, pages: 0 }]])
+  for (const r of remotes) servers.set(r.name, { name: r.name, pages: 0, remote: r })
+  for (const p of projects) {
+    const s = servers.get(p.url != null ? p.entry : ROOT)
+    if (s) s.pages += p.pages.length
+  }
+  return [...servers.values()]
+}

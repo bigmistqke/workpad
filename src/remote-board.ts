@@ -21,8 +21,8 @@ import { recordedOrigin } from './running.ts'
 import type { IndexProject, RemoteState } from './define.ts'
 
 export interface RemoteBoard {
-  /** how it stands, for the overview's chip; null for a board that has none (a local remote's) */
-  state(): RemoteState | null
+  /** how it stands: an ssh remote's tunnel, a local one's whether any server runs */
+  state(): RemoteState
   /** its projects as the overview lists them: the last index it gave, marked unreachable while it is */
   projects(): IndexProject[]
   /** look again for what the config's glob or the disk may have changed (a local remote's servers) */
@@ -307,7 +307,12 @@ export function followLocal(
   timer.unref()
 
   return {
-    state: () => null,
+    state: () => ({
+      name,
+      url: '',
+      local: true,
+      ...(found.size > 0 ? { state: 'up' as const } : { state: 'down' as const, error: 'no server running' }),
+    }),
     projects() {
       const taken = new Set<string>()
       return [...found].toSorted(([a], [b]) => (a < b ? -1 : 1)).flatMap(([dir, f]) => {

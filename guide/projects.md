@@ -54,11 +54,11 @@ An `ssh` remote is another machine's board, reached over ssh:
 `localhost:<port>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
 over ssh, and starts it again when it drops or the machine wakes. That board's
-projects are on the overview under the entry's name, and their
+projects are on the overview under the remote's name, and their
 links open its pages at `http://localhost:4779/…`, straight from its own
 server. Their cards say their project as `mini: develop`, the `mini:` in
-the entry's colour; in the search, a path on that machine
-has the entry and a colon first, as ssh and `-C` write a host's
+the remote's colour; in the search, a path on that machine
+has the remote and a colon first, as ssh and `-C` write a host's
 (`in:mini:rg/jobs`, `in:mini:` for all of it), so a local folder called
 `mini` is never taken for it. The bar above the board says how it stands (connecting, up, can't
 reach, with ssh's error on hover); while it can't be reached, its pages stay
@@ -113,7 +113,7 @@ that server, as always.
   card, each coloured by its name. With any label in use, *Group by* has
   *Label*: a column per label, the one with most pages first, a page with two
   labels in both, the pages without one in a column of their own at the end.
-  *Labels ▾* beside the search is the same menu as *Entries ▾* (below): a
+  *Labels ▾* beside the search is the same menu as *Servers ▾* (below): a
   row per label in use, its chip, how many pages have it, *only* to see
   that label alone; *All* and *None* at the top. Pick any set of labels and
   every view shows the pages with any of them; with all picked (as at
@@ -121,22 +121,24 @@ that server, as always.
   without a label don't. A click on a label on a card picks that label
   alone. The button says what's picked (`Labels: all`, `Labels: design,
   bug`). Both are in the address (`?columns=label`, `?labels=design,bug`),
-  and the labels picked are remembered in the browser as the entries are.
-  Labels and entries filter together. A label is a word with no meaning to
+  and the labels picked are remembered in the browser as the servers are.
+  Labels and servers filter together. A label is a word with no meaning to
   workpad: a `done` column is yours, and changes nothing that waits.
-- **Entries: pick whose projects you see.** With more than one entry (an
-  ssh entry counts), *Entries ▾* sits beside *Labels ▾*: a row per entry,
-  its name as a chip in its colour, how many projects it has, *only* to
-  see that entry alone, and an ssh entry's state as a dot at the row's
-  end; *All* and *None* at the top. The button says what's picked
-  (`Entries: all`, `Entries: gh, mini`), and every view, the chats too,
-  shows only those entries' projects. The choice is in the address
-  (`?entries=gh,mini`) and remembered in the browser for your next visit;
-  an address that names entries wins over what was remembered.
+- **Servers: pick whose pages you see.** Once a remote is listed,
+  *Servers ▾* sits beside *Labels ▾*: a row for the root (this server and
+  the folders it serves itself) and one for each remote, its name as a chip
+  in its colour, how many pages it lists, *only* to see that server alone,
+  and a remote's state as a dot at the row's end (an ssh remote's tunnel; a
+  local remote's whether any of its servers runs); *All* and *None* at the
+  top. The button says what's picked (`Servers: all`, `Servers: root,
+  mini`), and every view, the chats too, shows only those servers' pages.
+  The choice is in the address (`?servers=root,mini`) and remembered in the
+  browser for your next visit; an address that names servers wins over what
+  was remembered.
 - **A path narrows the board.** `in:<path>` typed in the search (and
   Enter), or `?in=` in the address, shows only the projects at that path
   or under it, by whole folders: `in:rg/worksite` for this machine's,
-  `in:mini:rg/jobs` for an ssh entry's. Opening a path above projects
+  `in:mini:rg/jobs` for an ssh remote's. Opening a path above projects
   (`/rg/worksite/`) goes to the overview narrowed to it.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.

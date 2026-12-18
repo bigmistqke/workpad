@@ -28,11 +28,12 @@ import {
   byProject,
   byState,
   entriesOf,
+  serversOf,
   labelHue,
   spreadHues,
   total,
   withoutPages,
-  type BoardEntry,
+  type BoardServer,
   type Card,
   type LabelColumn,
   type ProjectColumn,
@@ -618,10 +619,10 @@ function emptyColumn(projects: BoardProject[]) {
  * between them (board.ts in the page), all are here. Projects without pages are folded at the end
  * of each. The shared server's has every project; a project's own server's has that one, whose
  * cards don't repeat its name. With labels in use, Labels ▾ picks the labels whose pages it shows;
- * with more than one entry, Entries ▾ picks the entries whose projects it shows.
+ * with a remote listed, Servers ▾ picks the servers (the root, each remote) whose projects it shows.
  */
 /**
- * How each ssh entry's board stands, in the overview's top bar: its name, a link to its overview at
+ * How each ssh remote's board stands, in the overview's top bar: its name, a link to its overview at
  * the tunnel's port, and its state, with ssh's error on hover when it can't be reached. Its
  * projects are on the board as any project's, under `/<entry>/…` (`in:mini`).
  */
@@ -629,7 +630,7 @@ const REMOTE_SAID = { connecting: 'connecting', up: 'up', down: 'can’t reach' 
 
 function remoteStates(remotes: RemoteState[]) {
   return html`<span class="wp-board-remotes">
-    ${remotes.map(
+    ${remotes.filter(r => !r.local).map(
       r =>
         html`<a class="wp-board-remote" href="${r.url}/" data-state="${r.state}" title="${r.error ? `${r.name}: ${r.error}` : `${r.name} at ${r.url}`}"
           ><span class="wp-board-remote-dot"></span>${r.name} · ${REMOTE_SAID[r.state]}</a
@@ -648,13 +649,13 @@ interface FilterRow {
 }
 
 /**
- * A filter of the overview's bar, Labels ▾ or Entries ▾: the browser's popover, placed under its
+ * A filter of the overview's bar, Labels ▾ or Servers ▾: the browser's popover, placed under its
  * button by CSS anchor positioning (base.css), flipped where there is no room. A header (its name,
  * All, None), then a row a value: its checkbox, its name as a label's chip of its hue, its count,
  * "only" (that value alone), and what the row ends with. board.ts in the page filters by what is
- * picked and says it on the button (`Labels: all`, `Entries: gh, mini`).
+ * picked and says it on the button (`Labels: all`, `Servers: root, mini`).
  */
-function filterMenu(kind: 'labels' | 'entries', name: string, aria: string, rows: FilterRow[]) {
+function filterMenu(kind: 'labels' | 'servers', name: string, aria: string, rows: FilterRow[]) {
   return html`<button type="button" class="wp-filter-button" data-wp-filter="${kind}" popovertarget="wp-filter-${kind}">${name}: <span class="wp-filter-said">all</span> ▾</button>
     <div id="wp-filter-${kind}" class="wp-filter-menu" data-wp-filter="${kind}" popover role="group" aria-label="${aria}">
       <div class="wp-filter-head">
@@ -682,23 +683,23 @@ function labelsMenu(columns: LabelColumn[]) {
 }
 
 /**
- * Entries ▾, with more than one entry on the overview: a row an entry, its count of projects, and
- * at the row's end an ssh entry's state as its dot in the top bar (remoteStates), a local entry an
- * empty slot as wide.
+ * Servers ▾, once a remote is listed: a row for the root and one for each remote, its count of
+ * pages, and at the row's end a remote's state as its dot in the top bar (remoteStates; a local
+ * remote's is whether any of its servers runs), the root an empty slot as wide.
  */
-function entriesMenu(entries: BoardEntry[], hues: Map<string, number>) {
-  const count = (e: BoardEntry) =>
-    e.remote?.state === 'down' && e.projects === 0 ? 'can’t reach' : e.projects === 1 ? '1 project' : `${e.projects} projects`
-  const rows = entries.map(e => ({
-    value: e.name,
-    hue: hues.get(e.name) ?? labelHue(e.name),
-    count: count(e),
-    state: e.remote?.state,
-    end: e.remote
-      ? html`<span class="wp-board-remote-dot" title="${e.remote.error ? `${e.name}: ${e.remote.error}` : `${e.name} · ${REMOTE_SAID[e.remote.state]}`}"></span>`
+function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
+  const count = (s: BoardServer) =>
+    s.remote?.state === 'down' && s.pages === 0 ? (s.remote.local ? 'not running' : 'can’t reach') : s.pages === 1 ? '1 page' : `${s.pages} pages`
+  const rows = servers.map(s => ({
+    value: s.name,
+    hue: hues.get(s.name) ?? labelHue(s.name),
+    count: count(s),
+    state: s.remote?.state,
+    end: s.remote
+      ? html`<span class="wp-board-remote-dot" title="${s.remote.error ? `${s.name}: ${s.remote.error}` : `${s.name} · ${REMOTE_SAID[s.remote.state]}`}"></span>`
       : html`<span class="wp-filter-nodot"></span>`,
   }))
-  return filterMenu('entries', 'Entries', 'Show only the projects of the entries picked', rows)
+  return filterMenu('servers', 'Servers', 'Show only the pages of the servers picked', rows)
 }
 
 function board(
@@ -709,8 +710,8 @@ function board(
   remotes: RemoteState[] = [],
 ) {
   // each entry a hue of its own, in the config's order (spreadHues): the menu's chips, a remote card's edge
-  const entries = entriesOf(given, remotes)
-  const hues = spreadHues(entries.map(e => e.name))
+  const hues = spreadHues(entriesOf(given, remotes).map(e => e.name))
+  const servers = serversOf(given, remotes)
   const projects = given.map(p => ({ ...p, entryHue: hues.get(p.entry) }))
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
@@ -772,7 +773,7 @@ function board(
           spellcheck="false"
         /><kbd class="wp-board-search-key" aria-hidden="true">/</kbd>
       </div>
-      ${labels.length > 0 && labelsMenu(byLabels)} ${entries.length > 1 && entriesMenu(entries, hues)}
+      ${labels.length > 0 && labelsMenu(byLabels)} ${servers.length > 1 && serversMenu(servers, hues)}
       ${(many || labels.length > 0) &&
       html`<label class="wp-filter-button wp-board-view-box"
         >Group by: <span class="wp-filter-said wp-board-view-said">State</span> ▾<select class="wp-board-view" aria-label="Group the columns by">

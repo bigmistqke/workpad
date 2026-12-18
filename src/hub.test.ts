@@ -114,7 +114,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(index, /src="\/_\/runtime\.js"/)
     assert.match(index, /<title>workpad<\/title>/)
     // one entry: nothing to pick, no Entries ▾
-    assert.doesNotMatch(index, /wp-filter-entries/)
+    assert.doesNotMatch(index, /wp-filter-servers/)
     const board = (view: string) =>
       new RegExp(`<div class="wp-board wp-columns" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>

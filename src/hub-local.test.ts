@@ -138,7 +138,11 @@ test('the overview lists them with their own links, and no state chip of a tunne
   const page = await (await fetch(`${base}/`)).text()
   assert.ok(page.includes(`href="http://localhost:${cmux.port}/plan"`))
   assert.ok(page.includes(`data-wp-base="/dev/reveal"`))
-  assert.ok(!page.includes('dev · up'))
+  // not in the top bar, which links to each remote's own overview; a row of Servers ▾ instead, up while a server runs
+  assert.ok(!page.includes('class="wp-board-remote"'))
+  const menu = /<div id="wp-filter-servers"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
+  const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), /value="([^"]+)"/.exec(m[2]!)![1]])
+  assert.deepEqual(rows, [['', 'root'], ['data-state="up"', 'dev']])
 })
 
 test('a server that is not running is not listed, and is when it starts', async () => {
@@ -156,6 +160,14 @@ test('its index is read again when its stream tells of an event', async () => {
 test('a server that stops is dropped from the list', async () => {
   fs.rmSync(path.join(root, 'wt/idle/.workpad/server.json'))
   await until(index, x => !x.some(p => p.base === '/dev/idle'))
+})
+
+test("the remote's row says it is not running when no server is", async () => {
+  for (const n of ['cmux', 'reveal']) fs.rmSync(path.join(root, 'wt', n, '.workpad/server.json'))
+  const page = await until(async () => (await fetch(`${base}/`)).text(), html => html.includes('data-state="down"'))
+  assert.match(page, /wp-filter-count">not running</)
+  for (const n of ['cmux', 'reveal']) fs.writeFileSync(path.join(root, 'wt', n, '.workpad/server.json'), JSON.stringify({ port: n === 'cmux' ? cmux.port : reveal.port, pid: 1 }))
+  await until(index, x => x.length === 2)
 })
 
 test('a remote taken out of the config is gone from the list', async () => {

@@ -1938,11 +1938,11 @@ select.wp-board-view {
 .wp-filter-menu[data-wp-filter='labels'] {
   position-anchor: --wp-filter-labels;
 }
-.wp-filter-button[data-wp-filter='entries'] {
-  anchor-name: --wp-filter-entries;
+.wp-filter-button[data-wp-filter='servers'] {
+  anchor-name: --wp-filter-servers;
 }
-.wp-filter-menu[data-wp-filter='entries'] {
-  position-anchor: --wp-filter-entries;
+.wp-filter-menu[data-wp-filter='servers'] {
+  position-anchor: --wp-filter-servers;
 }
 .wp-filter-menu {
   position: fixed;

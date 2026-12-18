@@ -272,9 +272,7 @@ export function createHub({
       const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
       return {
         projects,
-        ...(remotes.size > 0 && {
-          remotes: [...remotes.values()].flatMap(r => r.board.state() ?? []),
-        }),
+        ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
         note: `workpad ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
       }
     },

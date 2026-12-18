@@ -38,8 +38,8 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 // as the server sends a reader there from a path that holds projects (src/hub.ts); any path is taken.
 // It shows as a token, its × (or Backspace in the empty field) taking it off. Another machine's path
 // has its entry and a colon before it, as ssh and `-C` write a host's (`in:mini:rg/jobs`), so a local
-// `mini/rg/jobs` is never taken for it. Labels ▾ and Entries ▾ narrow together: a page shows when
-// both its entry and one of its labels are picked. Emptied columns go; folds with a match open while
+// `mini/rg/jobs` is never taken for it. Labels ▾ and Servers ▾ narrow together: a page shows when
+// both its server and one of its labels are picked. Emptied columns go; folds with a match open while
 // it lasts. The query is the address's `?q=`; these live here, not in what a live update writes, so
 // they are applied again after each.
 
@@ -47,13 +47,13 @@ let query = new URLSearchParams(location.search).get('q') ?? ''
 const slashless = (path: string) => path.replace(/^\/+|\/+$/g, '')
 let within = slashless(new URLSearchParams(location.search).get('in') ?? '')
 
-// What Labels ▾ and Entries ▾ pick (render.ts filterMenu), null for all of it: the address's
-// `?labels=design,bug`, `?entries=gh,mini` (`?labels=` for none), and kept in this browser for the
+// What Labels ▾ and Servers ▾ pick (render.ts filterMenu), null for all of it: the address's
+// `?labels=design,bug`, `?servers=root,mini` (`?labels=` for none), and kept in this browser for the
 // next visit, where an address that names some wins over it. Names no longer in use are let be:
 // they pick nothing. A page shows when it has any of the labels picked; with all of them picked,
 // those without a label too, with some, not: they have none of them.
-type Filter = 'labels' | 'entries'
-const KEPT: Record<Filter, string> = { labels: storageKey('wp-overview-labels'), entries: storageKey('wp-overview-entries') }
+type Filter = 'labels' | 'servers'
+const KEPT: Record<Filter, string> = { labels: storageKey('wp-overview-labels'), servers: storageKey('wp-overview-servers') }
 function kept(filter: Filter): string[] | null {
   if (viewParam(filter) != null) return viewList(filter)
   try {
@@ -63,13 +63,13 @@ function kept(filter: Filter): string[] | null {
     return null
   }
 }
-const picked: Record<Filter, string[] | null> = { labels: kept('labels'), entries: kept('entries') }
-/** A filter's checkboxes, a box a value; none without its menu (no labels in use, one entry), when nothing is filtered by it. */
+const picked: Record<Filter, string[] | null> = { labels: kept('labels'), servers: kept('servers') }
+/** A filter's checkboxes, a box a value; none without its menu (no labels in use, one server), when nothing is filtered by it. */
 const boxesOf = (filter: Filter) => [
   ...document.querySelectorAll<HTMLInputElement>(`.wp-filter-menu[data-wp-filter="${filter}"] input[type=checkbox]`),
 ]
-/** The entry a row is of: the first folder of its base (`/mini/rg/jobs`: `mini`). */
-const entryOf = (el: HTMLElement) => (el.dataset.wpBase ?? '').split('/')[1] ?? ''
+/** The server a row is of: a remote's name (the first part of its path), else the root. */
+const serverOf = (el: HTMLElement) => ('wpRemote' in el.dataset ? (el.dataset.wpBase ?? '').split('/')[1] : null) ?? 'root'
 
 const ITEMS =
   '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li, .wp-convos .wp-convo, .wp-documents > .wp-board-cards > li'
@@ -91,17 +91,17 @@ export function applySearch() {
       !within || (base != null && 'wpRemote' in el.dataset === (host != null) && (base === at || base.startsWith(`${at}/`)))
     )
   }
-  // Entries ▾: only the rows of the entries picked; Labels ▾: only the pages with a label picked
-  const entryBoxes = boxesOf('entries')
+  // Servers ▾: only the rows of the servers picked; Labels ▾: only the pages with a label picked
+  const serverBoxes = boxesOf('servers')
   const labelBoxes = boxesOf('labels')
-  const byEntry = entryBoxes.length > 0 && picked.entries != null
+  const byServer = serverBoxes.length > 0 && picked.servers != null
   const byLabel = labelBoxes.length > 0 && picked.labels != null
-  const ofPicked = (el: HTMLElement) => !byEntry || picked.entries!.includes(entryOf(el))
+  const ofPicked = (el: HTMLElement) => !byServer || picked.servers!.includes(serverOf(el))
   const labelled = (item: Element) =>
     !byLabel || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => picked.labels!.includes(c.dataset.wpLabel!))
-  drawFilter('entries', entryBoxes)
+  drawFilter('servers', serverBoxes)
   drawFilter('labels', labelBoxes)
-  const narrowed = words.length > 0 || byLabel || within !== '' || byEntry
+  const narrowed = words.length > 0 || byLabel || within !== '' || byServer
   drawToken()
   document.documentElement.toggleAttribute('data-wp-searching', narrowed)
   for (const board of document.querySelectorAll<HTMLElement>('.wp-board')) {
@@ -132,7 +132,7 @@ export function applySearch() {
       }
       // a project's files column, its files not listed yet, stays while it is in
       const unlisted = col.dataset.wpBase != null && inside(col) && ofPicked(col) && !byLabel && !words.length
-      col.hidden = narrowed && shown === 0 && (byLabel || byEntry || !whole) && !unlisted
+      col.hidden = narrowed && shown === 0 && (byLabel || byServer || !whole) && !unlisted
       if (!col.hidden) columns++
     }
     board.dataset.wpMatches = String(columns)
@@ -172,7 +172,7 @@ function drawFilter(filter: Filter, boxes: HTMLInputElement[]) {
 
 /**
  * Show what has the values `names` picked in `filter` (all of it with null), said in the address
- * (`?labels=`, `?entries=`); picked by the reader (`keep`), kept for the next visit too.
+ * (`?labels=`, `?servers=`); picked by the reader (`keep`), kept for the next visit too.
  */
 function setPicked(filter: Filter, names: string[] | null, keep = true) {
   const all = boxesOf(filter).map(b => b.value)
@@ -256,7 +256,7 @@ export function trackBoard() {
     e.preventDefault()
     setPicked('labels', [chip.dataset.wpLabel!])
   })
-  // Labels ▾ and Entries ▾: a box ticked or not; All, None; a value's "only", that value alone
+  // Labels ▾ and Servers ▾: a box ticked or not; All, None; a value's "only", that value alone
   const filterOf = (e: Event) => (e.target as Element).closest?.<HTMLElement>('.wp-filter-menu')?.dataset.wpFilter as Filter | undefined
   document.addEventListener('change', e => {
     const filter = filterOf(e)
@@ -281,7 +281,7 @@ export function trackBoard() {
     }
   })
   // what the address names, or was kept from the last visit, into the address, which says how the page is viewed
-  for (const filter of ['labels', 'entries'] as const)
+  for (const filter of ['labels', 'servers'] as const)
     if (picked[filter] != null && boxesOf(filter).length) setPicked(filter, picked[filter], false)
   document.addEventListener('change', e => {
     const view = (e.target as Element).matches?.('select.wp-board-view') ? (e.target as HTMLSelectElement).value : null

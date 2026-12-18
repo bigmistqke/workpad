@@ -1,10 +1,10 @@
-// Entries ▾ on the overview, with more than one entry: a row an entry (its name as a label's chip,
-// its count, "only", an ssh entry's state dot at the end), placed under its button by CSS anchor
+// Servers ▾ on the overview, once a remote is listed: a row for the root and one a remote (its name as a label's chip,
+// its count of pages, "only", an ssh remote's state dot at the end), placed under its button by CSS anchor
 // positioning. Picking narrows every view, the chats too; the button says what is picked; the
-// choice is the address's `?entries=` and kept in the browser for the next visit, an address that
-// names entries winning. Another machine's card has `mini:`, in its entry's colour,
+// choice is the address's `?servers=` and kept in the browser for the next visit, an address that
+// names servers winning. Another machine's card has `mini:`, in its remote's colour,
 // before its project, and `in:mini:<path>` narrows to that machine's path, never a local one. A
-// shared server in-process over a throwaway machine folder: two local entries and an ssh entry
+// shared server in-process over a throwaway machine folder: two of the root's folders and an ssh remote
 // through a stand-in ssh (test/ssh-stand-in.ts) to a stand-in for the other machine's server.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -48,7 +48,7 @@ const remoteProject = (): IndexProject => ({
   ],
 })
 
-test('overview entries: Entries ▾ picks entries, in the address and kept; a remote card and in:host:path', { timeout: 90000 }, async t => {
+test('overview servers: Servers ▾ picks the root and remotes, in the address and kept; a remote card and in:host:path', { timeout: 90000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
   const ssh = sshStandIn()
   const page = (rel: string, name: string, text: string) => {
@@ -108,20 +108,20 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
     tab.$$eval(selector, els => els.filter(e => (e as HTMLElement).offsetParent !== null).map(e => e.textContent!.trim()).sort())
   const shown = () => visible('.wp-board[data-board=state] .wp-board-card .wp-board-title')
   const chats = () => visible('.wp-board[data-board=state] .wp-convo .wp-convo-last')
-  const said = () => tab.locator('.wp-filter-button[data-wp-filter=entries]').textContent()
-  const query = () => new URL(tab.url()).searchParams.get('entries')
-  const boxes = () => tab.$$eval('.wp-filter-menu[data-wp-filter=entries] input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
-  const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-entries'))
+  const said = () => tab.locator('.wp-filter-button[data-wp-filter=servers]').textContent()
+  const query = () => new URL(tab.url()).searchParams.get('servers')
+  const boxes = () => tab.$$eval('.wp-filter-menu[data-wp-filter=servers] input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
+  const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-servers'))
   const ALL = ['Box todo', 'Local mini', 'Remote plan']
 
   // the board up, the other machine's project on it
   await tab.goto(`${base}/`)
   await becomes(shown, ALL, undefined, 15000)
   await becomes(chats, ['hello from mini'])
-  await becomes(said, 'Entries: all ▾')
+  await becomes(said, 'Servers: all ▾')
 
-  // the bar: the search, Labels ▾, Entries ▾ and the layout's select on one row, the same gap between each
-  const bar = await tab.$$eval('.wp-board-search-box, .wp-filter-button[data-wp-filter=labels], .wp-filter-button[data-wp-filter=entries], .wp-board-view-box', els =>
+  // the bar: the search, Labels ▾, Servers ▾ and the layout's select on one row, the same gap between each
+  const bar = await tab.$$eval('.wp-board-search-box, .wp-filter-button[data-wp-filter=labels], .wp-filter-button[data-wp-filter=servers], .wp-board-view-box', els =>
     els.map(el => el.getBoundingClientRect()).map(r => ({ top: Math.round(r.top), left: r.left, right: r.right })),
   )
   assert.equal(bar.length, 4)
@@ -129,73 +129,73 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   const gaps = bar.slice(1).map((r, i) => Math.round(r.left - bar[i]!.right))
   assert.equal(new Set(gaps).size, 1, `one gap: ${gaps}`)
 
-  // the menu: a row an entry, the ssh entry's dot at the end, a local entry's empty slot as wide
-  await tab.click('.wp-filter-button[data-wp-filter=entries]')
-  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row .wp-label').allTextContents(), ['box', 'gh', 'mini'])
-  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-count').allTextContents(), ['1 project', '1 project', '1 project'])
-  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row').nth(2).getAttribute('data-state'), 'up')
-  const ends = await tab.$$eval('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
+  // the menu: a row for the root and one a remote, the ssh remote's dot at the end, the root's empty slot as wide
+  await tab.click('.wp-filter-button[data-wp-filter=servers]')
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row .wp-label').allTextContents(), ['root', 'mini'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-count').allTextContents(), ['2 pages', '1 page'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row').nth(1).getAttribute('data-state'), 'up')
+  const ends = await tab.$$eval('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
   assert.equal(new Set(ends).size, 1, `the dots line up: ${ends}`)
   // under its button, by anchor positioning
   const [button, menu] = await Promise.all([
-    tab.locator('.wp-filter-button[data-wp-filter=entries]').boundingBox(),
-    tab.locator('.wp-filter-menu[data-wp-filter=entries]').boundingBox(),
+    tab.locator('.wp-filter-button[data-wp-filter=servers]').boundingBox(),
+    tab.locator('.wp-filter-menu[data-wp-filter=servers]').boundingBox(),
   ])
   assert.ok(menu!.y >= button!.y + button!.height && menu!.y < button!.y + button!.height + 12, `under the button: ${JSON.stringify({ button, menu })}`)
   assert.ok(Math.abs(menu!.x - button!.x) < 1, `its left edge at the button's: ${JSON.stringify({ button, menu })}`)
 
-  // a box unticked: that entry's pages and chats go, the address and the button say what's left
-  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'mini' }).locator('input').click()
+  // a box unticked: that server's pages and chats go, the address and the button say what's left
+  await tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row', { hasText: 'mini' }).locator('input').click()
   await becomes(shown, ['Box todo', 'Local mini'])
   await becomes(chats, [])
-  await becomes(said, 'Entries: box, gh ▾')
-  assert.equal(query(), 'box,gh')
-  await becomes(kept, '["box","gh"]')
+  await becomes(said, 'Servers: root ▾')
+  assert.equal(query(), 'root')
+  await becomes(kept, '["root"]')
   // the view by project as well
   await tab.keyboard.press('Escape')
   await tab.selectOption('select.wp-board-view', 'project')
   await becomes(() => visible('.wp-board[data-board=project] .wp-board-card .wp-board-title'), ['Box todo', 'Local mini'])
   await tab.selectOption('select.wp-board-view', 'state')
 
-  // "only": that entry alone
-  await tab.click('.wp-filter-button[data-wp-filter=entries]')
-  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'gh' }).hover()
-  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'gh' }).locator('.wp-filter-only').click()
-  await becomes(shown, ['Local mini'])
-  await becomes(boxes, ['box:false', 'gh:true', 'mini:false'])
-  await becomes(said, 'Entries: gh ▾')
-  assert.equal(query(), 'gh')
+  // "only": that server alone
+  await tab.click('.wp-filter-button[data-wp-filter=servers]')
+  await tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row', { hasText: 'mini' }).hover()
+  await tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row', { hasText: 'mini' }).locator('.wp-filter-only').click()
+  await becomes(shown, ['Remote plan'])
+  await becomes(boxes, ['root:false', 'mini:true'])
+  await becomes(said, 'Servers: mini ▾')
+  assert.equal(query(), 'mini')
 
   // None: nothing, said so; All: everything, the address bare again
-  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=none]')
+  await tab.click('.wp-filter-menu[data-wp-filter=servers] button[data-wp-pick=none]')
   await becomes(shown, [])
-  await becomes(said, 'Entries: none ▾')
+  await becomes(said, 'Servers: none ▾')
   assert.equal(query(), '')
   await becomes(() => tab.locator('.wp-board-nomatch').isVisible(), true)
-  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=all]')
+  await tab.click('.wp-filter-menu[data-wp-filter=servers] button[data-wp-pick=all]')
   await becomes(shown, ALL)
-  await becomes(said, 'Entries: all ▾')
+  await becomes(said, 'Servers: all ▾')
   assert.equal(query(), null)
   await becomes(kept, null)
 
   // kept for the next visit: the bare address opens as it was left, and says it
-  await tab.click('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row:has-text("mini") .wp-filter-only', { force: true })
+  await tab.click('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row:has-text("mini") .wp-filter-only', { force: true })
   await becomes(shown, ['Remote plan'])
   await tab.goto(`${base}/`)
   await becomes(shown, ['Remote plan'], undefined, 15000)
   await becomes(query, 'mini')
-  await becomes(said, 'Entries: mini ▾')
-  // an address that names entries wins over what was kept, and doesn't replace it
-  await tab.goto(`${base}/?entries=box`)
-  await becomes(shown, ['Box todo'], undefined, 15000)
+  await becomes(said, 'Servers: mini ▾')
+  // an address that names servers wins over what was kept, and doesn't replace it
+  await tab.goto(`${base}/?servers=root`)
+  await becomes(shown, ['Box todo', 'Local mini'], undefined, 15000)
   await becomes(kept, '["mini"]')
-  await tab.goto(`${base}/?entries=box,gh,mini`)
+  await tab.goto(`${base}/?servers=root,mini`)
   await becomes(shown, ALL, undefined, 15000)
-  await becomes(said, 'Entries: all ▾')
+  await becomes(said, 'Servers: all ▾')
   assert.equal(query(), null)
   // All, picked: nothing kept any more
-  await tab.click('.wp-filter-button[data-wp-filter=entries]')
-  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=all]')
+  await tab.click('.wp-filter-button[data-wp-filter=servers]')
+  await tab.click('.wp-filter-menu[data-wp-filter=servers] button[data-wp-pick=all]')
   await becomes(kept, null)
   await tab.keyboard.press('Escape')
 

@@ -60,10 +60,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Updating
 
-- An `ssh` entry of the machine config (`"mini": { "ssh": "mini", "port": 4779 }` under `entries`)
+- An ssh item of the machine config (`"mini": { "ssh": "mini", "port": 4779 }` under `entries`)
   is no longer read. Move it to `remotes` with a type:
-  `"remotes": { "mini": { "type": "ssh", "ssh": "mini", "port": 4779 } }`. Entries with `include`
-  stay as they are.
+  `"remotes": { "mini": { "type": "ssh", "ssh": "mini", "port": 4779 } }`. The root's folders
+  (`entries` with `include`) stay as they are.
+- The overview's *Entries ▾* menu is now *Servers ▾*, and its address and the choice kept in your
+  browser (`?entries=`) are `?servers=`; pick again once.
 
 ### For readers
 
@@ -72,6 +74,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   each matching folder whose server is running, as `dev: <folder>`, with links to that server's own
   port: its pages are its own, as is how it draws them. A folder whose server isn't running isn't
   listed, and appears when it starts.
+- **Servers ▾ on the overview:** a row for the root (this server and the folders it serves itself)
+  and one for each remote, with how many pages each lists and a remote's state at the row's end
+  (a local remote's: whether any of its servers runs). It shows as soon as a remote is listed, and
+  picking rows narrows the cards as the Entries menu did.
 
 ### For contributors
 

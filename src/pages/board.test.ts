@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IndexPage, IndexProject } from '../define.ts'
-import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, labelHue, labelsInUse, spreadHues, withoutPages } from './board.ts'
+import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, serversOf, labelHue, labelsInUse, spreadHues, withoutPages } from './board.ts'
 
 const NOW = Date.parse('2026-11-30T16:40:00Z')
 const MIN = 60_000
@@ -175,6 +175,20 @@ test("the overview's entries: in the order their projects come, each counted, an
     { name: 'ci', projects: 0, remote: connecting },
   ])
   assert.deepEqual(entriesOf([of('gh', 'a')]), [{ name: 'gh', projects: 1 }])
+})
+
+test("the overview's servers: the root first, then each remote with its pages and state, even one that lists nothing yet", () => {
+  const some = (n: number) => project('x', Array.from({ length: n }, (_, i) => page(`p${i}`, 5)))
+  const local = { ...some(2), entry: 'gh' }
+  const remote = { ...some(1), entry: 'mini', url: 'http://localhost:4779/' }
+  const up = { name: 'mini', url: 'http://localhost:4779', state: 'up' as const }
+  const none = { name: 'dev', url: '', local: true as const, state: 'down' as const, error: 'no server running' }
+  assert.deepEqual(serversOf([local, remote], [up, none]), [
+    { name: 'root', pages: 2 },
+    { name: 'mini', pages: 1, remote: up },
+    { name: 'dev', pages: 0, remote: none },
+  ])
+  assert.deepEqual(serversOf([local]), [{ name: 'root', pages: 2 }])
 })
 
 test('names whose hues collide are spread apart, the earlier keeping its own', () => {

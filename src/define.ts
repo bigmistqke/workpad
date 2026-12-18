@@ -893,10 +893,12 @@ export interface IndexProject {
 
 /** How an ssh entry's board stands, as the overview says it: its tunnel's state, or why its index can't be read (remote-board.ts). */
 export interface RemoteState {
-  /** the entry's name */
+  /** the remote's name */
   name: string
-  /** where the browser reaches it: `http://localhost:<port>` */
+  /** where the browser reaches it: `http://localhost:<port>`; empty for a local remote, which has a server per folder */
   url: string
+  /** a local remote: its state is whether any of its servers runs, and it has no link of its own */
+  local?: true
   state: 'connecting' | 'up' | 'down'
   error?: string
 }
