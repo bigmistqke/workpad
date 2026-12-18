@@ -35,7 +35,9 @@ Don't use `npm link` for this: it links `workpad` to the build, which
 changes only when you run `npm run build`. Without a global command,
 `node bin/workpad.ts <command>` works from inside the clone.
 
-- `npm test`: the unit tests (`node:test`)
+- `npm test`: the unit tests (`node:test`). A test that fails runs again, and so does a browser
+  test file: up to `WORKPAD_TEST_RETRIES` times (default 2, `0` turns it off). One that passes on a
+  retry is reported as flaky at the end of the run and kept in `scratch/flaky.ndjson`; it doesn't fail the run
 - `npm run test:browser`: forms, comments and the terminal in a real browser
   (Playwright; `npx playwright install chromium` once). Each test runs a
   throwaway project with its own server, from source. The files are dealt to

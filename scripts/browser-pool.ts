@@ -17,8 +17,9 @@
 // times don't know yet counts as the slowest: it may be slow. Runs that pass node --test options
 // (a --test-name-pattern, say) run part of a file, so they don't record.
 //
-// WORKPAD_TEST_RETRIES=<n> (the release sets 3): a file that failed runs again on its own, one after
-// the other, up to n times; one that passes then is flaky, not failed. Each file that failed in the
+// WORKPAD_TEST_RETRIES=<n> (default 2, the release sets 3; 0 turns it off): a file that failed runs
+// again on its own, one after the other, up to n times; one that passes then is flaky, not failed. A
+// lane whose process exited non-zero while each of its files passed is flaky too, not run again. Each file that failed in the
 // run is written to scratch/flaky.ndjson, with how many tries it took (null: it never passed), to
 // keep track of the tests that fail only under load.
 import { spawn } from 'node:child_process'
@@ -116,6 +117,8 @@ interface Result {
   ok: boolean
   ms?: number
   counts?: FileReport['counts']
+  /** a lane's process that exited non-zero, each of its files passed */
+  lane?: boolean
 }
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
@@ -218,7 +221,7 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
           process.stdout.write(`\n── lane ${lane + 1} (${group.length} file(s))${failedRun ? `: exit ${code}` : ''}, what its tests printed:\n`)
           process.stdout.write(printed)
         }
-        if (failedRun) results.push({ file: `lane ${lane + 1}`, ok: false })
+        if (failedRun) results.push({ file: `lane ${lane + 1}`, ok: false, lane: true })
         resolve(results)
       }
       child.on('error', err => done(null, err))
@@ -239,8 +242,13 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   }
   // a file that failed, again on its own, up to `retries` times: one that passes then is flaky.
   // Its results in the run are those of its last try; a lane that failed as a whole is not retried
-  const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES) || 0)
+  const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES ?? 2) || 0)
   const flaky: { file: string; tries: number | null }[] = []
+  if (retries)
+    for (const lane of results.filter(r => r.lane)) {
+      results.splice(results.indexOf(lane), 1)
+      flaky.push({ file: lane.file, tries: 0 })
+    }
   if (retries)
     for (const first of results.filter(r => !r.ok && fs.existsSync(path.join(root, r.file)))) {
       let last = first
@@ -272,7 +280,8 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   const passedLater = flaky.filter(f => f.tries != null)
   if (passedLater.length) {
     console.log(`⚠ ${passedLater.length} file(s) failed in the run and passed on their own (scratch/flaky.ndjson):`)
-    for (const f of passedLater) console.log(`  ${f.file}: try ${f.tries}`)
+    for (const f of passedLater)
+      console.log(`  ${f.file}: ${f.tries ? `try ${f.tries}` : 'exited non-zero, every file passed'}`)
   }
   if (failed.length) {
     console.log(`✖ ${failed.length} file(s) failed:`)

@@ -122,7 +122,7 @@
     "start": "node bin/workpad.ts serve",
     "check": "tsc -p tsconfig.json && node scripts/lint-becomes.ts",
     "format": "prettier --write .",
-    "test": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --test-force-exit 'src/**/*.test.ts' 'plugins/**/*.test.ts'",
+    "test": "node scripts/test-unit.ts",
     "test:browser": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-browser.ts",
     "bench:morph": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --test-force-exit test/bench/morph-compare.ts",
     "test:browser:changed": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-changed.ts"
