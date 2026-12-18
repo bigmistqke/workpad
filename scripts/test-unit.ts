@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { ensureBundles } from './bundles.ts'
 
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname))
 const FLAKY = path.join(root, 'scratch', 'flaky.ndjson')
@@ -18,6 +19,10 @@ const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES ?? 2) || 0)
 
 const env = { ...process.env }
 env.NODE_COMPILE_CACHE ??= path.join(root, 'node_modules', '.cache', 'node-compile')
+// `@bigmistqke/workpad*` imports resolve to the sources, not to dist/ (package.json `source` exports)
+env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --conditions=source`.trim()
+// the tests that start a server read its plugins' styles and clients from dist/
+if (!ensureBundles()) process.exit(1)
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workpad-unit-'))
 const state = path.join(dir, 'state.json')
 

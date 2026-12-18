@@ -15,7 +15,8 @@
 // Node runs TypeScript of its own, but not inside node_modules, which is where an installed package
 // lives: so everything the package runs is built, the engine included. In this repository everything
 // on the server can run from source instead (bin/workpad.ts, which then loads the `source`
-// exports); only browser code is always built. `node build.ts --watch` rebuilds on change.
+// exports); only browser code is always built. `node build.ts --watch` rebuilds on change;
+// `node build.ts --browser` builds only the browser code (the tests do, when it changed).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -182,7 +183,10 @@ if (process.argv.includes('--watch')) {
   // files in place, and only then are files that this build didn't write removed.
   const started = Date.now()
   copyAssets()
-  for (const b of builds) await build(options(b))
-  prune(DIST, started)
+  // --browser: only what the browser runs (the tests' bundles; the engine runs from source there),
+  // and no pruning: the engine's files in dist/ are not rebuilt, so they are not old
+  const browserOnly = process.argv.includes('--browser')
+  for (const b of builds) if (!browserOnly || b.platform === 'browser') await build(options(b))
+  if (!browserOnly) prune(DIST, started)
   console.log(`build: ${path.relative(process.cwd(), DIST) || DIST}`)
 }

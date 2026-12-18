@@ -35,6 +35,13 @@ Don't use `npm link` for this: it links `workpad` to the build, which
 changes only when you run `npm run build`. Without a global command,
 `node bin/workpad.ts <command>` works from inside the clone.
 
+- Tests run the code from source: both runners start their processes with `--conditions=source`
+  (in `NODE_OPTIONS`, so the servers and commands a test starts have it too), which makes
+  `@bigmistqke/workpad*` imports mean the `source` files of `package.json`, not `dist/`. So there is
+  one copy of each module, and no `npm run build` before a test. The browser bundles in `dist/` (the
+  page, the runtime, each plugin's client and styles) are rebuilt by the runners, `node build.ts --browser`
+  (3 s), when one is missing or a source is newer; don't rebuild `dist/` during a run, the test
+  servers watch it. A test file run by hand with `node --test` needs `NODE_OPTIONS=--conditions=source`
 - `npm test`: the unit tests (`node:test`). A test that fails runs again, and so does a browser
   test file: up to `WORKPAD_TEST_RETRIES` times (default 2, `0` turns it off). One that passes on a
   retry is reported as flaky at the end of the run and kept in `scratch/flaky.ndjson`; it doesn't fail the run

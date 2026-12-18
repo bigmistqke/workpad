@@ -27,6 +27,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, type BrowserServer } from 'playwright'
+import { ensureBundles } from './bundles.ts'
 import type { FileReport } from './pool-reporter.ts'
 
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname))
@@ -128,12 +129,17 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
  * `args` (node --test options) given to each. Resolves to the exit code: 0 if every file passed.
  */
 export async function runBrowserTests(files: string[], args: string[] = []): Promise<number> {
+  // the bundles the servers send to the browser, rebuilt when stale, before any server runs
+  if (!ensureBundles()) return 1
   const order = slowestFirst(files.map(f => path.relative(root, path.resolve(root, f))))
   const record = args.length === 0
   const busy = await cpuBusy()
   const lanes = Math.min(concurrency(busy), order.length)
   const env = { ...process.env }
   env.NODE_COMPILE_CACHE ??= path.join(root, 'node_modules', '.cache', 'node-compile')
+  // `@bigmistqke/workpad*` imports resolve to the sources, not to dist/ (package.json `source` exports);
+  // the servers and commands the tests spawn inherit it
+  env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --conditions=source`.trim()
   // the output goes through a pipe: keep its colours when it ends on a terminal
   if (process.stdout.isTTY && !('NO_COLOR' in env)) env.FORCE_COLOR ??= '1'
   // A Chromium per lane: a lane's files run in one process, which launches one and keeps it for all of
