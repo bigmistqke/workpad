@@ -103,13 +103,16 @@ export function createHttp({ project, base, projectName, config }: ServerContext
     return { body, policy: pagePolicy(rendered, parts) }
   }
 
-  /** The project as its own board shows it: its pages and what waits on each. */
-  const ownIndex = async () => ({
-    ...(await projectIndex(
+  /** The project as the shared server's index gives it: its pages and what waits on each. */
+  const ownProject = () =>
+    projectIndex(
       { entry: deps.entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
       () => api.conversations(null),
       project.eventsFile,
-    )),
+    )
+  /** The project as its own board shows it. */
+  const ownIndex = async () => ({
+    ...(await ownProject()),
     // its documents are listed under the board, as under the list it had (render.ts)
     files: false,
   })
@@ -219,6 +222,8 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       }
       if (p === '/api/wp/health')
         return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
+      // as the shared server's, for a local remote that lists this server: its one project, no token
+      if (p === '/api/wp/index') return sendJson(res, 200, [await ownProject()])
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
         const hooks = await plugins.routeHooks()

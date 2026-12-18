@@ -81,7 +81,8 @@ A `local` remote is the same for servers on this machine, without the tunnel:
 
 `path` is a glob of folders (`~`, `*` and `**` as the includes have them).
 Each folder it matches that has a `.workpad/server.json` whose server answers
-is listed on the overview as `dev: <folder>`, and its links open its pages at
+is listed on the overview as `dev: <folder>`, whether it is a project's own
+server (`workpad serve`, `workpad show`) or a shared one, and its links open its pages at
 its own port, so they are that server's own, running that folder's code. A
 match whose server isn't running is left out, and appears when its server
 starts. There is no sign-in to ask for: what runs code asks for the token on
