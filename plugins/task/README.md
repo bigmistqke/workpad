@@ -97,7 +97,9 @@ by its title (an unknown one lists the titles), with a `task:tick` event:
 its time and author are the event's. The reflection is required, with three
 parts, each a line: **Happened:** what was done and its numbers, **Why
 different:** where it went otherwise than planned, and **Next:** what that
-changes. A reflection may also carry a **Friction:** line, when the step met a
+changes. **Happened:** may instead be a markdown list under it, one thing
+done each (`**Happened:**`, then `- one thing`, `- another`), which the
+debrief draws as a list. A reflection may also carry a **Friction:** line, when the step met a
 real obstacle (an API that was missing, a workaround that had to be written,
 something surprising): what it was, and what would remove it. Nothing requires
 it or reads it yet; it shows in the debrief with the other parts. A step ticked

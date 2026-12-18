@@ -142,6 +142,11 @@ details.wp-task-log > summary {
   padding-left: 0;
   margin: 0 0 var(--space-sm, 6px);
 }
+.wp-task-reflection > ul,
+.wp-task-reflection > ol {
+  margin: 0 0 var(--space-sm, 6px);
+  padding-left: 1.2em;
+}
 .wp-task-reflection > p > strong:first-child {
   position: static;
   display: block;

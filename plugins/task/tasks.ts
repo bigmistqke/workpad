@@ -86,14 +86,17 @@ function planOfEvent(data: Record<string, unknown>): PlanData | null {
 /** The parts a reflection must have, each a line that starts with its name and a colon. */
 export const REFLECTION_PARTS = ['Happened', 'Why different', 'Next'] as const
 
-/** The parts missing from a reflection: `**Happened:** …`, `Happened: …`, each with words after it. */
+/**
+ * The parts missing from a reflection: `**Happened:** …`, `Happened: …`, each with words after it, or with
+ * nothing after the colon and a markdown list under it (`**Happened:**\n- one thing\n- another`).
+ */
 // the parts a tick needs: Why different is left out when the step went as planned
 export const REQUIRED_PARTS = ['Happened', 'Next'] as const
 
 export function missingParts(reflection: string): string[] {
   return REQUIRED_PARTS.filter(
     part =>
-      !new RegExp(`^[ \\t>*_-]*(?:\\*\\*|__)?${part}(?:\\*\\*|__)?[ \\t]*:(?:\\*\\*|__)?[ \\t]*[^\\s*_]`, 'im').test(
+      !new RegExp(`^[ \\t>*_-]*(?:\\*\\*|__)?${part}(?:\\*\\*|__)?[ \\t]*:(?:\\*\\*|__)?[ \\t]*(?:[^\\s*_]|\\r?\\n[ \\t]*(?:[-*]|\\d+\\.)[ \\t]+[^\\s*_])`, 'im').test(
         reflection,
       ),
   )

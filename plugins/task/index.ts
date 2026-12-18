@@ -300,13 +300,13 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)
           if (ctx.options.reflection == null)
             throw new Error(
-              `a tick needs its reflection: --reflection - with **Happened:** and **Next:**, each a line, and **Why different:** when the step didn't go as planned`,
+              `a tick needs its reflection: --reflection - with **Happened:** and **Next:**, each a line (**Happened:** may be a markdown list under it), and **Why different:** when the step didn't go as planned`,
             )
           const reflection = readInput(ctx.options.reflection as string, 'reflection')
           const missing = missingParts(reflection)
           if (missing.length)
             throw new Error(
-              `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has **Happened:** and **Next:**, each a line, and **Why different:** when the step didn't go as planned. Nothing was ticked`,
+              `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has **Happened:** and **Next:**, each a line (**Happened:** may be a markdown list under it), and **Why different:** when the step didn't go as planned. Nothing was ticked`,
             )
           const { steps } = plan.plan
           const step = steps.find(s => titleKey(s) === titleKey(title))

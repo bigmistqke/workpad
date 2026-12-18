@@ -59,13 +59,19 @@ async function bodyOf(api: Api, step: WindowStep): Promise<string> {
   const parts: string[] = []
   if (tick) {
     // its label without the colon: the column says it is one
+    // a part is a paragraph; the list items under it (`- one thing`) stay with it, one list
+    const item = /^\s*(?:[-*]|\d+\.)\s/
     const text = tick.reflection
       .split('\n')
       .filter(l => l.trim())
-      .map(l =>
-        noHtml(l.trim()).replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`),
-      )
-      .join('\n\n')
+      .map(l => ({
+        list: item.test(l),
+        line: noHtml(item.test(l) ? l.trimEnd() : l.trim()).replace(
+          /^\*\*([^*]+?)(?::\*\*|\*\*:)/,
+          (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`,
+        ),
+      }))
+      .reduce((out, { list, line }) => out + (out ? (list ? '\n' : '\n\n') : '') + line, '')
     const html = text ? await api.blocks(text) : ''
     parts.push(
       `<details class="wp-task-log wp-task-went"><summary>Debrief</summary><div class="wp-task-reflection">${html}</div></details>`,

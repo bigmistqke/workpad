@@ -130,6 +130,11 @@ test('tasks: a reflection has Happened and Next, each with words after it; Why d
   assert.deepEqual(missingParts('**Happened:** x\n**Next:** z\n'), [])
   assert.deepEqual(missingParts('**Happened:** x\n**Next:**\n'), ['Next'])
   assert.deepEqual(missingParts(''), ['Happened', 'Next'])
+  // Happened may be a markdown list under its label: its words are the items'
+  assert.deepEqual(missingParts('**Happened:**\n- one thing\n- another\n**Next:** z'), [])
+  assert.deepEqual(missingParts('Happened:\n  1. one thing\nNext: z'), [])
+  assert.deepEqual(missingParts('**Happened:**\n**Next:** z'), ['Happened'])
+  assert.deepEqual(missingParts('**Happened:**\n- \n**Next:** z'), ['Happened'])
 })
 
 test('tasks: a task list as text: its title and description, each ticked step [x] with its time and reflection', () => {

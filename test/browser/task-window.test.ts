@@ -17,7 +17,9 @@ What the page says.
 
 const PLAN = JSON.stringify({ title: 'Faster tests', steps: ['Setup in-process', 'The slowest 15'] })
 
-const REFLECTION = `**Happened:** commands 28.2 s → 3.7 s on 3 files.
+const REFLECTION = `**Happened:**
+- commands 28.2 s → 3.7 s on 3 files.
+- the setup runs in-process.
 **Why different:** the server start, 460 ms a test, is left.
 **Next:** the slowest 15, a card reading <title> · ended & done.
 `
@@ -72,6 +74,9 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
   await until('the tick', () => docked.locator('.wp-task-reflection').count())
   await becomes(docked.locator('details.wp-task-went summary'), 'Debrief')
+  // a part with a list under it (Happened): one list of its items, not a list a line
+  await becomes(() => docked.locator('.wp-task-reflection > ul > li').count(), 2, 'its list items')
+  await becomes(() => docked.locator('.wp-task-reflection > ul').count(), 1, 'one list')
   // HTML in a reflection is text: a <title> in it swallows no step after it
   await becomes(() => docked.locator('.wp-tl-step').count(), 2, 'both steps')
   await becomes(async () => /<title> · ended & done/.test((await docked.locator('.wp-task-reflection').textContent()) ?? ''), true)

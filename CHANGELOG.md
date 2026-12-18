@@ -6,6 +6,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- A task step's debrief can say what **Happened:** as a markdown list under the label, one thing done
+  each, and the task list's window draws it as a list. A debrief may also carry a **Friction:** line
+  for a real obstacle met in the step (what it was, and what would remove it); nothing reads it yet.
 - `workpad claude install` ends by saying what it cannot know (whether the running session loaded
   the server it just wrote), with the command that starts a session with the channel and
   `workpad claude doctor` to check it. The end-of-turn reminder in Claude Code no longer suggests
