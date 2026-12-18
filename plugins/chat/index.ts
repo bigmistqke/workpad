@@ -16,6 +16,7 @@ import { item, when } from '../../src/archive.ts'
 import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 import { chatsByName } from '../../src/chat-model.ts'
+import { chatContext } from '../../src/chat-hooks.ts'
 
 const style = 'style.css'
 
@@ -333,7 +334,11 @@ function archiveChats(events: WpEvent[]) {
     ...[...byChat].map(
       ([chat, list]) =>
         `### ${chat}\n\n${list
-          .map(({ event: e }) => item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}`, String(e.data.text ?? '')))
+          .map(({ event: e, data, opening }) => {
+            // what it is about, as its chat's plugin says (src/chat-hooks.ts), else its other data
+            const about = opening ? '' : (chatContext(e, events)?.say ?? (Object.keys(data).length ? `data: ${JSON.stringify(data)}` : ''))
+            return item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}${about ? `, ${about}` : ''}`, String(e.data.text ?? ''))
+          })
           .join('\n')}`,
     ),
   ].join('\n\n')

@@ -184,6 +184,8 @@ export interface Plugin {
    * pages. The first plugin that names a session wins; `--agent` and `WORKPAD_AGENT` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
+  /** What it says of the chats it opens itself (Api.chat with `source`: its name). Experimental. */
+  chats?: PluginChats
 }
 
 /** A page as `workpad check` hands it to a plugin's `check`. */
@@ -259,6 +261,48 @@ export interface EventSpec {
    * no message for the reader, since nothing on the page can show it
    */
   requires?: string[]
+  /**
+   * The chat a reply to one of these goes in, for an event of the reader's that wants an answer
+   * but is no chat message itself (a comment, whose thread is the chat `comment-<id>`): its id and
+   * data in, the chat's name out. With it, `workpad handled` refuses the event and says where to
+   * reply instead, `workpad status` and the turn-end reminders wait for that reply, and the line a
+   * channel brings says the chat. Anything else the reader says that wants an answer is best a
+   * `chat:message` in the plugin's own chat (Api.chat), which needs none of this.
+   */
+  replyIn?: (event: WpEvent) => string
+}
+
+/** What a chat's message is about, as the plugin that opened the chat says (PluginChats.context). */
+export interface ChatContext {
+  /** one short line for an agent (cut at 120 characters): `on consonants 0.57–0.68 s (dry)` */
+  say: string
+  /**
+   * markdown, blocks and all, drawn inside the message's bubble above its text, on the page, in the
+   * dock and in the list of chats gone from the page: `:wave-at{start=0.57 end=0.68}`
+   */
+  show?: string
+}
+
+/** The page a chat's message is on, as PluginChats.context gets it. */
+export interface ChatPage {
+  /** its id */
+  id: string
+  /** its events in the log, in order */
+  events: readonly WpEvent[]
+}
+
+/**
+ * What a plugin says of the chats it opens (`chat:new` with `source` its name: Api.chat with
+ * `source`). Experimental: may change in the next release.
+ */
+export interface PluginChats {
+  /**
+   * What `message`, a message in one of its chats, is about: from what its data holds besides the
+   * chat's own fields (a note's `start` and `end`). `say` goes to the agent with the message (the
+   * line a channel brings, `workpad thread`, the archive); `show` is drawn in the message. Null, or
+   * none: nothing more than its text, and an agent sees its other data as `data: {…}`.
+   */
+  context?(message: WpEvent, page: ChatPage): ChatContext | null | undefined
 }
 
 export interface Project {

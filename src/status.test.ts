@@ -29,6 +29,10 @@ import {
 import type { AgentItem, EventAnchor, FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import chatPlugin from '../plugins/chat/index.ts'
 import commentsPlugin from '../plugins/comments/index.ts'
+import { registerPlugins } from './chat-hooks.ts'
+
+// as the config loader tells them (src/loader.ts): where a reply to a comment goes (EventSpec.replyIn)
+registerPlugins([chatPlugin(), commentsPlugin()])
 
 /** Where the chat's and the comments' messages show, as those plugins declare it (EventSpec.anchor). */
 const declaredAnchors = new Map(
@@ -254,6 +258,38 @@ test("replyTo: the reader's chat message or comment wants a reply where it was a
     `1 answer handed out and not handled → reply in its chat, or workpad handled ${answer.id}`,
     'waiting for a reply in its thread: the comment m1',
     'waiting for a reply: the chat talk',
+  ])
+})
+
+test("replyTo: a plugin's event goes where its replyIn says; without one it is an answer, for `handled`", () => {
+  registerPlugins([
+    {
+      name: 'notes',
+      events: {
+        'notes:new': { handOut: true, requires: ['text'], replyIn: e => `note-${String(e.data.on)}` },
+        'notes:flag': { handOut: true },
+        'notes:broken': {
+          handOut: true,
+          replyIn: () => {
+            throw new Error('no')
+          },
+        },
+      },
+    },
+  ])
+  const said = (id: string, type: string, data: Record<string, unknown>) => ({ ...event(id, type), data })
+  assert.equal(
+    replyTo(said('n1', 'notes:new', { on: 'bar-4', text: 'too loud' })),
+    `a comment wants a reply in its thread: workpad append --page p --type chat:message --data '{"chat":"note-bar-4"}' --text-file -`,
+  )
+  assert.equal(replyTo(said('n2', 'notes:flag', {})), null)
+  assert.equal(replyTo(said('n3', 'notes:broken', {})), null, 'a replyIn that fails names no chat')
+  // and the comments' own, unchanged: its thread
+  assert.match(replyTo(said('c1', 'comments:new', { text: 'why?' }))!, /"chat":"comment-c1"/)
+  const answers = [said('n1', 'notes:new', {}), said('n2', 'notes:flag', {})].map(e => waits(e, 'unhandled'))
+  assert.deepEqual(statusLines(page({ forAgent: answers }), 'p.md'), [
+    '1 answer handed out and not handled → reply in its chat, or workpad handled n2',
+    'waiting for a reply in its thread: the comment n1',
   ])
 })
 

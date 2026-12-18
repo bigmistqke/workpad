@@ -52,6 +52,7 @@
 import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 import { CHAT_NEW } from './chat-new.ts'
+import { repliedInChat, replyChat } from './chat-hooks.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -846,35 +847,31 @@ export const isQuiet = (e: WpEvent): boolean => e.type === CHAT_MESSAGE && e.dat
 
 /**
  * How to reply to the reader's message, or null when it is no message (a form's answer, an agent's
- * event, a thread closed). A chat message or a comment gets its answer where it was asked, so
- * `workpad handled` doesn't take one, and the reminders name the reply instead.
+ * event, a thread closed). A chat message gets its answer in its chat, and a plugin's event that says
+ * where (EventSpec.replyIn: a comment, its thread's chat) gets it there, so `workpad handled` doesn't
+ * take one, and the reminders name the reply instead.
  */
 export function replyTo(e: WpEvent): string | null {
   if (!fromReader(e)) return null
-  const d = e.data ?? {}
-  const append = (type: string, data: object) =>
-    `workpad append --page ${e.page} --type ${type} --data '${JSON.stringify(data)}' --text-file -`
-  if (e.type === CHAT_MESSAGE && typeof d.chat === 'string')
-    return `a chat message wants a reply in its chat: ${append(CHAT_MESSAGE, { chat: d.chat })}`
-  // a comment's thread is a chat of its own, `comment-<its id>` (plugins/comments)
-  if (e.type === 'comments:new')
-    return `a comment wants a reply in its thread: ${append(CHAT_MESSAGE, { chat: `comment-${e.id}` })}`
-  return null
+  const chat = replyChat(e)
+  if (!chat) return null
+  const append = `workpad append --page ${e.page} --type ${CHAT_MESSAGE} --data '${JSON.stringify({ chat })}' --text-file -`
+  if (e.type === CHAT_MESSAGE) return `a chat message wants a reply in its chat: ${append}`
+  // the core calls such an event a comment: the reader's remark, with a thread (its chat) of its own
+  return `a comment wants a reply in its thread: ${append}`
 }
-
-/** The types of the reader's messages that want a reply where they were asked (replyTo), not `workpad handled`. */
-const REPLIED_IN_PLACE = new Set([CHAT_MESSAGE, 'comments:new'])
 
 /**
  * A page's answers handed out and not handled, split by how they are handled: the answers (a reply,
- * or `workpad handled`) and the reader's comments (a reply in the thread). The reader's chat
- * messages are in neither: their chats wait for a reply (chatsToReply).
+ * or `workpad handled`) and the reader's comments, a plugin's events that want a reply in a chat
+ * (EventSpec.replyIn: a reply in the thread). The reader's chat messages are in neither: their chats
+ * wait for a reply (chatsToReply).
  */
 export const toHandle = (p: Pick<PageStatus, 'forAgent'>): { answers: AgentAnswer[]; comments: AgentAnswer[] } => {
   const unhandled = answersFor(p, 'unhandled')
   return {
-    answers: unhandled.filter(e => !REPLIED_IN_PLACE.has(e.type)),
-    comments: unhandled.filter(e => REPLIED_IN_PLACE.has(e.type) && e.type !== CHAT_MESSAGE),
+    answers: unhandled.filter(e => !repliedInChat(e.type)),
+    comments: unhandled.filter(e => repliedInChat(e.type) && e.type !== CHAT_MESSAGE),
   }
 }
 

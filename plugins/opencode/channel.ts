@@ -24,12 +24,14 @@ import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
 import { read, receive, receivedBy, takesUnfollowed } from '../../src/events.ts'
-import { answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
+import { answerLine, identity, logReader, pong, unfollowedLine } from '../../src/agents.ts'
 import { project as projectAt } from '../../src/config.ts'
 import { recordTurn } from '../../src/turns.ts'
 import { serially, timer } from '../../src/timers.ts'
 
 export async function channel(ctx: CommandContext) {
+  // the log, for what a chat message brought is about (answerLine): read again only once it changed
+  const readLog = logReader(ctx.eventsFile)
   const problem = (what: string, data?: unknown) => {
     fs.mkdirSync(ctx.dataDir, { recursive: true })
     fs.appendFileSync(
@@ -112,7 +114,7 @@ export async function channel(ctx: CommandContext) {
           id: e.id,
           page: e.page,
           type: e.type,
-          text: answerLine(e, again),
+          text: answerLine(e, again, readLog),
         })
       const since = heard.since(agent, page) ?? undefined
       const fresh = heard.fresh(agent, page)

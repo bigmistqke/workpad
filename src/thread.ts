@@ -7,6 +7,7 @@ import type { WpEvent } from './define.ts'
 import { fromReader, isAction, isQuestionName, isQuiet, placeText } from './status.ts'
 import { actionSource, chatForms, formSource } from './pages/markdown.ts'
 import { chatMessages } from './chat-model.ts'
+import { chatContext } from './chat-hooks.ts'
 
 const who = (e: WpEvent) => (fromReader(e) ? 'reader' : 'agent')
 const when = (e: WpEvent) => e.ts.replace('T', ' ').slice(0, 16)
@@ -110,11 +111,14 @@ export function thread(id: string, events: WpEvent[], source: string): string {
   const shown = chatMessages(events, chat).filter(m => !m.opening)
   if (shown.length) {
     out.push('', `chat ${chat}:`)
-    for (const { event: m } of shown)
-      out.push(
-        `  ${who(m)} ${when(m)}${isQuiet(m) ? ' (quiet)' : ''}${m.id === id ? ' (this one)' : ''}:`,
-        indent(indent(String(m.data?.text ?? ''))),
-      )
+    for (const { event: m, data } of shown) {
+      out.push(`  ${who(m)} ${when(m)}${isQuiet(m) ? ' (quiet)' : ''}${m.id === id ? ' (this one)' : ''}:`)
+      // what it is about, as its chat's plugin says (chat-hooks.ts), else what else its data holds
+      const about = chatContext(m, events)?.say
+      if (about) out.push(`    about: ${about}`)
+      else if (Object.keys(data).length) out.push(`    data: ${JSON.stringify(data)}`)
+      out.push(indent(indent(String(m.data?.text ?? ''))))
+    }
   }
   return out.join('\n')
 }

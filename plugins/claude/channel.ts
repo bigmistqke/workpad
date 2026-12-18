@@ -34,7 +34,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
-import { ANSWERS_NOTE, answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
+import { ANSWERS_NOTE, answerLine, identity, logReader, pong, unfollowedLine } from '../../src/agents.ts'
 import { read, takesUnfollowed } from '../../src/events.ts'
 import { serially, timer } from '../../src/timers.ts'
 import { registerChannel, takeMove } from '../../src/channel-moves.ts'
@@ -46,6 +46,8 @@ const INSTRUCTIONS = [
 ].join(' ')
 
 export async function channel(ctx: CommandContext) {
+  // the log, for what a chat message brought is about (answerLine): read again only once it changed
+  const readLog = logReader(ctx.eventsFile)
   const problem = (what: string, data?: unknown) => {
     fs.mkdirSync(ctx.dataDir, { recursive: true })
     fs.appendFileSync(
@@ -224,7 +226,7 @@ export async function channel(ctx: CommandContext) {
         followed.delete(page)
       }
     // received as it is sent: the agent confirmed that what this sends reaches it
-    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
+    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again, readLog), { page: e.page, id: e.id, type: e.type })
     // what the session hears, read once a round, when it takes a page on or one it heard from its
     // confirm on may have become its own
     let heard: Hearing | null = null

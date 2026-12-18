@@ -163,7 +163,24 @@ export default function mount(root, page, api) {
   once its element, marked `data-wp-message="<event id>"`, was in view; with
   `anchor: d => 'chat:' + d.chat` for where one shows on the page, an element
   that is there whether or not the message is drawn (else `message:<id>`).
-  `workpad docs` lists them.
+  `workpad docs` lists them. Anything the reader says that wants an
+  answer is best a `chat:message` in the plugin's own chat (`api.chat`,
+  below), with its own fields in its data. A plugin that must keep an event
+  of its own for it (a comment carries the passage it is on) says where a
+  reply goes with `replyIn: e => 'comment-' + e.id`: `workpad handled`
+  refuses it and names that chat, and status and the turn-end reminders
+  wait for the reply. `workpad check` warns about a handed-out event that
+  carries what the reader wrote (`requires` `text`, or `forReader`) without
+  one.
+- **`chats.context(message, page)`** (experimental): what a message in a
+  chat the plugin opened (`api.chat(name, { source: <its name> })`) is
+  about, from its data: `{ say, show? }`. `say`, one short line, goes to
+  the agent with the message (the line a channel brings, `workpad thread`,
+  the archive); `show`, markdown with blocks, is drawn inside the message's
+  bubble above its text, on the page, docked and in the list of chats gone
+  from the page. A note on a stretch of audio returns
+  `{ say: 'on consonants 0.57–0.68 s (dry)', show: ':wave-at{start=0.57 end=0.68}' }`.
+  Without it, an agent sees what else the data holds as `data: {…}`.
 - **`style`**: a stylesheet on every page.
 - **`docs`**: markdown for agents: how to write its blocks, what its events
   mean, how to answer.
