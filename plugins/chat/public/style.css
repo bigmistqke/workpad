@@ -485,6 +485,22 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   resize: none;
   font: inherit;
 }
+/* A bare chat (ChatProps.chrome: client.tsx): its messages and box alone, in what draws it (a
+   comment's thread, a note), no frame, no bar; as tall as its messages */
+.wp-chat-bare {
+  display: block;
+}
+.wp-chat-bare > .wp-chat-drop {
+  border-radius: var(--radius-sm);
+}
+/* its box one line saying Reply (`composer=reply`): its button shows once the reader writes in it,
+   and it is two lines tall while they do */
+.wp-chat[data-wp-composer='reply'] > .wp-chat-input:not(:focus-within):has(textarea:placeholder-shown) > button {
+  display: none;
+}
+.wp-chat[data-wp-composer='reply'] > .wp-chat-input textarea:focus {
+  min-height: calc(2lh + 2 * var(--space-sm, 0.25rem));
+}
 /* The pictures going with the next message (client.tsx): a row of thumbnails right above the box,
    wrapping when there are many. Each is the reader's own picture, cropped to fill it; a veil with a
    spinner over it while it uploads, a mark in the bad colour when it can't go */

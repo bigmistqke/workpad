@@ -163,6 +163,16 @@ its bar, without holding the page still: its
 messages scroll in it under the wheel and its box stays in view. A page that is one conversation ends with
 `::chat{name=page height=stretch}`.
 
+`::chat{name=notes bare}` draws the chat without its window: its messages
+and its box alone, no bar, nothing that folds or docks it, as tall as its
+messages. A message waiting for the reader shows a "new" line above it until
+it is read, and `#chat:notes` and `#message:<id>` reach it as they do any
+chat. It is the chat inside something of its own: a plugin draws one in its
+own markup through `api.blocks('::chat-thread{chat="note-1" chrome="bare"}')`
+(`composer="reply"`: its box one line saying Reply, which grows as the reader
+writes in it), or builds its own chat on `api.chat(name)` (see
+plugins/README.md).
+
 `expand` and `fill` are gone: they are `height=auto` and `height=stretch`,
 and `workpad migrate --write` rewrites pages that still say them.
 

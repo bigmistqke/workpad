@@ -73,7 +73,8 @@ function storeFolds() {
   })
 }
 
-const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'
+// (a bare chat, ChatProps.chrome, has no bar to fold it by)
+const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window:not([data-wp-chrome=bare])'
 /**
  * A window that folds: an open form's or a chat's on the page (in its reading area, .wp-body: its
  * content and what is no longer on it, after it), one in a chat's messages too (a question asked in

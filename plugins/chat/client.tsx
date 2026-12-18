@@ -85,8 +85,11 @@ function Chat(props: ChatProps) {
   const wp = useWorkpad()
   // the chat, headless (Api.chat, src/client/chat.ts): its messages, unread, sending
   const chat = wp.chat(props.chat)
+  // its messages and box alone (ChatProps.chrome): no bar, no fold, no dock, drawn inside something
+  // of a plugin's own (a comment's thread, a note)
+  const bare = props.chrome === 'bare'
   // a band across the window it is in, its title a speech bubble: in a form, or a task list's (ChatProps.band)
-  const banded = () => !!props.form || !!props.band
+  const banded = () => !bare && (!!props.form || !!props.band)
   // The chat's messages in order. A message can take the place of an earlier one (`replaces` its
   // id), to correct it. Under a form, a message can answer something the reader wrote in a submit
   // of the form (`replyTo` its id): that text shows as theirs, right before the answer.
@@ -498,7 +501,12 @@ function Chat(props: ChatProps) {
   const view = () => {
     return (
       // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
-      <div class="wp-chat" data-under-form={props.form ? '' : undefined}>
+      <div
+        class="wp-chat"
+        data-under-form={props.form ? '' : undefined}
+        // a box that is one line saying Reply until it is written in (style.css)
+        data-wp-composer={props.composer ?? undefined}
+      >
         {/* keyed by id: a new message adds its own element and leaves the others be (the list is
             built anew on every event, so by identity each message would be drawn again, and its
             markdown with it, moving the page under the reader) */}
@@ -634,7 +642,7 @@ function Chat(props: ChatProps) {
               attach(files)
             }}
             rows={1}
-            placeholder={props.form ? 'Ask about this question' : 'Write a message'}
+            placeholder={props.composer === 'reply' ? 'Reply' : props.form ? 'Ask about this question' : 'Write a message'}
           />
           <button type="button" onClick={() => post(box)}>
             {props.form ? 'Ask' : 'Send'}
@@ -655,6 +663,38 @@ function Chat(props: ChatProps) {
   }
   // its messages and box where it is
   const home = view()
+
+  // Bare: a plain section, its messages and box. What the page finds chats by stays (scroll.ts,
+  // outline.ts, waiting.ts, place.ts, the list of chats gone: `.wp-chat-window[data-chat]`), and
+  // `#chat:<name>` reaches it where nothing around it has that id already; its messages keep theirs
+  // (`message:<id>`, the attention's anchor). It grows with its messages; what is unread shows by
+  // the line above the first of them, and through the chat's handle for the plugin's own badge
+  if (bare) {
+    onSettled(() => {
+      const id = `chat:${props.chat}`
+      if (!document.getElementById(id)) win!.id = id
+    })
+    return (
+      <section
+        ref={el => (win = el)}
+        class="wp-chat-window wp-chat-bare"
+        data-wp-chrome="bare"
+        data-chat={props.chat}
+        data-title={chatTitle(props)}
+        data-form={props.form ?? undefined}
+        data-wp-height={props.height === 'auto' || props.height === 'stretch' ? props.height : props.height ? 'box' : 'auto'}
+        style={props.height && !noGlimpse() ? { '--wp-chat-height': props.height } : undefined}
+        aria-label={chatTitle(props)}
+        onDragEnter={dragEnter}
+        onDragOver={dragOver}
+        onDragLeave={dragLeave}
+        onDrop={drop}
+      >
+        <div class="wp-chat-home">{home}</div>
+        <div class="wp-chat-drop" aria-hidden="true" />
+      </section>
+    )
+  }
 
   // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
   // the form's window, edge to edge. A <details> (.wp-fold), its bar the summary: the browser folds
