@@ -791,21 +791,23 @@ the api. Unread is every unread message, and a chat whose block is gone is
 listed after the page by the chat plugin, so the core knows nothing of
 chats there.
 
-What is no longer on the page has one place, after its content: a folded
+What is no longer on the page has one place, after its content: a
 `<details>` the core draws (`data-wp-frame="gone"`), into which each
 plugin puts a section of its own with a heading, found by that hook in the
 browser: the chat plugin its chats whose block is gone, the comments plugin
-its threads whose text is. The core reads no section's meaning. It shows
-the details while a section in it shows (not `hidden`), and its summary
-("No longer on this page") names the sections' first headings ("1 chat, 2
-comment threads"), so a plugin says its own count in its own words. The
-sections are laid out in a column by their CSS `order`, each plugin's
-stylesheet giving its own (chats 1, comment threads 2), so which plugin
-draws first doesn't move them; the summary follows that order. Going to
-something in it opens it as any details does (`jumpTo`, Find-in-page, a
-#fragment). The core sets `hidden` on it by script, beside the summary,
-rather than by a `:has()` rule, which WebKit doesn't always lay out again
-(the bar's rule, `page/bar.ts`). What finds the page's chats (☰, the dock,
+its threads whose text is. The core reads no section's meaning. What is in
+it is listed by ☰ under Dangling, not on the page: while a section in it
+shows (not `hidden`), the details is hidden until found
+(`hidden="until-found"`); going to something in it (☰'s line, the bar's
+pill, a #fragment: `jumpTo`, `reveal`) shows it, unfolded, and folded by
+the reader it is hidden again. Its summary ("No longer on this page")
+names the sections' first headings ("1 chat, 2 comment threads"), so a
+plugin says its own count in its own words. The sections are laid out in
+a column by their CSS `order`, each plugin's stylesheet giving its own
+(chats 1, comment threads 2), so which plugin draws first doesn't move
+them; the summary follows that order. The core sets `hidden` on it by
+script, beside the summary, rather than by a `:has()` rule, which WebKit
+doesn't always lay out again (the bar's rule, `page/bar.ts`). What finds the page's chats (☰, the dock,
 a window's fold) looks in the reading area, `.wp-body`, which holds the
 content and this place.
 
@@ -1016,10 +1018,12 @@ Passages are found again by quote and context after
 edits, and highlighted with the CSS Highlight API, so the page's markup
 never changes for them. A badge in the margin opens each open thread; it
 is filled when the agent spoke last, and has a dot while a reply in it is
-unread. A thread whose passage is gone, with nothing of where it was left
-to place it by, is listed with its quote in its own section of the folded
-"No longer on this page" after the content (`data-wp-frame="gone"`), its
-badge beside it (beside the summary while it is folded). How an agent answers is in its
+unread. A thread whose passage is gone has no badge on the page: it is
+listed with its quote in its own section of the place for what is no
+longer on the page (`data-wp-frame="gone"`), which ☰ lists under
+Dangling; its badge is beside its quote while that place shows. The badge
+and the quote open the thread's part (`aria-controls`), which is how ☰
+finds a comment and where to list it. How an agent answers is in its
 `docs()`, which `workpad docs` prints with the other plugins': a plugin
 documents what it sends to the log.
 
@@ -1962,16 +1966,21 @@ interface above; in the browser, the page module (`src/client/page/`).
    contents above the bar, numbered as the page is: a line per `##` and
    `###`, its number (2, 2.1) in a column of its own and its text in the
    page's serif; under a heading, muted and in the sans, a line per
-   question and per chat that is not a question's own, starting where the
-   heading's text starts (the numbers pay for the indent, so a title loses
-   nothing to it). A question's own chat is on its line (its unread pill,
-   or how many messages it holds). The page's pills at a line's end, ↘ on
-   hover in a column of its own, and the page's own chat last after a gap.
-   The section being read is lit at the panel's left edge, following the
-   scroll. At its foot, right-aligned, **All | Questions & chats | Needs
-   you**: every heading; only the headings that hold a question or chat,
-   and those; only what waits (the default), with its headings. The choice
-   is kept in localStorage. A heading's line goes to the heading; a
+   question, per chat that is not a question's own and per comment,
+   starting where the heading's text starts (the numbers pay for the
+   indent, so a title loses nothing to it), its icon before it: a
+   question's box, a chat's bubble, a comment's bubble with two lines;
+   in the accent while it waits for the reader, dashed when what it was on
+   is gone, and no counts. A question's own chat is a bubble at its line's
+   end. ↘ on hover in a column of its own, and the page's own chat last
+   after a gap. The section being read is lit at the panel's left edge,
+   following the scroll. At its foot, one row, **All · Forms · Chats ·
+   Needs You · Dangling**: every heading and what is on the page; the
+   questions; the chats and comments (two icon toggles above the lines
+   hide either kind); only what waits (the default, a dot on it while
+   something does); what is no longer on the page (there only while
+   something is). The headings above what a filter keeps go with it. The
+   choice and the toggles are kept in localStorage. A heading's line goes to the heading; a
    question's to the question (as a pill does), a chat's to the chat open
    in place (a finished question's chat opened under it) with its unread
    messages marked. It was the page's structure first: sections in small

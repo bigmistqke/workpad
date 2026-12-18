@@ -139,11 +139,11 @@ and its blocks by attribute, not by class name:
   right, `outline` ☰'s panel, `toasts` the toasts at the top right,
   `dock-button` the dock's buttons in a chat's bar (its ↘, copied into every
   window marked `data-wp-dockable`, and ↖ and ✕ in the docked one), `gone`
-  the folded "No longer on this page" after the content, where plugins list
-  what is gone from the page (the chat plugin its chats whose form or block
-  was removed, the comments plugin its threads whose text was). `toasts`
-  exists once one is shown; `gone` shows only while something is listed in
-  it. The docked chat is no part of the frame: it is the chat's own window,
+  "No longer on this page" after the content, where plugins list what is
+  gone from the page (the chat plugin its chats whose form or block was
+  removed, the comments plugin its threads whose text was). `toasts`
+  exists once one is shown; `gone` shows only once something in it is gone
+  to (☰ lists what is in it under Dangling), until it is folded. The docked chat is no part of the frame: it is the chat's own window,
   lifted out of the page (`[data-wp-docked]`);
 - `data-block="<block name>"` on every block (`data-block="form"`,
   `data-block="alert"`, ...).

@@ -89,14 +89,18 @@ Not started.
   before; once you went to one, the number says where you are among them
   ("2/5"). ☰ opens the page's table of contents above the bar, numbered as
   the page is: its `##` and `###` (2, 2.1), and under them its questions
-  (a pill while one waits for you, ✓ once decided; its own chat's unread,
-  or how many messages it holds, on the same line) and its other chats,
-  the page's own chat last; the section you are reading is lit.
-  **All | Questions & chats | Needs you** at its foot: every heading; only
-  the headings that hold a question or chat, and those; only what waits
-  for you (the default); your choice is kept. A heading's line takes you
-  to the heading, a question's to the question; its chat's count to that
-  chat, open in place with the new messages marked; ↘, on hover, docks
+  (a box, ticked once decided; its own chat a bubble at the line's end),
+  its other chats (a bubble) and its comments (a bubble with two lines),
+  the page's own chat last; an icon is blue while it waits for you; the
+  section you are reading is lit. **All · Forms · Chats · Needs You ·
+  Dangling** at its foot: everything on the page; the questions; the
+  chats and comments (two toggles above them hide either kind); only what
+  waits for you (the default, with a dot while something does); and, while
+  there is any, what is no longer on the page (a chat whose form or block
+  was removed, a comment whose text is gone, dashed); your choice is kept.
+  A heading's line takes you to the heading, a question's to the question;
+  its chat's bubble, a chat's or a comment's line to that chat, open in
+  place with the new messages marked; ↘, on hover, docks
   the chat, or puts it back. Esc or a click outside closes it. The tab title
   gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a

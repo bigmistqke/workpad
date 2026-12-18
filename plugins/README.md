@@ -401,17 +401,20 @@ the page's styles alone:
   bar puts an empty `<span class="wp-window-buttons">` in it.
 
 - **What is no longer on the page.** After the content the page has one
-  folded `<details data-wp-frame="gone">`, "No longer on this page", for
+  `<details data-wp-frame="gone">`, "No longer on this page", for
   what a plugin keeps but the page no longer shows (the chat plugin's chats
   whose block is gone, the comments plugin's threads whose text is). Put a
   section of your own in it, found by that attribute in the browser, with a
   heading (an `<h3>`) that says what it holds and how many: "2 chats". Set
-  `hidden` on it, or take it out, while it holds nothing. The page shows
-  the details only while a section in it shows, and its summary names
+  `hidden` on it, or take it out, while it holds nothing. ☰ lists what is
+  in it under Dangling (a chat window in it, and an element opening a
+  thread in a slot, `aria-controls`); the page keeps the details hidden
+  until something in it is gone to, and its summary names
   their headings ("2 chats, 1 comment thread"). The sections are laid out
   in a column by their CSS `order`, from your stylesheet (the chats' is 1,
   the comment threads' 2), so which plugin draws first doesn't move them.
-  Going to something in it unfolds it.
+  Going to something in it (`api.jumpTo`, a link) shows it, unfolded;
+  folded by the reader, it is hidden again.
 
 - **Keys.** The page has its own keys, and space scrolls it. A block that
   takes keys (play, switch) listens on its own element, made focusable

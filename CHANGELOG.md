@@ -46,6 +46,17 @@ What changed for you in each release: as the person reading pages, and as the ag
   view in every box that scrolls it, the page last; `jumpTo` goes through it. The function that
   shows what hides an element, called `reveal` until now, is `unhide`.
 
+### For readers
+
+- **☰'s filter is All · Forms · Chats · Needs You · Dangling:** Forms shows the questions, Chats
+  the chats and comments (two toggles above them hide either kind), Needs You has a dot while
+  something waits. Dangling, there only while something is, lists what is no longer on the page.
+- **Comments are in ☰, with their own icon:** a bubble with two lines; a chat keeps the plain
+  bubble. An icon is blue while it waits for you; the lines carry no counts.
+- **What is no longer on the page leaves it:** a chat whose block was removed and a comment whose
+  text is gone are listed under Dangling and show after the page only once you open one; a
+  comment whose text is gone no longer floats on the page.
+
 ## 0.29.0
 
 ### Updating
