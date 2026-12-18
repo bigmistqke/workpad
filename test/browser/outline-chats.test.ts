@@ -191,10 +191,10 @@ test(
         ),
       'none',
     )
-    // not under Needs You, though the unread in the gone chat still counts in the bar's pill
+    // not under Needs You, and what is unread in the gone chat or the gone comment counts nowhere: the bar's pill has the one on the page
     await show(page, 'needs')
     await becomes(() => lines(page), ['1 Plan', '  form Which one?', '2 Talk', '  chat notes'])
-    await becomes(() => page.locator('#wp-bar [data-pill=unread]').getAttribute('aria-label'), 'unread: 2')
+    await becomes(() => page.locator('#wp-bar [data-pill=unread]').getAttribute('aria-label'), 'unread: 1')
     await show(page, 'dangling')
 
     // the comment's line goes to it: its thread open, its quote shown in the place after the content
