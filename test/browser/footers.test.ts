@@ -73,8 +73,11 @@ test('footers: one line at 900px and narrower, the path shortened, no separator 
     await tab.goto(`${base}/`)
     await oneLine(tab, `overview at ${width}`, 3)
     await becomes(() => tab.locator('.wp-meta > .wp-parts dt').allTextContents(), ['workpad', 'boxed', 'config'])
-    // a project's folder listing: its file and page id
+    // a project's folder listing: its file and page id. The listing needs the project's token: signed
+    // in as the command line's link does
     const alone = new URL(proj.url('p')).origin
+    const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
+    await tab.goto(proj.url(`_/auth?token=${token}&to=/-/`))
     await tab.goto(`${alone}/-/`)
     await oneLine(tab, `folder at ${width}`, 2)
     await becomes(() => tab.locator('.wp-meta > .wp-parts dt').allTextContents(), ['file', 'id'])
