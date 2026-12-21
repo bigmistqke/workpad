@@ -473,15 +473,60 @@ test("the config's files: include and exclude say which of the project's files a
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
     fs.writeFileSync(path.join(dir, file), text)
   }
-  const status = async (p: string) => (await fetch(`${base}/${p}`)).status
+  // the project's files are shown with its token (the next test says what is without it)
+  const headers = { 'x-workpad-token': fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim() }
+  const status = async (p: string) => (await fetch(`${base}/${p}`, { headers })).status
   assert.equal(await status('-/README.md'), 200)
   assert.equal(await status('-/docs/guide.md'), 200)
   assert.equal(await status('-/docs/private/secret.md'), 404, 'excluded')
   assert.equal(await status('-/src/a.ts'), 404, 'not included')
-  const root = await (await fetch(`${base}/-`)).text()
+  const root = await (await fetch(`${base}/-`, { headers })).text()
   assert.match(root, /README\.md/)
   assert.match(root, />docs\/</)
   assert.doesNotMatch(root, />src\/</, 'a folder holding nothing shown is not listed')
+})
+
+test("the project's files (-/) are listed and served only with its token: as a header, or the cookie its link sets", async () => {
+  const { base, dir } = await serve()
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Readme\n\nthe text of the readme\n')
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'a plain file\n')
+  fs.writeFileSync(path.join(dir, 'shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+  const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
+  // no token: a file, the listing, a raw file, and the API that reads a page by its id refuse
+  for (const p of ['-/README.md', '-/notes.txt', '-/shot.png', '-/', '-']) {
+    const res = await fetch(`${base}/${p}`, { redirect: 'manual' })
+    assert.equal(res.status, 403, p)
+    const body = await res.text()
+    // nothing of the files: their text, or (a listing) their names; the address asked is in its bar
+    assert.doesNotMatch(body, /the text of the readme|a plain file/, p)
+    if (p === '-/' || p === '-') assert.doesNotMatch(body, /README\.md|notes\.txt/, p)
+    assert.match(body, /only with its token/, `${p}: says why`)
+  }
+  for (const route of ['page', 'render', 'anchors']) {
+    const res = await fetch(`${base}/api/wp/${route}?page=${encodeURIComponent('-/README.md')}`)
+    assert.equal(res.status, 403, route)
+    assert.match((await res.json()).error, /only with its token/)
+  }
+  // the reader's browser: the cookie the command line's link set
+  const auth = await fetch(`${base}/_/auth?token=${token}&to=/q`, { redirect: 'manual' })
+  const cookie = auth.headers.get('set-cookie')!.split(';')[0]!
+  assert.ok(cookie.endsWith(`=${token}`), cookie)
+  // not from another site's page, though it carries the reader's cookie
+  assert.equal((await fetch(`${base}/-/README.md`, { headers: { cookie, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' } })).status, 403)
+  // a link followed from a page
+  const followed = { cookie, 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }
+  const readme = await fetch(`${base}/-/README.md`, { headers: followed })
+  assert.equal(readme.status, 200)
+  assert.match(await readme.text(), /the text of the readme/)
+  assert.match(await (await fetch(`${base}/-/`, { headers: followed })).text(), /notes\.txt/)
+  assert.equal((await fetch(`${base}/-/shot.png`, { headers: { cookie, 'sec-fetch-site': 'same-origin' } })).status, 200)
+  // the command line: the header; the API too
+  assert.equal((await fetch(`${base}/-/notes.txt`, { headers: { 'x-workpad-token': token } })).status, 200)
+  const rendered = await fetch(`${base}/api/wp/render?page=${encodeURIComponent('-/README.md')}`, { headers: { 'x-workpad-token': token } })
+  assert.equal(rendered.status, 200)
+  // a page needs none
+  assert.equal((await fetch(`${base}/q`)).status, 200)
+  assert.equal((await fetch(`${base}/api/wp/render?page=q`)).status, 200)
 })
 
 test("the project's documents are looked for only in the folders its files can show (no git: walked)", async t => {

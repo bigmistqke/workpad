@@ -707,9 +707,14 @@ Run \`workpad init\` in the folder that should become one.`)
       return base
     }
 
-    /** The anchors of a page as its server renders it (src/anchors.ts). */
-    async function anchorsAt(base: string, id: string): Promise<Anchor[]> {
-      const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`)
+    /**
+     * The anchors of a page as its server renders it (src/anchors.ts). With `proj`'s token: a file of
+     * the repository (`-/…`) is rendered only for it.
+     */
+    async function anchorsAt(proj: Project, base: string, id: string): Promise<Anchor[]> {
+      const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+        headers: { 'x-workpad-token': projectToken(proj.wp) },
+      })
       if (!res.ok) throw new Error(`no page ${id} at ${base}`)
       return anchorsOf(((await res.json()) as { html?: string }).html ?? '')
     }
@@ -722,7 +727,7 @@ Run \`workpad init\` in the folder that should become one.`)
         console.error(`workpad: no chat message ${message} on ${id}`)
         exit(1)
       }
-      const anchors = await anchorsAt(base, id)
+      const anchors = await anchorsAt(proj, base, id)
       if (anchors.some(a => a.id === anchor)) return
       console.error(
         `workpad: no anchor ${hashOf(anchor)} on ${id}${anchors.length ? `; there are:\n${anchors.map(a => `  ${hashOf(a.id)}`).join('\n')}` : ''}`,
@@ -759,7 +764,7 @@ Run \`workpad init\` in the folder that should become one.`)
         if (!anchorsOfPage.has(page))
           anchorsOfPage.set(
             page,
-            anchorsAt(base, page).then(
+            anchorsAt(proj, base, page).then(
               as => as.map(a => a.id),
               () => null,
             ),
@@ -1712,7 +1717,10 @@ token
         const { problemsOf, config } = await checker(proj, base)
         let found = 0
         for (const id of ids) {
-          const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`)
+          // with the token: a file of the repository (`-/…`) is rendered only for it
+          const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+            headers: { 'x-workpad-token': projectToken(proj.wp) },
+          })
           if (!res.ok) {
             console.log(`${id}\n  no such page`)
             found++
@@ -1739,7 +1747,7 @@ token
         const [target, selector] = positionals
         if (!target || positionals.length > 2) throw new Error('usage: workpad anchors <page|file> [<selector>] [--json]')
         const { proj, id } = pageIn(target)
-        let anchors = await anchorsAt(await serverOf(proj), id)
+        let anchors = await anchorsAt(proj, await serverOf(proj), id)
         const file = fileOf(proj, target)
         const blocks = fs.existsSync(file) ? blocksOf(fs.readFileSync(file, 'utf8')) : []
         if (selector !== undefined) {
@@ -2053,7 +2061,9 @@ token
         const base = await needServer()
         // what the page shows, to say now when nothing on it matches
         const rendered = (await (
-          await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`)
+          await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+            headers: { 'x-workpad-token': projectToken(proj.wp) },
+          })
         )
           .json()
           .catch(() => null)) as { html?: string; data?: unknown } | null

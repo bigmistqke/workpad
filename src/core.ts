@@ -47,6 +47,7 @@ import { agentLabel, receivers } from './status.ts'
 import { MOVED } from './moves.ts'
 import { anchorsOf } from './anchors.ts'
 import { isRepoId } from './site.ts'
+import { REPO_TOKEN_NEEDED } from './plugins.ts'
 import crypto from 'node:crypto'
 
 /** The plugin's name, and the prefix of its routes: /api/wp/… */
@@ -146,6 +147,15 @@ const marksOf = (e: WpEvent): Marks => ({
   byName: e.byName,
   handled: e.handled,
 })
+
+/**
+ * A page id that names one of the project's own files (`-/…`): refused without the token, which the
+ * repository asks as its address (/-/) does. A page needs none.
+ */
+const readable = (id: string | undefined, ctx: RouteContext): string => {
+  if (id && isRepoId(id) && !ctx.authorized) throw failure(REPO_TOKEN_NEEDED, 403)
+  return id ?? ''
+}
 
 /** The query of a request, each name once. */
 const queryOf = (req: Request): Record<string, string> => Object.fromEntries(new URL(req.url).searchParams)
@@ -286,10 +296,10 @@ export function workpadPlugin(core: Core): Plugin {
             return core.markdown(texts.map(t => String(t ?? '')))
           },
         ),
-        'GET /page': open('page ?page=<id> as stored', (_, q) => core.page(q.page ?? '')),
+        'GET /page': open('page ?page=<id> as stored', (_, q, ctx) => core.page(readable(q.page, ctx))),
         'GET /render': open(
           'page ?page=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter',
-          (_, q) => core.render(q.page ?? ''),
+          (_, q, ctx) => core.render(readable(q.page, ctx)),
         ),
         // a page's source rendered as page `page` would be, before its file holds it (`workpad new
         // --file` checks it so): { page, source } → what GET /render answers
@@ -302,8 +312,8 @@ export function workpadPlugin(core: Core): Plugin {
             return core.render(id, source)
           },
         ),
-        'GET /anchors': open("the anchors of page ?page=<id>: its headings', forms' and blocks' places", async (_, q) =>
-          anchorsOf(String((await core.render(q.page ?? '')).html)),
+        'GET /anchors': open("the anchors of page ?page=<id>: its headings', forms' and blocks' places", async (_, q, ctx) =>
+          anchorsOf(String((await core.render(readable(q.page, ctx))).html)),
         ),
         // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
         // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong

@@ -430,7 +430,11 @@ export function client(
     async anchors(page, { project } = {}) {
       const p = await projectOf(project)
       if (!p) throw new Error('name the project the page is in')
-      return request<Anchor[]>(`${await at_(p, '/api/wp/anchors')}${query({ page })}`)
+      // with the token: a file of the repository (`-/…`) is rendered only for it
+      const token = tokenOf(p)
+      return request<Anchor[]>(`${await at_(p, '/api/wp/anchors')}${query({ page })}`, {
+        headers: token ? { 'x-workpad-token': token } : {},
+      })
     },
     writePage: (page, markdown, { project } = {}) => write(project, '/api/wp/page', { page, markdown }),
     hold: (ref, reason) => formWrite<{ event: WpEvent }>('hold', ref, { reason }).then(r => r.event),

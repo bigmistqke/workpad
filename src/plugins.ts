@@ -158,6 +158,10 @@ export const needsToken = (route: PluginRoute) => route.auth !== false
 export const TOKEN_NEEDED =
   "this needs the project's token: open a link from the command line, or send x-workpad-token"
 
+/** Why a project's own file (`-/…`) is refused: only a browser or command with the token is shown them. */
+export const REPO_TOKEN_NEEDED =
+  "The project's files are shown only with its token: open a link the command line gives (`workpad show`), or send x-workpad-token."
+
 /** The methods that change nothing. */
 const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
 

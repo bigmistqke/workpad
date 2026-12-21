@@ -452,9 +452,12 @@ test("an entry's files: false: its projects serve none of their files, unless a 
     server.close()
   })
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  assert.equal((await fetch(`${at}/plain/-/README.md`)).status, 404)
   assert.equal((await fetch(`${at}/plain/plan`)).status, 200, 'its pages are served')
-  assert.equal((await fetch(`${at}/own/-/README.md`)).status, 200, "the project's config wins")
+  // a project's files are shown with its token alone
+  const withToken = (dir: string) => ({ 'x-workpad-token': fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim() })
+  await fetch(`${at}/own/plan`)
+  assert.equal((await fetch(`${at}/plain/-/README.md`, { headers: withToken(plain) })).status, 404)
+  assert.equal((await fetch(`${at}/own/-/README.md`, { headers: withToken(own) })).status, 200, "the project's config wins")
 })
 
 test('two folders with one name are served at /<name> and /<name>-2, each its own project', async t => {
@@ -504,8 +507,9 @@ test("the overview's list of a project's files keeps to its config's include and
   assert.match(html, /README\.md/)
   assert.doesNotMatch(html, /keys\.md/, 'excluded')
   assert.doesNotMatch(html, /todo\.md/, 'not included')
-  // as the project serves them
-  assert.equal((await fetch(`${at}/proj/-/secret/keys.md`)).status, 404)
+  // as the project serves them, to one with its token
+  const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
+  assert.equal((await fetch(`${at}/proj/-/secret/keys.md`, { headers: { 'x-workpad-token': token } })).status, 404)
 })
 
 test('only a newer workpad of the user makes it exit; an older one, one as new, a page or another process cannot', async () => {

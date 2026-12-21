@@ -10,7 +10,7 @@ import type { Duplex } from 'node:stream'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { PageSource, PagesSource, StoredPage } from '../define.ts'
-import { dispatch, findRoute, needsToken } from '../plugins.ts'
+import { dispatch, findRoute, needsToken, REPO_TOKEN_NEEDED } from '../plugins.ts'
 import { failure } from '../routes.ts'
 import { ownHost, sameSite, type createAuth } from '../auth.ts'
 import { refuse } from '../ws.ts'
@@ -253,6 +253,13 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')
+      // the project's own files (the repository, /-/): only for a browser or command with its token.
+      // Its pages need none; the reader's browser has the cookie, so the links on them still lead here
+      if (isRepoId(id) && !auth.authorized(req)) {
+        const md = `# The project's token is needed\n\n${REPO_TOKEN_NEEDED}\n`
+        const refused: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
+        return sendPage(res, 403, await page(req, refused, await rendering.render(refused)))
+      }
       const r = await resolve(id, p)
       if ('redirect' in r) {
         res.writeHead(302, { location: r.redirect + url.search })
