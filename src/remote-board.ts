@@ -8,12 +8,16 @@
  * are a group of their own, `/<entry>/…` as the overview narrows to them; their links go to the
  * tunnel's port, where the browser opens that board's pages straight from its server.
  *
+ * An ssh remote's projects' tokens are read over ssh when its tunnel opens (and for a project that
+ * comes later), kept in memory only, for the relay (remote-relay.ts): a session's channel follows a
+ * page there, and an agent replies on it, through this server.
+ *
  * A local remote is the same without the tunnel: each folder its glob matches with a running
  * server (`.workpad/server.json`, answering `/api/wp/health`) is read the same way, its projects
  * named after the folder under the remote's name (`dev: <folder>`), their links at that server's
  * own port. A server not running is not listed, and is when it starts.
  */
-import { openTunnel } from './tunnel.ts'
+import { openTunnel, readTokens } from './tunnel.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import { expandHome, sshRemote, type LocalRemote, type SshRemote } from './entries.ts'
@@ -27,7 +31,30 @@ export interface RemoteBoard {
   projects(): IndexProject[]
   /** look again for what the config's glob or the disk may have changed (a local remote's servers) */
   rescan?(): void
+  /** what the relay reaches its projects with: an ssh remote's alone (remote-relay.ts) */
+  relay?: RelaySource
   close(): void
+}
+
+/** What the relay reaches an ssh remote's projects with (remote-relay.ts). */
+export interface RelaySource {
+  /** where its server answers, through the tunnel: `http://127.0.0.1:<localPort>` */
+  at: string
+  /** the machine, as ssh takes it */
+  host: string
+  /** the environment its ssh runs in */
+  env?: NodeJS.ProcessEnv
+  /** is the tunnel open */
+  up(): boolean
+  /** its projects as its own server lists them: their base and folder as there */
+  projects(): IndexProject[]
+  /**
+   * the token of its project in folder `dir` (as there), read over ssh since the tunnel was last
+   * made: undefined when not read (yet), null when that project has none (an older workpad)
+   */
+  token(dir: string): string | null | undefined
+  /** read the tokens not read yet, now; resolves when done */
+  readTokens(): Promise<void>
 }
 
 /**
@@ -150,13 +177,52 @@ export function followRemote(
 ): RemoteBoard {
   const { host } = sshRemote(entry)
   const url = `http://localhost:${entry.localPort}`
-  const reader = readServer(`http://127.0.0.1:${entry.localPort}`, { up: () => tunnel.state().state === 'up', onChange })
+  const at = `http://127.0.0.1:${entry.localPort}`
+  // Its projects' tokens, by their folder there, read over ssh when the tunnel opens and for each
+  // project that appears later: in memory only, never written or logged, and read again when the
+  // tunnel is made again (a token may have changed meanwhile)
+  let tokens = new Map<string, string | null>()
+  let reading: Promise<void> | null = null
+  let readAgain = false
+  const up = () => tunnel.state().state === 'up'
+  function readMissing(): Promise<void> {
+    if (reading) {
+      readAgain = true
+      return reading
+    }
+    const mine = tokens
+    reading = (async () => {
+      do {
+        readAgain = false
+        const dirs = [...new Set(reader.index().map(p => p.dir))].filter(d => !mine.has(d))
+        if (!dirs.length || !up()) break
+        try {
+          for (const [dir, token] of await readTokens(host, dirs, env)) if (mine === tokens) mine.set(dir, token)
+        } catch (err) {
+          // which machine, never what was read
+          console.error(`workpad: ${name}: the projects' tokens could not be read over ssh: ${(err as Error).message}`)
+          break
+        }
+      } while (readAgain && mine === tokens)
+    })().finally(() => (reading = null))
+    return reading
+  }
+  const reader = readServer(at, {
+    up,
+    onChange: () => {
+      // a project come: its token too
+      void readMissing()
+      onChange()
+    },
+  })
   const tunnel = openTunnel(name, entry, {
     state: stateDir,
     env,
     onState: s => {
       if (s.state === 'up') {
-        void reader.read()
+        // made again: what was read before is read again
+        tokens = new Map()
+        void reader.read().then(readMissing)
         void reader.follow()
       } else reader.stop()
       onChange()
@@ -180,7 +246,17 @@ export function followRemote(
         ...(now.state === 'down' && { unreachable: now.error ?? 'unreachable' }),
       }))
     },
+    relay: {
+      at,
+      host,
+      env,
+      up,
+      projects: () => reader.index(),
+      token: dir => tokens.get(dir),
+      readTokens: readMissing,
+    },
     close() {
+      tokens = new Map()
       reader.close()
       tunnel.close()
     },

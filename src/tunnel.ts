@@ -11,6 +11,9 @@
  *   2. `ssh -N -L 127.0.0.1:<port>:<its host>:<its port> <machine>`, kept running: started again
  *      when it ends (a wait that doubles, to a minute), and at once after the machine slept.
  *
+ * Over the same ssh the shared server reads the remote projects' tokens (readTokens), which it relays
+ * a channel's pages and an agent's replies with (remote-relay.ts).
+ *
  * The forward listens on 127.0.0.1 only. ssh's processes are this one's children: each is ended on
  * close() and when this process exits, and its pid is kept in the state folder, so one left by a
  * server that was killed is ended at the next start (endLeftovers).
@@ -107,6 +110,42 @@ const lastLine = (text: string) =>
     .map(l => l.trim())
     .filter(Boolean)
     .at(-1) ?? ''
+
+/** A word quoted for sh, whatever it holds. */
+const shWord = (word: string) => `'${word.replace(/'/g, `'\\''`)}'`
+
+/**
+ * The tokens of the remote's projects (`<folder>/.workpad/token`), read over one ssh: by folder,
+ * null for a folder without one (a workpad older than its tokens). The script goes on ssh's standard
+ * input to `sh -s`, so the remote user's own shell (fish, zsh) only runs `sh`. Never logged: what
+ * goes wrong says which machine, not what was read.
+ */
+export function readTokens(host: string, dirs: string[], env: NodeJS.ProcessEnv = process.env): Promise<Map<string, string | null>> {
+  return new Promise((resolve, reject) => {
+    if (!dirs.length) return resolve(new Map())
+    const child = spawn('ssh', [...BATCH, host, 'sh -s'], { env, stdio: ['pipe', 'pipe', 'pipe'] })
+    track(child)
+    let out = ''
+    let err = ''
+    child.stdout!.setEncoding('utf8').on('data', d => (out += d))
+    child.stderr!.setEncoding('utf8').on('data', d => (err = (err + d).slice(-4000)))
+    child.on('error', e => reject(new Error(`ssh: ${e.message}`)))
+    child.on('close', code => {
+      if (code !== 0) return reject(new Error(lastLine(err) || `ssh ${host} failed (${code})`))
+      const tokens = new Map<string, string | null>()
+      for (const line of out.split('\n')) {
+        const tab = line.indexOf('\t')
+        if (tab < 0) continue
+        tokens.set(line.slice(0, tab), line.slice(tab + 1).trim() || null)
+      }
+      resolve(tokens)
+    })
+    child.stdin!.on('error', () => {})
+    child.stdin!.end(
+      `for d in ${dirs.map(shWord).join(' ')}; do t=$(cat "$d/.workpad/token" 2>/dev/null); printf '%s\\t%s\\n' "$d" "$t"; done\n`,
+    )
+  })
+}
 
 /** Open an ssh remote's tunnel, named by its remote, and keep it open until close(). */
 export function openTunnel(name: string, entry: SshRemote, { state, onState, env = process.env }: TunnelOptions): Tunnel {
