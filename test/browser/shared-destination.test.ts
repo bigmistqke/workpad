@@ -54,6 +54,32 @@ test("an unread message in a task list's chat: the overview's line lands with th
   assert.deepEqual(errors, [])
 })
 
+test("an unread message in a task list's chat: the overview card's chat pill lands with the window docked and the message in view", { timeout: 60000 }, async t => {
+  const { proj, page, errors, id } = await setup(t)
+  await page.goto(proj.url(''))
+  const pill = page.locator('.wp-board-card .wp-count-pill[data-kind=unread]').first()
+  await pill.waitFor({ state: 'visible' })
+  await pill.click()
+  await page.waitForURL(/\/goldens\?dock=task:faster/)
+  await shown(page, id)
+  assert.deepEqual(errors, [])
+})
+
+test("an unread message in a task list's chat: on another page, the header's menu of what waits elsewhere goes the same way", { timeout: 60000 }, async t => {
+  const { proj, page, errors, id } = await setup(t)
+  fs.writeFileSync(path.join(proj.dir, '.workpad/pages/other.md'), '# Other\n\nNothing here.\n')
+  await page.goto(proj.url('other'))
+  const toggle = page.locator('.wp-elsewhere-toggle')
+  await toggle.waitFor({ state: 'visible' })
+  await toggle.click()
+  const pill = page.locator('.wp-elsewhere-item .wp-count-pill[data-kind=unread]')
+  await becomes(() => pill.getAttribute('href'), `/goldens?dock=task:faster#message:${id}`)
+  await becomes(() => page.locator('.wp-elsewhere-item > a:not(.wp-count-pill)').getAttribute('href'), `/goldens?dock=task:faster#message:${id}`)
+  await pill.click()
+  await shown(page, id)
+  assert.deepEqual(errors, [])
+})
+
 test("an unread message in a task list's chat: the bar's pill counts it, and a click docks the window and shows it", { timeout: 60000 }, async t => {
   const { proj, page, errors, id } = await setup(t)
   await page.goto(proj.url('goldens'))

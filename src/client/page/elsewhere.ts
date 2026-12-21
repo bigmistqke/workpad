@@ -9,12 +9,16 @@
  */
 import type { Api, FirstAnchors, PageHandle, PageStatus } from '../../define.ts'
 import { firstAnchors } from '../../status.ts'
+import { destinationUrl } from '../../destination.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../../icons.ts'
 import { base, url } from '../base.ts'
 
-/** A link's `#…` for an anchor (`#form:logger`), nothing without one; the colon stays as it is. */
-const hashOf = (anchor: string | null | undefined) =>
-  anchor ? `#${encodeURIComponent(anchor).replace(/%3A/gi, ':')}` : ''
+/**
+ * A link to a page at an anchor (`#form:logger`), with the view its place needs (a task list's chat
+ * docks its window: `?dock=task:<id>`, src/destination.ts); the page's own without an anchor.
+ */
+const linkTo = (href: string, anchor: string | null | undefined, view?: Record<string, string>) =>
+  anchor ? destinationUrl(href, { view: view ?? {}, anchor }) : href
 
 const box = document.createElement('div')
 box.className = 'wp-elsewhere'
@@ -117,7 +121,7 @@ async function load() {
     const li = document.createElement('li')
     li.className = 'wp-elsewhere-item'
     const a = document.createElement('a')
-    a.href = `${w.href}${hashOf(w.first.any)}`
+    a.href = linkTo(w.href, w.first.any, w.first.views?.any)
     a.textContent = w.title
     li.append(a)
     // after the title, its badges as on the page (the server drew them, from the page's heading)
@@ -128,19 +132,19 @@ async function load() {
       li.append(badges)
     }
     // what waits on it, as on the overview's rows: a pill per kind, each to the first of its kind
-    const pill = (kind: 'question' | 'unread', n: number, icon: string, anchor: string | null, title: string) => {
+    const pill = (kind: 'question' | 'unread', n: number, icon: string, anchor: string | null, title: string, view?: Record<string, string>) => {
       if (!n) return
       const p = document.createElement('a')
       p.className = 'wp-count-pill'
       p.dataset.kind = kind
-      p.href = `${w.href}${hashOf(anchor)}`
+      p.href = linkTo(w.href, anchor, view)
       p.title = title
       p.innerHTML = `${icon}${n}`
       li.append(p)
     }
     const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
     pill('question', w.questions, QUESTION_ICON, w.first.question, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
-    pill('unread', w.unread, CHAT_ICON, w.first.unread, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
+    pill('unread', w.unread, CHAT_ICON, w.first.unread, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'), w.first.views?.unread)
     return li
   }
   const heading = (text: string) =>
