@@ -42,6 +42,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Remove a page from the overview:** a page's card has a ⋯ (on hover) that opens a dialog to
+  archive it, kept in `.workpad/archive/` with what was answered on it, or delete it for good, as
+  `workpad archive` and `workpad destroy` do. It needs the project's token; another machine's
+  pages have none.
 - **A task list that ended is put away from its row.** With two or more task lists in the corner's one card, the list it unfolds gives an ended one (failed or done) a ✕ at the right of its row, which puts it away without opening it. The card itself no longer shows a ✗ when one failed (it had no way to dismiss); it still turns red and names it.
 - A server that serves one project (`workpad serve` or `workpad show` in a folder, as a worktree runs one) is now the shared server's own code with that folder as its whole root, at `/`, so it answers every route the shared server does (`/api/wp/index`, `stream`, `listen`, the lists), and a `local` remote lists it on the overview as `dev: <folder>`, its links at its own port. Before, only a shared server could be listed.
 - Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
