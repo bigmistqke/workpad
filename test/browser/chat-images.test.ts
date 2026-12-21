@@ -266,3 +266,34 @@ test("a dropped picture's thumbnail shows before its upload is done; × takes on
   )
   assert.deepEqual(errors, [])
 })
+
+test("a picture past the project's limit for chat pictures: its thumbnail says why, and nothing is kept", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  // the pictures kept before take all the room (a sparse file: no disk taken)
+  const chatAssets = path.join(proj.dir, '.workpad', 'assets', 'chat')
+  fs.mkdirSync(chatAssets, { recursive: true })
+  const filler = path.join(chatAssets, '0123456789abcdef.png')
+  fs.writeFileSync(filler, '')
+  fs.truncateSync(filler, 256 * 1024 * 1024)
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('[data-chat=talk] textarea')
+  await give(page, 'paste', [{ name: 'shot.png', type: 'image/png', base64: PNG }])
+  await becomes(() => states(page), ['failed'])
+  const said = /^Couldn't add shot\.png: the chat's pictures in this project are at their limit of 256 MB/
+  await becomes(async () => said.test((await page.getAttribute('.wp-chat-picture', 'title')) ?? ''), true)
+  await becomes(
+    async () => said.test((await page.getAttribute('.wp-chat-picture-veil', 'aria-label')) ?? ''),
+    true,
+    'said to a screen reader too',
+  )
+  assert.deepEqual(
+    fs.readdirSync(chatAssets).filter(f => !f.startsWith('.')),
+    ['0123456789abcdef.png'],
+  )
+  assert.deepEqual(errors.filter(e => !/413|Payload Too Large|Content Too Large/.test(e)), [])
+})

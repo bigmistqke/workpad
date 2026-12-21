@@ -12,6 +12,7 @@ import { createServer } from '../../src/server.ts'
 import type { WpEvent } from '../../src/define.ts'
 import {
   MAX_UPLOAD,
+  MAX_UPLOADS_TOTAL,
   imagePaths,
   keepLocalImages,
   sniff,
@@ -131,6 +132,30 @@ test("an agent's message keeps the pictures it names on disk, and leaves the res
   assert.throws(() => keepLocalImages('![](big.png)', { cwd, wp, base: '' }), /big\.png: the picture is larger than 20 MB/)
 })
 
+test("a project's chat pictures take MAX_UPLOADS_TOTAL at most: one that would pass it is refused, with why", () => {
+  const wp = tmp('wp-uploads-cap-')
+  const dir = path.join(wp, 'assets', 'chat')
+  fs.mkdirSync(dir, { recursive: true })
+  // pictures kept before, all but a few bytes of the room (a sparse file: no disk taken)
+  const filler = path.join(dir, '0123456789abcdef.png')
+  fs.writeFileSync(filler, '')
+  fs.truncateSync(filler, MAX_UPLOADS_TOTAL - PNG.length)
+  const fits = storeUpload(wp, PNG, 'image/png')
+  assert.ok(fs.existsSync(fits.path), 'one that fills it exactly is kept')
+  assert.throws(
+    () => storeUpload(wp, PNG, 'image/png'),
+    (err: UploadError) => err.status === 413 && /at their limit of 256 MB/.test(err.message),
+  )
+  assert.equal(kept(wp).length, 2, 'nothing more kept')
+  // an agent's picture on disk is refused the same way, saying which
+  const cwd = tmp('wp-uploads-cap-cwd-')
+  fs.writeFileSync(path.join(cwd, 'shot.png'), PNG)
+  assert.throws(() => keepLocalImages('![](shot.png)', { cwd, wp, base: '' }), /shot\.png: the chat's pictures .* at their limit/)
+  // room made (a chat's pictures removed): taken again
+  fs.rmSync(fits.path)
+  assert.ok(storeUpload(wp, PNG, 'image/png').file)
+})
+
 test('the chat plugin keeps a picture without the project token, as a chat message, and serves it to anyone', async () => {
   const dir = tmp('wp-upload-server-')
   fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
@@ -181,4 +206,14 @@ test('the chat plugin keeps a picture without the project token, as a chat messa
   const old = await fetch(`${base}/api/chat/upload?file=0123456789abcdef.png`)
   assert.equal(old.status, 200)
   assert.deepEqual(Buffer.from(await old.arrayBuffer()), PNG)
+
+  // the project's pictures at their limit: refused (413), saying so, and nothing kept
+  const filler = path.join(dir, '.workpad', 'assets', 'chat', 'fedcba9876543210.png')
+  fs.writeFileSync(filler, '')
+  fs.truncateSync(filler, MAX_UPLOADS_TOTAL)
+  const before = fs.readdirSync(path.join(dir, '.workpad', 'assets', 'chat')).length
+  const full = await upload(PNG, 'image/png')
+  assert.equal(full.status, 413)
+  assert.match(((await full.json()) as { error: string }).error, /chat's pictures in this project are at their limit of 256 MB/)
+  assert.equal(fs.readdirSync(path.join(dir, '.workpad', 'assets', 'chat')).length, before)
 })

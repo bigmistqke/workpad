@@ -240,7 +240,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
           'POST /upload': json(
             {
               description:
-                'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
+                'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB, while the chat\'s pictures of the project take 256 MB at most together → { file, path, url }; `url` under the project\'s server, for `![](…)`',
               auth: false,
               raw: true,
             },

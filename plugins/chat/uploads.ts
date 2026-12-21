@@ -26,6 +26,12 @@ export const IMAGE_TYPES: Record<string, string> = {
 /** The largest picture a chat takes: 20 MB. */
 export const MAX_UPLOAD = 20 * 1024 * 1024
 
+/**
+ * The most the chat's pictures of a project take together, in its folder for them: 256 MB. A picture
+ * that would pass it is refused, so no process of the machine fills the disk through the chat.
+ */
+export const MAX_UPLOADS_TOTAL = 256 * 1024 * 1024
+
 /** An upload refused: why, and the HTTP status that says so. */
 export class UploadError extends Error {
   status: number
@@ -69,10 +75,24 @@ export interface Upload {
   url: string
 }
 
+/** How many bytes the pictures kept in `dir` take together (its other files not counted): 0 while there is no such folder. */
+function keptBytes(dir: string): number {
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let total = 0
+  for (const e of entries)
+    if (e.isFile() && NAME.test(e.name)) total += fs.statSync(path.join(dir, e.name), { throwIfNoEntry: false })?.size ?? 0
+  return total
+}
+
 /**
  * Keep a picture: refused unless it is one of IMAGE_TYPES (by its bytes; `declared`, the type it
- * was sent as, must say the same), not empty and at most MAX_UPLOAD. Named by a new uuid, so the
- * same picture again is another file.
+ * was sent as, must say the same), not empty, at most MAX_UPLOAD, and with room for it under
+ * MAX_UPLOADS_TOTAL. Named by a new uuid, so the same picture again is another file.
  */
 export function storeUpload(wp: string, bytes: Uint8Array, declared?: string | null): Upload {
   const kinds = 'a png, jpeg, gif or webp picture'
@@ -84,6 +104,11 @@ export function storeUpload(wp: string, bytes: Uint8Array, declared?: string | n
   const type = sniff(bytes)
   if (!type) throw new UploadError(`a chat takes ${kinds}: these bytes are none`, 415)
   if (declared != null && declared !== type) throw new UploadError(`sent as ${declared}, but the bytes are ${type}`, 415)
+  if (keptBytes(uploadsDir(wp)) + bytes.length > MAX_UPLOADS_TOTAL)
+    throw new UploadError(
+      `the chat's pictures in this project are at their limit of ${MAX_UPLOADS_TOTAL / 1024 / 1024} MB: remove chats with pictures (\`workpad chat prune\`) to make room`,
+      413,
+    )
   const file = `${crypto.randomUUID()}.${IMAGE_TYPES[type]}`
   // made with a .gitignore: kept with the log, which git leaves out too, as the messages naming them are in it
   const to = path.join(assetsDir(wp, 'chat'), file)
