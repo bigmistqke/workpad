@@ -306,6 +306,29 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     return event
   }
 
+  /**
+   * POST /api/wp/append: { page, type, data, agent, session? } → the event as appended, as `workpad
+   * append` writes it: the agent's (`from: cli`, by `agent`), so it reads as the agent's on the page
+   * and a wait of the agent's leaves it out. For an agent whose commands don't run on this machine
+   * (another machine's shared server relaying its reply, remote-relay.ts). Only on a page that exists.
+   */
+  async function agentAppend(body: Record<string, unknown>, by: string | null) {
+    const { page, type, session } = body
+    if (!by) throw failure('agent: who writes it', 400)
+    if (typeof page !== 'string' || !page || isRepoId(page) || page.startsWith('_/'))
+      throw failure('page: a page id', 400)
+    if (typeof type !== 'string' || !type) throw failure('event type required', 400)
+    const data = (typeof body.data === 'object' && body.data !== null && !Array.isArray(body.data) ? body.data : {}) as Record<
+      string,
+      unknown
+    >
+    const id = nowId(page)
+    if (!fs.existsSync(path.join(project.pagesDir, `${id}.md`))) throw failure(`no page ${page}`, 404)
+    const refused = refusal(type, data, (await config()).requires)
+    if (refused) throw failure(refused, 400)
+    return appendEvent(project.eventsFile, { page: id, type, data }, 'cli', by, typeof session === 'string' ? session : null)
+  }
+
   function scroll(id: string, to: string) {
     // in the log, so a tab that isn't connected now (a server restarting, a background tab whose
     // browser holds its timers) still scrolls there once it is back; a page loaded later doesn't
@@ -328,6 +351,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     pageWrite,
     docs,
     append,
+    agentAppend,
     scroll,
   }
 }

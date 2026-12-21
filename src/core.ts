@@ -19,7 +19,7 @@
  *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
  *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
- *   POST /api/wp/forms/hold | release | settle, handled, page, move, archive, destroy, ping   the writes (the token)
+ *   POST /api/wp/forms/hold | release | settle, handled, append, page, move, archive, destroy, ping   the writes (the token)
  *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
  *                                               it grows, a listener, an agent's channel (the token)
  *
@@ -103,6 +103,8 @@ export interface Core {
   /** the API's writes, by who writes (`by`, the body's `agent`); each throws a failure with why */
   forms(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null): Promise<unknown>
   handled(body: Record<string, unknown>, by: string | null): unknown
+  /** an agent's event, as `workpad append` writes it: { page, type, data, session? } */
+  agentAppend(body: Record<string, unknown>, by: string | null): Promise<WpEvent>
   writePage(body: Record<string, unknown>, by: string | null): unknown
   move(body: Record<string, unknown>, by: string | null): unknown
   /** archive or destroy a page, as `workpad archive` and `destroy` do (remove.ts) */
@@ -383,6 +385,12 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         'POST /handled': write('mark events handled: { ids, agent? } → { handled, already }', (body, by) =>
           core.handled(body, by),
+        ),
+        // what `workpad append` writes, for an agent whose commands run on another machine (its
+        // shared server relays the reply): the agent's own, by `agent`
+        'POST /append': write(
+          "append an agent's event, as `workpad append` does: { page, type, data, agent, session? } → the event",
+          (body, by) => core.agentAppend(body, by),
         ),
         'POST /page': write('write a page: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
           core.writePage(body, by),

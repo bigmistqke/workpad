@@ -199,6 +199,7 @@ export function createServer(
       ping: body => listening.ping(body),
       forms: (action, body, by) => api.formWrite(action, body, by),
       handled: (body, by) => api.handledWrite(body, by),
+      agentAppend: (body, by) => api.agentAppend(body, by),
       writePage: (body, by) => api.pageWrite(body, by),
       move: (body, by) => api.moveWrite(body, by),
       remove: (how, body) => api.removeWrite(how, body),
