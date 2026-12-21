@@ -28,6 +28,15 @@
  *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
  *                      a listen on the pages no one follows, across every project (or the root's):
  *                      held on each, and told them (`event: pages`) as they change (listeners.ts)
+ *   /api/wp/remote/channel?session=<who>&page=<remote page>…
+ *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
+ *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
+ *                      (remote-relay.ts); `event: problem` for a page that can't be found now
+ *   /api/wp/remote/page?page=<remote page>   where a remote's page is: { name, page, project, base }
+ *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's page, its handled marks
+ *   /api/wp/remote/thread?page=<remote page>  what `workpad thread` reads of it: { events, source }
+ *                      The remote routes take a token of a project this server serves, from a
+ *                      command (no Origin): they write as an agent, with the remote's token
  *
  * A project's server is made when the project is found and closed when it goes, so a project
  * appears and disappears without a restart. Each keeps its own state, config and log, as it would
@@ -58,6 +67,7 @@ import {
   type MachineConfig,
 } from './entries.ts'
 import { followLocal, followRemote, type RemoteBoard } from './remote-board.ts'
+import { createRelay, type Resolved } from './remote-relay.ts'
 import { endLeftovers } from './tunnel.ts'
 import { crossSite, ownHost, projectToken } from './auth.ts'
 import crypto from 'node:crypto'
@@ -431,6 +441,7 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
+      if (!solo && p.startsWith('/api/wp/remote/')) return remoteRoute(req, res, p.slice('/api/wp/remote/'.length), url)
       // a listener held here, as a project's (core.ts): never another site's page's
       if (p === '/api/wp/listen' && crossSite(req, origins))
         return sendJson(res, 403, { error: 'refused: sent from a page of another site' })
@@ -582,6 +593,119 @@ export function createHub({
     req.on('close', end)
   }
 
+  // ssh remotes' pages for this machine's agents (remote-relay.ts)
+  const relay = createRelay({ source: name => remotes.get(name)?.board.relay })
+  /** The names of the ssh remotes the relay reaches now. */
+  const relayed = () => [...remotes].filter(([, r]) => r.board.relay).map(([name]) => name)
+
+  /**
+   * Is this a command's request with a token of a project served here: the remote routes write as
+   * an agent there, with that remote's token, so no page (an Origin) and no other process of the
+   * machine may.
+   */
+  function fromCommand(req: IncomingMessage): boolean {
+    if (req.headers.origin) return false
+    const given = req.headers['x-workpad-token']
+    if (typeof given !== 'string' || !given) return false
+    return [...served.values()].some(s => {
+      const token = projectToken(s.project.wp)
+      return token.length === given.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(given))
+    })
+  }
+
+  /** A request's JSON body, up to a megabyte (a reply can be long). */
+  function jsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+      let body = ''
+      req.setEncoding('utf8')
+      req.on('data', c => {
+        body += c
+        if (body.length > 1 << 20) req.destroy(new Error('the body is too long'))
+      })
+      req.on('end', () => {
+        try {
+          const parsed = body ? JSON.parse(body) : {}
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('the body must be a JSON object')
+          resolve(parsed)
+        } catch (err) {
+          reject(err)
+        }
+      })
+      req.on('error', reject)
+    })
+  }
+
+  /** /api/wp/remote/<what>: an ssh remote's page for a session's channel, and an agent's writes there. */
+  async function remoteRoute(req: IncomingMessage, res: ServerResponse, what: string, url: URL) {
+    if (!fromCommand(req))
+      return sendJson(res, 403, { error: "send a token of a project this server serves as x-workpad-token, from a command" })
+    const find = (name: unknown): Resolved | null => {
+      try {
+        return relay.resolve(String(name ?? ''), relayed())
+      } catch (err) {
+        sendJson(res, 404, { error: (err as Error).message })
+        return null
+      }
+    }
+    if (what === 'channel' && req.method === 'GET') {
+      const session = url.searchParams.get('session')
+      const pages = url.searchParams.getAll('page')
+      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and page required' })
+      let stop = () => {}
+      const stream = holdStream(req, res, () => {
+        closers.delete(stream.end)
+        stop()
+      })
+      closers.add(stream.end)
+      stop = relay.follow(
+        session,
+        pages,
+        relayed,
+        e => stream.send('event', e),
+        (page, error) => stream.send('problem', { page, error }),
+      )
+      return
+    }
+    if (what === 'page' && req.method === 'GET') {
+      const r = find(url.searchParams.get('page'))
+      if (!r) return
+      return sendJson(res, 200, { name: r.name, page: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
+    }
+    if (what === 'thread' && req.method === 'GET') {
+      const r = find(url.searchParams.get('page'))
+      if (!r) return
+      return sendJson(res, 200, { name: r.name, page: r.page, ...(await relay.thread(r)) })
+    }
+    if ((what === 'append' || what === 'handled') && req.method === 'POST') {
+      let body: Record<string, unknown>
+      try {
+        body = await jsonBody(req)
+      } catch (err) {
+        return sendJson(res, 400, { error: (err as Error).message })
+      }
+      const r = find(body.page)
+      if (!r) return
+      const agent = typeof body.agent === 'string' && body.agent ? body.agent : null
+      if (what === 'handled') {
+        const ids = body.ids
+        if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) return sendJson(res, 400, { error: 'ids: a list of event ids' })
+        const answer = await relay.handled(r, ids, agent)
+        return sendJson(res, answer.status, answer.body)
+      }
+      if (!agent) return sendJson(res, 400, { error: 'agent: who writes it' })
+      if (typeof body.type !== 'string' || !body.type) return sendJson(res, 400, { error: 'event type required' })
+      const data = (typeof body.data === 'object' && body.data !== null ? body.data : {}) as Record<string, unknown>
+      const answer = await relay.append(r, {
+        type: body.type,
+        data,
+        agent,
+        ...(typeof body.session === 'string' && { session: body.session }),
+      })
+      return sendJson(res, answer.status, answer.body)
+    }
+    return sendJson(res, 404, { error: `no route ${req.method} /api/wp/remote/${what}` })
+  }
+
   return {
     handle,
     upgrade,
@@ -596,6 +720,7 @@ export function createHub({
     close() {
       if (closed) return
       closed = true
+      relay.close()
       for (const { board } of remotes.values()) board.close()
       remotes.clear()
       clearTimeout(touching)
