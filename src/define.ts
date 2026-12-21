@@ -458,6 +458,11 @@ export type PluginRoute = ((req: Request, ctx: RouteContext) => Response | Promi
   query?: Record<string, FieldType>
   /** takes a body that isn't JSON (an upload's bytes), and checks its type itself (`json`'s `raw`) */
   raw?: boolean
+  /**
+   * refused when a page of another site sends it, a GET too: for a GET that changes what the server
+   * holds (a listener's line), which any site could send as a link or a picture, since a GET has no CORS
+   */
+  sameSite?: boolean
 }
 
 /**

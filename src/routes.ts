@@ -160,7 +160,7 @@ export function sse(fn: (send: Send, signal: AbortSignal) => unknown, init: Resp
  * false`): `route({ description: 'a picture, by name', auth: false }, req => …)`.
  */
 export function route(
-  options: { description?: string; auth?: boolean },
+  options: { description?: string; auth?: boolean; sameSite?: boolean },
   fn: (req: Request, ctx: RouteContext) => Response | Promise<Response>,
 ): PluginRoute {
   // a function of its own: the same `fn` can be another route too, with other options

@@ -17,8 +17,11 @@ import { lookup } from './lookup.ts'
  * Node checks any (a private CA: NODE_EXTRA_CA_CERTS). The server's name as the process looked it
  * up (lookup.ts).
  */
-const get = (url: string, onResponse: (res: http.IncomingMessage) => void): http.ClientRequest =>
-  (url.startsWith('https:') ? https : http).get(url, { lookup }, onResponse)
+const get = (
+  url: string,
+  onResponse: (res: http.IncomingMessage) => void,
+  headers: Record<string, string> = {},
+): http.ClientRequest => (url.startsWith('https:') ? https : http).get(url, { lookup, headers }, onResponse)
 
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
@@ -158,12 +161,14 @@ export interface ChannelHandlers {
  * Hold an agent channel's line at the server (/api/wp/channel) for as long as the process runs, and
  * again after the server restarts, then saying it was confirmed: the server forgets that. `move`:
  * the session it serves changed (a resume); it was confirmed for the process, not the session, so
- * that stays. `close`: let go of the line for good (the channel moved to another board).
+ * that stays. `close`: let go of the line for good (the channel moved to another board). `token`:
+ * the project's, which the server asks of a channel's line (a confirmed one hears the reader's answers).
  */
 export function holdChannel(
   at: () => Promise<string | null>,
   first: string,
   { onPing, onConfirmed }: ChannelHandlers,
+  token: string,
 ): { move(session: string): void; close(): void } {
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36)
   let session = first
@@ -187,6 +192,7 @@ export function holdChannel(
       setTimeout(connect, ms).unref()
     }
     const query = new URLSearchParams({ id, session, ...(confirmed && { confirmed: '1' }) })
+    const headers = { 'x-workpad-token': token }
     const req = (current = get(`${base}/api/wp/channel?${query}`, res => {
       res.setEncoding('utf8')
       res.socket.unref()
@@ -207,7 +213,7 @@ export function holdChannel(
         }
       })
       res.on('close', () => retry(1000))
-    }))
+    }, headers))
     req.on('error', () => retry(2000))
   }
   void connect()

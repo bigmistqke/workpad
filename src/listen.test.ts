@@ -54,10 +54,12 @@ test('listen and a channel hold their line to a server at an https address', { t
   const before = process.env.NODE_TLS_REJECT_UNAUTHORIZED
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
   const held: string[] = []
+  const tokens: (string | undefined)[] = []
   const server = https.createServer(
     { key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')) },
     (req, res) => {
       held.push(new URL(req.url!, 'https://x').pathname)
+      tokens.push(req.headers['x-workpad-token'] as string | undefined)
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       res.write(':\n\n')
     },
@@ -71,7 +73,9 @@ test('listen and a channel hold their line to a server at an https address', { t
     else process.env.NODE_TLS_REJECT_UNAUTHORIZED = before
   })
   await listen({ at: async () => base, query: { page: 'p' } })
-  holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} })
+  holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} }, 'the-token')
   for (let i = 0; i < 100 && !held.includes('/api/wp/channel'); i++) await new Promise(r => setTimeout(r, 20))
   assert.deepEqual(held.toSorted(), ['/api/wp/channel', '/api/wp/listen'])
+  // a channel's line carries the project's token, which the server asks of it
+  assert.equal(tokens[held.indexOf('/api/wp/channel')], 'the-token')
 })

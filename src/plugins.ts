@@ -192,6 +192,11 @@ export async function dispatch(
     return true
   }
   const { hit } = found
+  // a GET that holds something here (a listener's line): never from another site's page
+  if (hit.route.sameSite && crossSite(req, origins)) {
+    json(res, 403, { error: 'refused: sent from a page of another site' })
+    return true
+  }
   if (needsToken(hit.route) && !authorized(req)) {
     json(res, 403, { error: TOKEN_NEEDED })
     return true

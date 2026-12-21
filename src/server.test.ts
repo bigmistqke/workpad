@@ -639,6 +639,45 @@ test("an open write from another site is refused: the page's own and the command
   assert.deepEqual(said, ['cli', 'page'])
 })
 
+/** The status a held GET answers with (its headers), then let go of: a stream never ends by itself. */
+async function heldStatus(url: string, headers: Record<string, string> = {}): Promise<number> {
+  const controller = new AbortController()
+  const res = await fetch(url, { headers, signal: controller.signal })
+  controller.abort()
+  return res.status
+}
+
+test("an agent's channel and its pings need the project's token: no other process confirms one", async () => {
+  const { base, dir } = await serve()
+  const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
+  const ping = (headers: Record<string, string>) =>
+    fetch(`${base}/api/wp/ping`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ session: 's1' }),
+    })
+  assert.equal((await ping({})).status, 403, 'a ping without the token')
+  assert.equal((await ping({ 'x-workpad-token': 'wrong' })).status, 403)
+  assert.equal((await ping({ 'x-workpad-token': token })).status, 200, "the command line's, with it")
+  const line = `${base}/api/wp/channel?id=c1&session=s1&confirmed`
+  assert.equal(await heldStatus(line), 403, 'a line that says it was confirmed, without the token')
+  assert.equal(await heldStatus(line, { 'sec-fetch-site': 'cross-site' }), 403, "another site's link or picture")
+  assert.equal(await heldStatus(line, { 'x-workpad-token': token, 'sec-fetch-site': 'cross-site' }), 403)
+  await until('no channel was held', async () => ((await (await fetch(`${base}/api/wp/channels`)).json()) as unknown[]).length === 0)
+  assert.equal(await heldStatus(line, { 'x-workpad-token': token }), 200, "the channel's own line")
+})
+
+test('a listener is never held for a page of another site: the command line and the page itself are', async () => {
+  const { base } = await serve()
+  const listen = `${base}/api/wp/listen?page=q&agent=a1`
+  assert.equal(await heldStatus(listen, { 'sec-fetch-site': 'cross-site' }), 403, "another site's link or picture")
+  assert.equal(await heldStatus(listen, { 'sec-fetch-site': 'same-site' }), 403, 'another port of localhost')
+  assert.equal(await heldStatus(listen, { origin: 'https://example.com' }), 403, "another site's fetch")
+  assert.equal(await heldStatus(`${base}/api/wp/listen?unfollowed=1`, { 'sec-fetch-site': 'cross-site' }), 403)
+  assert.equal(await heldStatus(listen), 200, 'the command line')
+  assert.equal(await heldStatus(listen, { origin: base, 'sec-fetch-site': 'same-origin' }), 200, 'the page itself')
+})
+
 test('the live channel: not from a page of another server on this machine', async () => {
   const other = live(`${base}/api/wp/live?page=q`, { origin: 'http://localhost:1' })
   assert.equal(await other.opened, false, 'a page at another port is another origin')

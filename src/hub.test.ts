@@ -312,6 +312,33 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('released', async () => (await leads('/develop')) === 0)
 })
 
+test("a listen over an entry, or on the unfollowed pages, is never held for another site's page", async () => {
+  const leads = async () =>
+    ((await (await fetch(`${base}/develop/api/wp/listeners`)).json()) as { agent: string | null }[]).filter(
+      l => l.agent === 'cross',
+    ).length
+  for (const query of ['entry=root&agent=cross', 'unfollowed=1&entry=root&agent=cross']) {
+    const controller = new AbortController()
+    const res = await fetch(`${base}/api/wp/listen?${query}`, {
+      headers: { 'sec-fetch-site': 'cross-site' },
+      signal: controller.signal,
+    })
+    controller.abort()
+    assert.equal(res.status, 403, query)
+    const theirs = await fetch(`${base}/api/wp/listen?${query}`, { headers: { origin: 'https://example.com' } })
+    assert.equal(theirs.status, 403, `${query}, another site's fetch`)
+  }
+  assert.equal(await leads(), 0)
+  // one of the config's origins is the server's own
+  const controller = new AbortController()
+  const ours = await fetch(`${base}/api/wp/listen?entry=root&agent=cross`, {
+    headers: { origin: 'https://workpad.local' },
+    signal: controller.signal,
+  })
+  assert.equal(ours.status, 200)
+  controller.abort()
+})
+
 test("a request for /api/… outside every project is the overview's, whichever page asked", async () => {
   // the overview has no pages; the project's has one
   const res = await fetch(`${base}/api/wp/status`, { headers: { referer: `${base}/develop/plan` } })

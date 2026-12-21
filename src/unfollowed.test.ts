@@ -108,7 +108,10 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   // the session's channel is open, never confirmed, and the session is subscribed to the page
   appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: 'plan', type: SUBSCRIBE }, 'cli', 's1')
   const channel = new AbortController()
-  void fetch(`${base}/api/wp/channel?id=c1&session=s1`, { signal: channel.signal }).catch(() => {})
+  const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
+  void fetch(`${base}/api/wp/channel?id=c1&session=s1`, { signal: channel.signal, headers: { 'x-workpad-token': token } }).catch(
+    () => {},
+  )
   await until('the channel open', async () => (await (await fetch(`${base}/api/wp/channels`)).json()).length === 1)
   await new Promise(r => setTimeout(r, 200))
   assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'still taken')

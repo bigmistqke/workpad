@@ -260,7 +260,7 @@ async function pingAtStart(ctx: CommandContext, agent: string | null) {
   const base = await ctx.server()
   const res = await fetch(`${base}/api/wp/ping`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
     body: JSON.stringify({ session: agent, within: PING_WITHIN, ...roleOf() }),
   })
   if (!res.ok) throw new Error(`the ping failed: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText}`)
@@ -289,7 +289,7 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
   for (const code of codes.reverse()) {
     const res = await fetch(`${base}/api/wp/ping`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
       // its own channel's only: a code in the conversation can be another session's (read from its output)
       body: JSON.stringify({ code, session: agent, ...roleOf() }),
     })

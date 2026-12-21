@@ -1546,7 +1546,7 @@ token
           const ask = (extra: object = {}) =>
             fetch(`${base}/api/wp/ping`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
+              headers: { 'content-type': 'application/json', 'x-workpad-token': projectToken(proj.wp) },
               body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }), ...extra }),
             })
           let res = await ask()
@@ -2646,7 +2646,8 @@ token
               }),
             unfollowed: (onEvent, { agent = null, mark, signal } = {}) =>
               holdUnfollowed(project, { at: () => ensureServer().catch(() => null), agent, mark, signal, onEvent }),
-            channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
+            channel: (session, handlers) =>
+              holdChannel(() => ensureServer().catch(() => null), session, handlers, projectToken(project.wp)),
             authLink: async to =>
               `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
           }

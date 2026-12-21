@@ -59,7 +59,7 @@ import {
 } from './entries.ts'
 import { followLocal, followRemote, type RemoteBoard } from './remote-board.ts'
 import { endLeftovers } from './tunnel.ts'
-import { ownHost, projectToken } from './auth.ts'
+import { crossSite, ownHost, projectToken } from './auth.ts'
 import crypto from 'node:crypto'
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
@@ -431,6 +431,9 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
+      // a listener held here, as a project's (core.ts): never another site's page's
+      if (p === '/api/wp/listen' && crossSite(req, origins))
+        return sendJson(res, 403, { error: 'refused: sent from a page of another site' })
       if (p === '/api/wp/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
       if (p === '/api/wp/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together

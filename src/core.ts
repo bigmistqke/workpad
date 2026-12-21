@@ -18,13 +18,15 @@
  *   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
  *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
- *   POST /api/wp/events | scroll | created | ping   the browser's events, what tabs are told, a ping
- *   POST /api/wp/forms/hold | release | settle, handled, page, move   the writes (the token)
+ *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
+ *   POST /api/wp/forms/hold | release | settle, handled, page, move, ping   the writes (the token)
  *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
- *                                               it grows, a listener, an agent's channel
+ *                                               it grows, a listener, an agent's channel (the token)
  *
- * The writes need the project's token. Every other route is open (`auth: false`): pages, their
+ * The writes need the project's token, and so do an agent's channel and its pings: a channel
+ * confirmed hears the reader's answers. Every other route is open (`auth: false`): pages, their
  * events and what waits on them are readable without it, as the browser's own events are written.
+ * A held listener or channel is never another site's (`sameSite`), though it is a GET.
  */
 import type {
   AttentionItem,
@@ -349,9 +351,14 @@ export function workpadPlugin(core: Core): Plugin {
             return core.created(id)
           },
         ),
-        'POST /ping': open(
-          "ping a session's channels ({ session }), or confirm a ping ({ code }); { role, values } sets the agent's role",
-          async req => core.ping(await bodyOf(req)),
+        // the project's token: a confirmed channel hears the reader's answers, so no other process
+        // of the machine pings or confirms one
+        'POST /ping': Object.assign(
+          open(
+            "ping a session's channels ({ session }), or confirm a ping ({ code }); { role, values } sets the agent's role",
+            async req => core.ping(await bodyOf(req)),
+          ),
+          { auth: true },
         ),
         // the API's writes: the project's token
         ...Object.fromEntries(
@@ -378,9 +385,8 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         // a listener for as long as its connection is open: any number listen on a page. With
         // ?unfollowed, on the pages no one follows, told which they are as they change
-        'GET /listen': open(
-          'listen for as long as the connection is open: ?page, type, agent; ?unfollowed',
-          (req, _, ctx) => {
+        'GET /listen': Object.assign(
+          open('listen for as long as the connection is open: ?page, type, agent; ?unfollowed', (req, _, ctx) => {
             const params = new URL(req.url).searchParams
             const listener = listenerOf(params)
             return heldStream(
@@ -395,20 +401,26 @@ export function workpadPlugin(core: Core): Plugin {
                   : core.listen(listener),
               end => core.hold(end),
             )
-          },
+          }),
+          // another site's page never holds one (a listener says who waits for the reader)
+          { sameSite: true },
         ),
-        // an agent's channel holds its line here, and hears its pings (`event: ping`) on it
-        'GET /channel': open("an agent's channel's line: ?id, session, confirmed", (_, q) => {
-          const id = q.id
-          const session = q.session
-          if (!id || !session) throw failure('id and session required', 400)
-          // one that was confirmed before (this server restarted) says so
-          return heldStream(
-            'listening',
-            send => core.channel(id, session, 'confirmed' in q, (event, data = {}) => send(event, data)),
-            end => core.hold(end),
-          )
-        }),
+        // an agent's channel holds its line here, and hears its pings (`event: ping`) on it. The
+        // project's token: a line says it was confirmed (`confirmed`) and then hears the reader's answers
+        'GET /channel': Object.assign(
+          open("an agent's channel's line: ?id, session, confirmed", (_, q) => {
+            const id = q.id
+            const session = q.session
+            if (!id || !session) throw failure('id and session required', 400)
+            // one that was confirmed before (this server restarted) says so
+            return heldStream(
+              'listening',
+              send => core.channel(id, session, 'confirmed' in q, (event, data = {}) => send(event, data)),
+              end => core.hold(end),
+            )
+          }),
+          { auth: true, sameSite: true },
+        ),
         'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) =>
           core.move(body, by),
         ),
