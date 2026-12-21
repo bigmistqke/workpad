@@ -170,7 +170,8 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   // counts them, names the one moved last, and a click unfolds the list of them above it, a row
   // each, which docks that one's window. Its rows are buttons, so they are the toast's panel, not
   // inside it (src/client/toast.ts). A failed one not yet opened turns it to the alert colour and
-  // names it; opening an ended one from its row is seeing it, as its own card's ✕ is, so it leaves.
+  // names it; opening an ended one from its row is seeing it, as is its row's ✕ (an ended one's, as
+  // its own card's ✕), so it leaves.
   let shared: { toast: Toast; panel: HTMLElement; rows: Map<string, HTMLButtonElement> } | null = null
 
   /** Unfold the shared card's list, or fold it; the card says which (aria-expanded). */
@@ -189,8 +190,14 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     draw()
   }
 
-  /** A row of the shared card's list: the task list's title, and its count or how it ended. */
+  /**
+   * A row of the shared card's list: the task list's title, and its count or how it ended; an ended
+   * one's ✕ beside it, which puts it away unopened. The row and its ✕ are two buttons in one line
+   * (`.wp-task-line`): a button holds no other.
+   */
   function rowOf(id: string) {
+    const line = document.createElement('div')
+    line.className = 'wp-task-line'
     const row = document.createElement('button')
     row.type = 'button'
     row.className = 'wp-task-row'
@@ -200,6 +207,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       Object.assign(document.createElement('span'), { className: 'wp-task-row-count' }),
     )
     row.addEventListener('click', () => picked(id))
+    const x = document.createElement('button')
+    x.type = 'button'
+    x.className = 'wp-task-row-dismiss'
+    x.textContent = '✕'
+    x.hidden = true
+    x.addEventListener('click', () => {
+      const p = current.get(id)
+      if (p) remember(p.event)
+      draw()
+    })
+    line.append(row, x)
     return row
   }
 
@@ -217,7 +235,6 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       ? { text: `${failed.map(titleOf).join(', ')} failed`, tone: 'bad' }
       : { text: `newest: ${titleOf(newest)}`, lead: ago(now - Date.parse(newest.ts)) }
     const kind = failed.length ? 'alert' : 'quiet'
-    const icon = failed.length ? '✗' : null
     // how far they are together: the steps done of all the steps of those with a count
     const counted = shown.filter(p => p.total)
     const total = counted.reduce((sum, p) => sum + p.total!, 0)
@@ -234,7 +251,6 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
         ms: 0,
         name: 'tasks',
         order: -3,
-        ...(icon ? { icon } : {}),
         meta,
         sub,
         bar,
@@ -243,7 +259,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       })
       shared = { toast, panel, rows: new Map() }
       fold(false)
-    } else shared.toast.update(text, { kind, icon, meta, sub, bar })
+    } else shared.toast.update(text, { kind, meta, sub, bar })
     // its rows in the task lists' order: each kept, its words changed; a new one made, a gone one removed
     const { panel, rows } = shared
     shown.forEach((p, i) => {
@@ -255,11 +271,15 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       const said = p.state !== 'running' ? p.state : countText(p)
       if (count.textContent !== said) count.textContent = said
       row.dataset.state = p.state
-      if (panel.children[i] !== row) panel.insertBefore(row, panel.children[i] ?? null)
+      const x = row.nextElementSibling as HTMLButtonElement
+      x.hidden = p.state === 'running'
+      x.ariaLabel = `Put away ${titleOf(p)}`
+      const line = row.parentElement!
+      if (panel.children[i] !== line) panel.insertBefore(line, panel.children[i] ?? null)
     })
     for (const [id, row] of rows)
       if (!shown.some(p => p.id === id)) {
-        row.remove()
+        row.parentElement!.remove()
         rows.delete(id)
       }
   }

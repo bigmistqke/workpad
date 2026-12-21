@@ -124,6 +124,12 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
   await becomes(() => card.evaluate(el => getComputedStyle(el).backgroundColor), bad, 'the card in the alert colour')
   await shot(page, 'tasks-failed')
   await becomes(row('gamma').locator('.wp-task-row-count'), 'failed')
+  // no ✗ on the card: an ended one is put away from its row's ✕, which a running one has none of
+  await becomes(() => card.locator('.wp-toast-icon').count(), 0, 'no icon on the shared card')
+  await card.click()
+  await becomes(() => row('gamma').locator('xpath=following-sibling::button[contains(@class,"wp-task-row-dismiss")]').isVisible(), true, "the failed one's ✕")
+  await becomes(() => row('beta').locator('xpath=following-sibling::button[contains(@class,"wp-task-row-dismiss")]').isVisible(), false, 'no ✕ on a running one')
+  await card.click()
   // opened, it is seen: the card quiet again, and the failed one gone from it
   await card.click()
   await row('gamma').click()
@@ -138,10 +144,10 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
   await becomes(row('alpha').locator('.wp-task-row-count'), 'done')
 
-  // opened, it leaves too: two task lists left, a card each again
+  // its ✕ puts it away unopened: two task lists left, a card each again
   await card.click()
-  await row('alpha').click()
-  await docked('alpha').waitFor({ state: 'visible' })
+  await row('alpha').locator('xpath=following-sibling::button[contains(@class,"wp-task-row-dismiss")]').click()
+  await becomes(() => page.locator('[id="task-window:alpha"]').count(), 0, 'not opened')
   await own('beta').waitFor()
   await own('delta').waitFor()
   await becomes(() => card.count(), 0, 'no shared card for two')
