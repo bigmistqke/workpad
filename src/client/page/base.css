@@ -2231,18 +2231,24 @@ select.wp-board-view {
   gap: 3px;
   padding-top: 0.2em;
 }
-/* a card's ⋯ (render.ts removeButton), under its badges and pills: shown on hover and focus, over the card's link */
+/* a card's ✕ (render.ts removeButton): a small round button in the row's top-right corner, in its
+   padding (the column scrolls, so it can't stand out past the row's edge), so the badges and pills
+   don't move; shown on hover and focus, over the card's link */
 .wp-board-more {
-  position: relative;
-  z-index: 1;
-  width: 24px;
-  height: 24px;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
+  display: grid;
+  place-items: center;
+  border: var(--hairline) solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 16px;
+  font-size: 8px;
   line-height: 1;
   opacity: 0;
 }
@@ -2252,9 +2258,8 @@ select.wp-board-view {
 }
 .wp-board-more:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
 }
-/* the dialog the ⋯ opens (remove.ts): Archive or Delete for good, the button saying which */
+/* the dialog the ✕ opens (remove.ts): Archive or Delete for good, the button saying which */
 .wp-remove {
   width: min(400px, calc(100vw - 2 * var(--space-2xl)));
   padding: 0;

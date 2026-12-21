@@ -1,5 +1,5 @@
 /**
- * The overview's dialog that archives or deletes a page, opened from the ⋯ on its card.
+ * The overview's dialog that archives or deletes a page, opened from the ✕ on its card.
  *
  * Archive is picked when it opens; Delete beside it. The button says the choice and turns red for
  * Delete. It asks the page's project (POST <base>/api/wp/archive or /destroy, with the token's
@@ -101,7 +101,7 @@ async function act(d: HTMLDialogElement) {
   }
 }
 
-/** Open the dialog for the page of the ⋯ `button`, Archive picked. */
+/** Open the dialog for the page of the ✕ `button`, Archive picked. */
 function open(button: HTMLElement) {
   dialog ??= make()
   const row = button.closest<HTMLElement>('[data-wp-base]')

@@ -572,7 +572,7 @@ function projectName(p: { url?: string; entry: string; label: string }) {
 
 /**
  * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
- * the pills for what waits on it, one under the other, then its ⋯.
+ * the pills for what waits on it, one under the other; its ✕ sits on the row's corner.
  */
 function marks(c: Card<BoardProject>) {
   const pills = waitingPills(c.waiting, c.page.url, c.page.first)
@@ -585,14 +585,14 @@ function marks(c: Card<BoardProject>) {
 }
 
 /**
- * The ⋯ that opens the dialog to archive or delete the page (remove.ts in the page), last in the
- * row's right column, so the badges and pills keep the title's first line. Not on another
+ * The ✕ that opens the dialog to archive or delete the page (remove.ts in the page): on the row's
+ * top-right corner, out of its content, so the badges and pills stay where they are. Not on another
  * machine's page (it has a `url`): this server can't remove it.
  */
 function removeButton(c: Card<BoardProject>) {
   return c.project.url != null
     ? ''
-    : html`<button type="button" class="wp-board-more" data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" aria-label="More">⋯</button>`
+    : html`<button type="button" class="wp-board-more" data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" aria-label="Archive or delete" title="Archive or delete">✕</button>`
 }
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {

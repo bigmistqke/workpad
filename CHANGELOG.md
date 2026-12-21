@@ -52,7 +52,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- **Remove a page from the overview:** a page's card has a ⋯ (on hover) that opens a dialog to
+- **Remove a page from the overview:** a page's card has a ✕ on its corner (on hover) that opens a dialog to
   archive it, kept in `.workpad/archive/` with what was answered on it, or delete it for good, as
   `workpad archive` and `workpad destroy` do. It needs the project's token; another machine's
   pages have none.
