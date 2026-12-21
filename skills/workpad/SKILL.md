@@ -621,6 +621,14 @@ workpad agent ping --wait
   1 and wakes you: listen, below, and in Claude Code tell the user what
   `workpad claude doctor` says is wrong.
 
+A page of another machine's board (an ssh remote of the machine config,
+`mini: develop` on the overview) comes to your channel too: name it by the
+remote, a colon and its path there, `workpad listen --channel --page
+mini:rg/develop/workpad-dev`, in a project the shared server serves. What
+comes there from then on arrives named so, and you answer there with the
+same `--page`: `workpad append --page mini:rg/develop/workpad-dev …`,
+`workpad handled <id> --page …`, `workpad thread <id> --page …`.
+
 Answers come one line each: `plan: form scope: "Smaller" (id mwv…; …)`.
 Act on each, handle it, then end your turn; the plugin reminds you once of
 what you left.

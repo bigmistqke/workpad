@@ -315,6 +315,14 @@ export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] |
   `${e.page}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
 
 /**
+ * An answer a channel brings from an ssh remote's page (its page named as here, `mini:rg/develop/
+ * workpad-dev`, src/remote-relay.ts): as answerLine, with the commands that reach it, each with
+ * `--page`, since the event is in that remote's log, not this project's.
+ */
+export const remoteLine = (e: WpEvent) =>
+  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's page: \`workpad thread ${e.id} --page ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --page ${e.page} …\`, or \`workpad handled ${e.id} --page ${e.page}\`)`
+
+/**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
  * as answerLine, and under the shared server, the project it is in, where its commands run.
  */

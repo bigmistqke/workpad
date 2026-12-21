@@ -18,6 +18,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- A page on another machine's board (an ssh remote of the machine config) comes to a session's
+  channel like a local one: `workpad listen --channel --page mini:rg/develop/workpad-dev` (the
+  remote's name, a colon, the page's path on that server). The shared server reads the remote
+  project's token over the tunnel's ssh, keeps it in memory only, and relays what comes there with
+  one connection per remote project; the agent replies there, as itself, with the same `--page`:
+  `workpad append`, `workpad handled <id>`, `workpad thread <id>`. A remote server answers
+  `POST /api/wp/append` (with its token) for that; an older one gets the reply over ssh.
 - `workpad append` no longer refuses a message with something like `<id>` in it: raw HTML in a
   message shows as the text it is, so a placeholder is written as it is, with no `\<`. A page's raw
   HTML is still named by `workpad check`.

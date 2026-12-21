@@ -28,6 +28,11 @@
  * pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
  * back. The hooks follow it there (index.ts).
  *
+ * A page of an ssh remote the session follows (`workpad listen --channel --page mini:rg/develop/
+ * workpad-dev`, a subscription in this board's log) comes through the shared server: the channel holds
+ * one line there for all of them (holdRemote), which relays their events (src/remote-relay.ts), each
+ * pushed as remoteLine says it, with the commands that answer there.
+ *
  * The session is the one the hooks last recorded for this claude process (session.ts), else
  * `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
  * page another wait holds, a hand-out that failed) go to `.workpad/claude/channel.log`;
@@ -38,8 +43,12 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
-import { ANSWERS_NOTE, answerLine, identity, logReader, pong, unfollowedLine } from '../../src/agents.ts'
+import { ANSWERS_NOTE, answerLine, identity, logReader, pong, remoteLine, unfollowedLine } from '../../src/agents.ts'
 import { read, takesUnfollowed } from '../../src/events.ts'
+import { subscriptions } from '../../src/status.ts'
+import { isSshRemote, readMachineConfig, remotesOf } from '../../src/entries.ts'
+import { holdRemote } from '../../src/listen.ts'
+import { remotePage } from '../../src/remote-relay.ts'
 import { serially, timer } from '../../src/timers.ts'
 import { registerChannel, takeMove } from '../../src/channel-moves.ts'
 import { claudeProcess, recordedSession, workpadAt } from './session.ts'
@@ -135,6 +144,40 @@ export async function channel(ctx: CommandContext) {
       )
       .catch(err => problem('taking the unfollowed pages failed', String(err)))
   }
+  // The pages of ssh remotes the session follows (`workpad listen --channel --page mini:rg/develop/
+  // workpad-dev`, a subscription in this board's log): one line to the shared server for all of
+  // them, which relays their events (src/remote-relay.ts); made again when they change
+  let remote: { key: string; line: { close(): void } } | null = null
+  const followRemote = (session: string | null) => {
+    const config = readMachineConfig()
+    const names = config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
+    const pages = session
+      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.page, names)).map(e => e.page))].sort()
+      : []
+    const key = pages.length ? `${session}\n${pages.join('\n')}` : ''
+    if (remote?.key === key) return
+    remote?.line.close()
+    remote = null
+    if (!key) return
+    remote = {
+      key,
+      line: holdRemote(
+        async () => new URL(await ctx.server()).origin,
+        ctx.token,
+        session!,
+        pages,
+        {
+          onEvent: e => {
+            // its own, under another of the ids it went by
+            if ((e.by && selves.has(e.by)) || (e.session && selves.has(e.session))) return
+            notify(remoteLine(e), { page: e.page, id: e.id, type: e.type })
+          },
+          onProblem: (page, error) => problem("a remote's page can't be followed now", { page, error }),
+        },
+      ),
+    }
+  }
+
   // The board it serves: its own folder's, until `workpad -C <folder> agent ping` asks it to serve
   // another (src/channel-moves.ts). There it runs as a channel of that folder (`workpad -C <folder>
   // claude channel`, a relay), what it pushes passed on; here it lets go of its line and its pages,
@@ -187,6 +230,7 @@ export async function channel(ctx: CommandContext) {
       followed.clear()
       unfollowed?.stop.abort()
       unfollowed = null
+      followRemote(null)
     }
     relay?.child.kill()
     relay = null
@@ -216,6 +260,7 @@ export async function channel(ctx: CommandContext) {
     hold(session)
     if (!confirmed || !session) return
     takeUnfollowed(session)
+    followRemote(session)
     if (followedFor?.session !== session) {
       followedFor?.stop.abort()
       followed.clear()

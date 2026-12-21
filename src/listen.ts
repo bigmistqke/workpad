@@ -9,6 +9,7 @@
 import http from 'node:http'
 import https from 'node:https'
 import type { Followed, Snapshot, Unfollowed } from './listeners.ts'
+import type { WpEvent } from './define.ts'
 import { lookup } from './lookup.ts'
 
 /**
@@ -224,6 +225,94 @@ export function holdChannel(
       // its close connects again, with the new session
       current?.destroy()
     },
+    close() {
+      closed = true
+      current?.destroy()
+    },
+  }
+}
+
+/** What a channel's line to an ssh remote's pages does with what the shared server relays (holdRemote). */
+export interface RemoteHandlers {
+  /** an event on one of the pages, its page named as here (`mini:rg/develop/workpad-dev`) */
+  onEvent(event: WpEvent): void
+  /** a page that can't be found now (its remote not reached yet, no such page), and why */
+  onProblem?(page: string, error: string): void
+}
+
+/**
+ * Hold a channel's line to an ssh remote's pages at the shared server (/api/wp/remote/channel,
+ * src/remote-relay.ts) for `session`, for as long as the process runs, and again after the server
+ * restarts, until close(). `at`: the shared server's origin; `token`: a project's of it.
+ */
+export function holdRemote(
+  at: () => Promise<string | null>,
+  token: string,
+  session: string,
+  pages: string[],
+  { onEvent, onProblem }: RemoteHandlers,
+): { close(): void } {
+  let current: http.ClientRequest | null = null
+  let closed = false
+  const connect = async () => {
+    if (closed) return
+    let base: string | null = null
+    try {
+      base = await at()
+    } catch {
+      /* none runs */
+    }
+    if (closed) return
+    if (!base) return void setTimeout(connect, 2000).unref()
+    let again = false
+    const retry = (ms: number) => {
+      if (again || closed) return
+      again = true
+      setTimeout(connect, ms).unref()
+    }
+    const query = new URLSearchParams([['session', session], ...pages.map(p => ['page', p])])
+    const req = (current = get(
+      `${base}/api/wp/remote/channel?${query}`,
+      res => {
+        res.setEncoding('utf8')
+        res.socket.unref()
+        if (res.statusCode !== 200) {
+          let body = ''
+          res.on('data', (c: string) => (body += c))
+          res.on('end', () => {
+            try {
+              const error = (JSON.parse(body) as { error?: string }).error
+              if (error) for (const p of pages) onProblem?.(p, error)
+            } catch {}
+          })
+          res.on('close', () => retry(5000))
+          return
+        }
+        let buf = ''
+        res.on('data', (chunk: string) => {
+          buf += chunk
+          let end
+          while ((end = buf.indexOf('\n\n')) >= 0) {
+            const block = buf.slice(0, end)
+            buf = buf.slice(end + 2)
+            const event = /^event: (.*)$/m.exec(block)?.[1]
+            const data = /^data: (.*)$/m.exec(block)?.[1]
+            if (!data) continue
+            if (event === 'event') onEvent(JSON.parse(data) as WpEvent)
+            if (event === 'problem') {
+              const { page, error } = JSON.parse(data) as { page: string; error: string }
+              onProblem?.(page, error)
+            }
+          }
+        })
+        res.on('close', () => retry(1000))
+      },
+      { 'x-workpad-token': token },
+    ))
+    req.on('error', () => retry(2000))
+  }
+  void connect()
+  return {
     close() {
       closed = true
       current?.destroy()

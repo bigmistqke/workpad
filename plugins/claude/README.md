@@ -136,6 +136,29 @@ one of its serves another, leaves it a request to move. The channel then
 runs `workpad -C <folder> claude channel` itself and passes on what that
 pushes.
 
+### A page of another machine
+
+A page on another machine's board, an ssh remote of the machine config
+(`mini: develop` on the overview), comes to the same channel. It is named by
+the remote, a colon and the page's path on that server:
+
+```sh
+workpad listen --channel --page mini:rg/develop/workpad-dev
+```
+
+The session follows it (a subscription in this board's log), and the
+channel holds a line to the shared server for its remote pages, which relays
+what comes there from then on: the reader's answers and other agents'
+messages, never the session's own, the page named `mini:rg/develop/workpad-dev`.
+The shared server reads each remote project's token over the tunnel's ssh
+when the tunnel opens, keeps it in memory only, and follows each remote
+project with one connection however many sessions follow its pages. The
+agent replies there with the same `--page`: `workpad append`, `workpad
+handled <id>`, `workpad thread <id>`, which go through the shared server with
+the remote's token and are written as the agent's. It works in a project the
+shared server serves. What the relay brings is not marked received on the
+remote, and the turn-end check doesn't count it.
+
 ### When answers don't arrive
 
 ```sh

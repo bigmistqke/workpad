@@ -78,7 +78,8 @@ import {
   stuck,
   stuckAt,
 } from './running.ts'
-import { machineDir, machineServerFile, matchesRoot, readMachineConfig, serverPaths, stateDir } from './entries.ts'
+import { isSshRemote, machineDir, machineServerFile, matchesRoot, readMachineConfig, remotesOf, serverPaths, stateDir } from './entries.ts'
+import { remotePage } from './remote-relay.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, waitingOpen, whose } from './status.ts'
 import { holdForms, releaseForms, settleForms } from './formstate.ts'
@@ -679,6 +680,35 @@ Run \`workpad init\` in the folder that should become one.`)
      * An event's data as the command line gives it: JSON from --data or --file (a file, or - for standard
      * input), with --text-file's contents (a file, or -) as its `text`. Nothing given: undefined.
      */
+    /** The names of the machine config's ssh remotes: a page named `<remote>:<path>` is one of theirs. */
+    const sshRemoteNames = (): string[] => {
+      const config = readMachineConfig()
+      return config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
+    }
+
+    /** Is `page` a page of an ssh remote (`mini:rg/develop/workpad-dev`, src/remote-relay.ts)? */
+    const isRemotePage = (page: string | undefined): page is string => !!page && !!remotePage(page, sshRemoteNames())
+
+    /**
+     * Ask the shared server's relay about a remote's page (src/remote-relay.ts): `route` under
+     * /api/wp/remote/, with this project's token; `body` POSTed. What it answered, or an error with why.
+     */
+    async function remoteCall(proj: Project, route: string, body?: unknown): Promise<any> {
+      if (!isShared(proj))
+        throw new Error(
+          "a remote's page is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
+        )
+      const origin = new URL(await needServer()).origin
+      const res = await fetch(`${origin}/api/wp/remote/${route}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'x-workpad-token': projectToken(proj.wp), ...(body !== undefined && { 'content-type': 'application/json' }) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      })
+      const out = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) throw new Error(out.error ?? `the shared server answered ${res.status}`)
+      return out
+    }
+
     function eventData(): unknown {
       if (opts.data !== undefined && opts.file !== undefined)
         throw new Error('give the data with --data or --file, not both')
@@ -2167,8 +2197,19 @@ token
         const { thread } = await import('./thread.ts') // loaded here: see the imports
         // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
         const eventId = positionals[0]
-        if (!eventId) throw new Error('usage: workpad thread <event id>')
+        if (!eventId) throw new Error('usage: workpad thread <event id> [--page <remote page>]')
         const proj = needProject()
+        // an answer on a remote's page (`--page mini:rg/develop/workpad-dev`): read there, through the shared server
+        if (isRemotePage(pageOpt)) {
+          await projectConfig(proj)
+          const there = (await remoteCall(proj, `thread?page=${encodeURIComponent(pageOpt)}`)) as {
+            events: WpEvent[]
+            source: string
+          }
+          if (!there.events.some(e => e.id === eventId)) throw new Error(`no event ${eventId} on ${pageOpt}`)
+          console.log(thread(eventId, there.events, there.source))
+          break
+        }
         // what the plugins say a chat's messages are about (PluginChats.context)
         await projectConfig(proj)
         const events = readEvents(proj.eventsFile)
@@ -2266,7 +2307,21 @@ token
       case 'handled': {
         // the agent acted on these answers: they are handled, and no wait hands them out again
         const proj = needProject()
-        if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…]')
+        if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…] [--page <remote page>]')
+        // answers on a remote's page (`--page mini:rg/develop/workpad-dev`): handled there, as this
+        // agent, through the shared server
+        if (isRemotePage(pageOpt)) {
+          const answer = (await remoteCall(proj, 'handled', {
+            page: pageOpt,
+            ids: positionals,
+            agent: await whoAmI(proj),
+          })) as { already?: string[] }
+          const already = answer.already ?? []
+          for (const id of already) console.error(`workpad: ${id} was handled already`)
+          const done = positionals.filter(id => !already.includes(id))
+          if (done.length) console.log(`handled ${done.join(' ')}`)
+          break
+        }
         // the plugins say which of their events want a reply in a chat instead (EventSpec.replyIn)
         await projectConfig(proj)
         const events = readEvents(proj.eventsFile)
@@ -2325,6 +2380,10 @@ token
           await channelListen(proj, agent)
           break
         }
+        if (pagesGiven.some(isRemotePage))
+          throw new Error(
+            "a remote's page is followed through the session's channel: `workpad listen --channel --page <page>`",
+          )
         const entry = !f.page && isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
         if (entry) {
           await entryListen(entry, f, agent, aliases)
@@ -2415,6 +2474,26 @@ token
           throw new Error(
             "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
           )
+        // a remote's page (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
+        // shared server with the remote's token (src/remote-relay.ts)
+        if (isRemotePage(pageOpt)) {
+          const data = (eventData() ?? {}) as Record<string, unknown>
+          if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's page. Nothing was appended.")
+          if (opts.quiet) {
+            if (opts.type !== 'chat:message') throw new Error('--quiet goes with a chat message (--type chat:message)')
+            data.quiet = true
+          }
+          const refused = refusal(opts.type, data, (await projectConfig(proj)).requires)
+          if (refused)
+            throw new Error(
+              `${refused}\nNothing was appended. Pass it so the shell's quoting can't lose it: the JSON in a file with --file message.json, or the text on standard input with --text-file -`,
+            )
+          const { me, session } = await whoAmIWithSession(proj)
+          if (!me) throw new Error("who writes it? A remote's page takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session")
+          const event = (await remoteCall(proj, 'append', { page: pageOpt, type: opts.type, data, agent: me, session })) as { id: string }
+          console.log(`appended ${event.id}`)
+          break
+        }
         // a page that exists: events for one nobody shows are lost to everyone (a page's path read as a
         // file of the repository once wrote to `-/design/docking.md`)
         const page = existingPage(proj, pageOpt).id
@@ -2660,7 +2739,18 @@ token
      */
     async function channelListen(proj: Project, who: string | null) {
       const agent = await confirmedChannel(who)
-      const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
+      // a remote's pages (`mini:rg/develop/workpad-dev`): the shared server relays them to the channel
+      // (src/remote-relay.ts), what comes from now on; the session follows them as its own, here
+      const remote = [...new Set(pagesGiven.filter(isRemotePage))]
+      for (const name of remote) {
+        const found = (await remoteCall(proj, `page?page=${encodeURIComponent(name)}`)) as { name: string; project: string }
+        subscribe(proj, found.name, agent, { channel: true })
+        console.log(
+          `the channel brings the answers on ${found.name} (page ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --page ${found.name} …\`, \`workpad handled <id> --page ${found.name}\``,
+        )
+      }
+      if (remote.length && remote.length === pagesGiven.length) return
+      const pages = [...new Set(pagesGiven.filter(p => !isRemotePage(p)).map(p => pageNow(proj, p)))]
       // taken on through the channel: it brings what is new, and the reader's answers still waiting;
       // what other agents said before is not brought (a catch-up: HandOutOptions.catchUp)
       for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })

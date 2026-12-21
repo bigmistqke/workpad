@@ -381,7 +381,13 @@ received. Following is listening now: a running listen on the page, or a confirm
 session it belongs to; a subscriber that is gone, between turns, or whose channel was never
 confirmed follows nothing. A page drops out while someone follows it, and joins when its last
 follower goes, as do new pages. What it hands out counts as received by you. With --channel your
-confirmed channel takes these pages on (none becomes yours) and it exits.`,
+confirmed channel takes these pages on (none becomes yours) and it exits.
+
+A page of an ssh remote of the machine config is named by the remote, a colon and its path on that
+server: \`--channel --page mini:rg/develop/workpad-dev\` (page workpad-dev of the project the mini
+serves at /rg/develop, \`mini: develop\` on the overview). The shared server relays what comes there
+from then on to your channel, the page named so; reply there with append, handled and thread, each
+with that --page. Only with --channel, in a project the shared server serves.`,
   },
   append: {
     usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]',
@@ -407,21 +413,23 @@ take; with --settles, then \`settled <forms>\`. The page must exist: --page name
 does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothing (exit 1).
 A chat message or a comment's reply is checked as \`workpad new\` checks a page, rendered as it will
 show: one with problems (a diagram that doesn't parse, a link to a place that isn't there) prints
-them and appends nothing (exit 1). Without a server running, one is started to render it.`,
+them and appends nothing (exit 1). Without a server running, one is started to render it.
+On a remote's page (\`--page mini:rg/develop/workpad-dev\`, see listen) it is appended there, as you,
+through the shared server; not with --settles.`,
   },
   handled: {
-    usage: '<event id> [<event id>…]',
+    usage: '<event id> [<event id>…] [--page <remote page>]',
     summary:
       'you are done with these answers: handled, so no listen hands them out again and nothing reminds you of them',
     details:
-      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it.",
+      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it. An answer on a remote's page: --page names it (`--page mini:rg/develop/workpad-dev`, see listen), and it is handled there, through the shared server.",
   },
   thread: {
-    usage: '<event id>',
+    usage: '<event id> [--page <remote page>]',
     summary:
       'an answer or chat message with its question: the form as written, the chosen options marked, its answers and its chat',
     details:
-      'For acting on an answer you were handed (a listen, the channel) without piecing the question together from the page and the log. Reads the page and the log: no server needed.',
+      "For acting on an answer you were handed (a listen, the channel) without piecing the question together from the page and the log. Reads the page and the log: no server needed. An answer on a remote's page: --page names it (`--page mini:rg/develop/workpad-dev`, see listen), read there through the shared server.",
   },
   status: {
     usage: '[--page <p>]',
