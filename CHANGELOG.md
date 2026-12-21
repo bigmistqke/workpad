@@ -30,6 +30,11 @@ What changed for you in each release: as the person reading pages, and as the ag
   `workpad agent ping` and `workpad listen --wait` however the session is set up: it proposes
   confirming a channel that is set up, else how to get one, and the listen only for a session that
   stays without.
+- A plugin tells the core how a chat of its own is reached with `chats.view(chat)`, the view params
+  of the page's address it needs (the task plugin: `{ dock: 'task:<id>' }`). `AttentionItem` has an
+  optional `view`, `Api.dangling(anchors)` says which attention anchors the page cannot place, and
+  `PageStatus.dangling` lists the chats gone from a page. A chat or comment gone from its page never
+  waits for the reader.
 - A form in a chat message that the reader has passed over (by writing in that chat after it) no
   longer shows in `workpad status`, in the reminders at the end of a turn or in `workpad listen`'s
   "still unanswered": it is no attention of the reader's, so it doesn't ask the agent either.
@@ -38,15 +43,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 ### For readers
 
 - **A task list that ended is put away from its row.** With two or more task lists in the corner's one card, the list it unfolds gives an ended one (failed or done) a ✕ at the right of its row, which puts it away without opening it. The card itself no longer shows a ✗ when one failed (it had no way to dismiss); it still turns red and names it.
-- **A docked window folds to a pill.** The – at the far right of a docked chat's, comment's or task list's bar (or Esc, with the cursor in it) folds it to a pill in a row left of ☰: an icon for what it is, its title, a ×. Unread messages are a count on the pill's icon, and an open question or a chat waiting for you turns its edge and icon blue. More pills than fit fold the oldest into one `+N`, which opens a small list of the same pills, and on a narrow window the pills make room for the toasts. A click or Enter on a pill docks the window again (with the cursor in its box); × or Esc on it takes it out of the dock for good. The pills stay across a reload. The docked bar no longer has a ↘ (it docks what is not docked), and a click on the bar does nothing: a docked comment thread has no chevron and no fold of its own any more, it is made small only by the –.
 - A server that serves one project (`workpad serve` or `workpad show` in a folder, as a worktree runs one) is now the shared server's own code with that folder as its whole root, at `/`, so it answers every route the shared server does (`/api/wp/index`, `stream`, `listen`, the lists), and a `local` remote lists it on the overview as `dev: <folder>`, its links at its own port. Before, only a shared server could be listed.
 - Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
 - **What the overview lists, the page shows:** an unread message in a task list's chat (it is only
   drawn in the task list's window) now counts in the page's bar and ☰, and a click goes to it with
   the window docked and the message in view, as the overview's line does. Before, the overview
   listed unread messages that the page itself could not find.
-- While a window is maximized, the docked chat goes down to the bottom edge, where the page's bar
-  (hidden meanwhile) was, instead of stopping short above nothing.
 - **A jump into a box that scrolls lands in view there:** a link, `workpad scroll`, a pill or the
   outline going to something in a box that scrolls by itself (a board column, a window with a
   height), even one box inside another, puts it below what sticks to that box's top (the column's
@@ -74,9 +76,6 @@ What changed for you in each release: as the person reading pages, and as the ag
   and one for each remote, with how many pages each lists and a remote's state at the row's end
   (a local remote's: whether any of its servers runs). It shows as soon as a remote is listed, and
   picking rows narrows the cards as the Entries menu did.
-- A docked window has no ✕ any more: its ↘ stays in its bar, lit, and pressing it again puts the window back where it is on the page, without moving the page. ↖ still takes you to it on the page.
-- No chat has a Send (or Ask) button any more: Enter sends, Shift+Enter starts a new line. A form's chat keeps its Settle button.
-- A comment's thread docks: a click on its badge puts the thread in the dock, at the bottom right, instead of a popover over the page. One thread at a time (docking another puts the first away), and its passage stays highlighted while it is docked. A new comment's thread docks at once. Resolve (a check and the word), at the top right of its bar, closes it. In the docked thread's bar the chevron is in front of the title, a click on the title folds the thread to its bar and unfolds it again; its badge again, or Esc in the thread, puts it away as its ✕ does.
 
 ### Security
 
@@ -85,18 +84,6 @@ What changed for you in each release: as the person reading pages, and as the ag
   `localhost`, so a second server (a branch's own, the shared one) overwrote the first one's token and
   signed it out again: the routes that need the token answered "this needs the project's token". A
   cookie with the old name is still accepted, so nobody has to sign in again for this change.
-
-### For readers
-
-- While a window is maximized, the docked chat goes down to the bottom edge, where the page's bar
-  (hidden meanwhile) was, instead of stopping short above nothing.
-- **A jump into a box that scrolls lands in view there:** a link, `workpad scroll`, a pill or the
-  outline going to something in a box that scrolls by itself (a board column, a window with a
-  height), even one box inside another, puts it below what sticks to that box's top (the column's
-  bar), not under it.
-- **A chat's ↓ in a box moves the box:** in a chat that grows with its messages inside a box that
-  scrolls (a window with a height), "↓" and "↓ N new" now scroll that box to the newest message
-  and leave the page where it is. The jump is instant, as every jump is.
 
 ### For contributors
 
@@ -108,18 +95,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 - `reveal(el, { align, margin, hidden, follow })` in `src/client/scroll.ts` brings an element into
   view in every box that scrolls it, the page last; `jumpTo` goes through it. The function that
   shows what hides an element, called `reveal` until now, is `unhide`.
-
-### For readers
-
-- **☰'s filter is All · Forms · Chats · Needs You · Dangling:** Forms shows the questions, Chats
-  the chats and comments (two toggles above them hide either kind), Needs You has a dot while
-  something waits. Dangling, there only while something is, lists what is no longer on the page,
-  and only there: not under Needs You, though the bar's unread pill still counts it.
-- **Comments are in ☰, with their own icon:** a bubble with two lines; a chat keeps the plain
-  bubble. An icon is blue while it waits for you; the lines carry no counts.
-- **What is no longer on the page leaves it:** a chat whose block was removed and a comment whose
-  text is gone are listed under Dangling and show after the page only once you open one; a
-  comment whose text is gone no longer floats on the page.
+- The machine config has `remotes` next to `entries`, each with a `type` (`ssh`, `local`);
+  `readMachineConfig` checks them, `remotesOf` lists them, and `followLocal` in
+  `src/remote-board.ts` follows a local one.
 
 ### Updating
 
@@ -135,53 +113,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   addresses need changing.
 - The overview's *Entries ▾* menu is now *Servers ▾*, and its address and the choice kept in your
   browser (`?entries=`) are `?servers=`; pick again once.
-
-### For readers
-
-- **Servers on this machine in the overview:** a `local` remote in the machine config
-  (`"dev": { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" }`) lists the projects of
-  each matching folder whose server is running, as `dev: <folder>`, with links to that server's own
-  port: its pages are its own, as is how it draws them. A folder whose server isn't running isn't
-  listed, and appears when it starts.
-- **Servers ▾ on the overview:** a row for the root (this server and the folders it serves itself)
-  and one for each remote, with how many pages each lists and a remote's state at the row's end
-  (a local remote's: whether any of its servers runs). It shows as soon as a remote is listed, and
-  picking rows narrows the cards as the Entries menu did.
-
-### For contributors
-
-- The machine config has `remotes` next to `entries`, each with a `type` (`ssh`, `local`);
-  `readMachineConfig` checks them, `remotesOf` lists them, and `followLocal` in
-  `src/remote-board.ts` follows a local one.
-
-### Updating
-
 - `workpad migrate` is removed, with the rewrites it did: page syntax of older workpads, old event
   names in the log, tasks files, and the move from the name `whiteboard`. Below 1.0 older pages and
   logs are read as they are; a migration strategy will come later, as one place.
-
-### For readers
-
-- **What the overview lists, the page shows:** an unread message in a task list's chat (it is only
-  drawn in the task list's window) now counts in the page's bar and ☰, and a click goes to it with
-  the window docked and the message in view, as the overview's line does. Before, the overview
-  listed unread messages that the page itself could not find.
-- **A chat or a comment gone from its page is no longer unread:** when the block of a chat, or the
-  passage of a comment, is gone, what the agent wrote there is an error for the agent to settle
-  (`workpad check`), not something waiting for you. The unread pill, the tab's count, the overview
-  and `workpad status` leave it out, and the overview no longer links to such a chat. ☰ still lists
-  it (under All), and the folded "No longer on this page" still shows it.
-
-### For agents and plugins
-
-- A plugin tells the core how a chat of its own is reached with `chats.view(chat)`, the view params
-  of the page's address it needs (the task plugin: `{ dock: 'task:<id>' }`). `AttentionItem` has an
-  optional `view`, `Api.dangling(anchors)` says which attention anchors the page cannot place, and
-  `PageStatus.dangling` lists the chats gone from a page.
-
-### For readers
-
-- Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
 
 ## 0.29.0
 
