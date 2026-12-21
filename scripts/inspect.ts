@@ -7,7 +7,7 @@
  * screenshot is saved too with --shot. Nothing of the reader's tabs is touched: it is a browser of
  * its own.
  *
- *   node scripts/inspect.ts <url> [--width 1288] [--height 634] [--wait 1500]
+ *   node scripts/inspect.ts <url> [--width 1288] [--height 634] [--wait 1500] [--scheme light|dark]
  *     [--sel '<css>']... [--props margin,position,...] [--eval '<js expression>'] [--shot <png>]
  *
  * --sel may be given more than once; --props applies to every selector; --eval prints the value of an
@@ -38,7 +38,7 @@ const props = (one('props') ?? 'position,display,margin,padding,overflow-y').spl
 
 const browser = await chromium.launch()
 try {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 })
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: (one('scheme') ?? 'light') as 'light' | 'dark' })
   await page.goto(url, { waitUntil: 'networkidle' })
   await page.waitForTimeout(Number(one('wait') ?? 1500))
 
