@@ -42,9 +42,11 @@ export type FilterLine =
   | { kind: 'heading'; level: 2 | 3 }
   | { kind: 'form'; needs: boolean }
   | { kind: 'chat'; needs: boolean; comment?: boolean; page?: boolean; dangling?: boolean }
+  /** a chat that waits for a view to be followed (a task list's, docked): it waits, so under every filter but Forms and Dangling */
+  | { kind: 'away'; needs: boolean }
 
 /** Whether a line is under no heading: the page's chat, and what is no longer on the page. */
-const headless = (line: FilterLine) => line.kind === 'chat' && (!!line.page || !!line.dangling)
+const headless = (line: FilterLine) => line.kind === 'away' || (line.kind === 'chat' && (!!line.page || !!line.dangling))
 
 /** Whether `which` keeps a line that is not a heading. */
 function keeps(line: Exclude<FilterLine, { kind: 'heading' }>, which: Filter, kinds: Kinds): boolean {
@@ -55,7 +57,7 @@ function keeps(line: Exclude<FilterLine, { kind: 'heading' }>, which: Filter, ki
     case 'forms':
       return line.kind === 'form'
     case 'chats':
-      return line.kind === 'chat' && !dangling && (line.comment ? kinds.comments : kinds.chats)
+      return line.kind === 'away' || (line.kind === 'chat' && !dangling && (line.comment ? kinds.comments : kinds.chats))
     case 'needs':
       return line.needs && !dangling
     case 'dangling':

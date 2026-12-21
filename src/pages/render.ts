@@ -703,7 +703,7 @@ function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
     count: count(s),
     state: s.remote?.state,
     end: s.remote
-      ? html`<span class="wp-board-remote-dot" title="${s.remote.error ? `${s.name}: ${s.remote.error}` : `${s.name} · ${REMOTE_SAID[s.remote.state]}`}"></span>`
+      ? html`<span class="wp-board-remote-dot" title="${s.remote.error ? `${s.name}: ${s.remote.error}` : `${s.name}: ${REMOTE_SAID[s.remote.state]}`}"></span>`
       : html`<span class="wp-filter-nodot"></span>`,
   }))
   return filterMenu('servers', 'Servers', 'Show only the pages of the servers picked', rows)

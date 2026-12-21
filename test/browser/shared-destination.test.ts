@@ -146,15 +146,15 @@ test('dangling: an unread message in a chat gone from the page and a reply in a 
 
   // the page: the bar's pill counts neither, ☰'s Needs you has neither, All lists both
   await page.goto(proj.url('q'))
-  await page.locator('[data-wp-frame="gone"]').waitFor({ state: 'visible' })
   await until('both listed as gone', async () =>
     (await page.locator('.wp-chat-gone[data-chat-gone=removed]').count()) === 1 && (await page.locator('.wp-orphan-comments [data-row]').count()) === 1 ? true : null,
   )
   await becomes(() => page.locator('#wp-bar [data-pill=unread]').isVisible(), false, 'the bar does not count them')
   await page.locator('#wp-bar .wp-bar-menu').click()
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=needs]').click()
   await becomes(() => page.locator('#wp-outline .wp-outline-line').count(), 0, 'Needs you has neither')
-  await page.locator('#wp-outline [data-filter=all]').click()
-  await becomes(() => page.locator('#wp-outline .wp-outline-line[data-chat=removed]').count(), 1, 'All lists the chat')
-  await becomes(() => page.locator('#wp-outline .wp-outline-line[data-chat=removed] .wp-count-pill').count(), 0, 'with nothing unread')
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
+  await becomes(() => page.locator('#wp-outline .wp-outline-line[data-chat=removed][data-dangling]').count(), 1, 'Dangling lists the chat')
+  await becomes(() => page.locator('#wp-outline .wp-outline-line[data-comment][data-dangling]').count(), 1, 'and the comment')
   assert.deepEqual(errors, [])
 })
