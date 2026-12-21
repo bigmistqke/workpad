@@ -56,7 +56,7 @@ import { withAssetsDir } from './assets.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from './plugins.ts'
 import { commandHelp, commandList } from './help.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from './fetch.ts'
-import { archivePage } from './archive.ts'
+import { removePage, tellRemoved as tellPlugins, type Removal } from './remove.ts'
 import { unifiedDiff } from './diff.ts'
 import { anchorsOf, closest, dockQuery, hashOf, nearest, type Anchor } from './anchors.ts'
 // What reads or rewrites a page's markdown (set.ts, thread.ts, pages/markdown.ts)
@@ -1063,15 +1063,7 @@ token
         console.error(`workpad: the config didn't load, so no plugin heard of the events removed: ${(err as Error).message}`)
         return
       }
-      for (const p of plugins) {
-        if (!p.removed) continue
-        const ctx = withAssetsDir({ project: { name: proj.name, dir: proj.dir, wp: proj.wp } }, proj.wp, p.name)
-        try {
-          await p.removed(events, ctx)
-        } catch (err) {
-          console.error(`workpad: plugin ${p.name}, on the events removed: ${(err as Error).message}`)
-        }
-      }
+      await tellPlugins(proj, plugins, events)
     }
 
     /**
@@ -1919,10 +1911,7 @@ token
       }
       case 'archive':
       case 'destroy': {
-        // a page that has done its job: its file leaves the pages, and its events leave the log (answers,
-        // chats, comments, what was read, received and handled), so it lingers neither as a page nor in
-        // the log. Archived, the file is kept in .workpad/archive/ with what was answered on it
-        // written in (src/archive.ts); destroyed, nothing is kept
+        // a page that has done its job leaves the pages and the log, archived or not (src/remove.ts)
         const target = positionals[0]
         if (!target) throw new Error(`usage: workpad ${cmd} <page|file>`)
         const proj = needProject()
@@ -1931,10 +1920,8 @@ token
           throw new Error(
             `${target} is a file of the repository, not a page: ${cmd} is for the pages in ${relFile(proj.pagesDir)}`,
           )
-        const file = path.join(proj.pagesDir, `${id}.md`)
-        const exists = fs.existsSync(file)
-        const events = readEvents(proj.eventsFile).filter(e => e.page === id)
-        if (!exists && !events.length) {
+        // nothing to remove: said before anything else
+        if (!fs.existsSync(path.join(proj.pagesDir, `${id}.md`)) && !readEvents(proj.eventsFile).some(e => e.page === id)) {
           console.error(`workpad: there is no page ${id}, nor events of it`)
           exit(1)
         }
@@ -1953,28 +1940,10 @@ token
             /* the server is going: nothing to say */
           }
         }
-        let kept = ''
-        let removed: number
-        if (cmd === 'archive') {
-          const done = await archivePage({
-            wp: proj.wp,
-            eventsFile: proj.eventsFile,
-            page: id,
-            source: exists ? fs.readFileSync(file, 'utf8') : null,
-            plugins: (await projectConfig(proj)).plugins,
-          })
-          kept = `, kept with its answers in ${relFile(done.file)}`
-          if (exists) fs.rmSync(file)
-          // archived, the page keeps what its events named (the archive holds them)
-          removed = done.events.length
-        } else {
-          if (exists) fs.rmSync(file)
-          const gone = pruneEvents(proj.eventsFile, id)
-          await tellRemoved(proj, gone)
-          removed = gone.length
-        }
+        const done = await removePage(proj, id, cmd as Removal, async () => (await projectConfig(proj)).plugins)
+        const kept = done.archive ? `, kept with its answers in ${relFile(done.archive)}` : ''
         console.log(
-          `${cmd === 'archive' ? 'archived' : 'destroyed'} ${id}: ${exists ? 'removed its file' : 'it had no file'}${kept}, and ${removed} event${removed === 1 ? '' : 's'} from the log`,
+          `${cmd === 'archive' ? 'archived' : 'destroyed'} ${id}: ${done.file ? 'removed its file' : 'it had no file'}${kept}, and ${done.events} event${done.events === 1 ? '' : 's'} from the log`,
         )
         break
       }

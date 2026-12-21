@@ -202,6 +202,51 @@ test('POST /api/wp/page: writes a page (the token needed), a page made subscribe
   fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
 })
 
+test('POST /api/wp/archive and /destroy: the token needed, archived kept in archive/, destroyed gone with its events', async () => {
+  const pages = path.join(dir, '.workpad/pages')
+  fs.writeFileSync(path.join(pages, 'old.md'), '# Old\n\n:::form{name=why}\n:text[Why]{name=why}\n:::\n')
+  fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
+  appendEvent(log, { page: 'old', type: 'why', data: { why: 'kept' } })
+  appendEvent(log, { page: 'spent', type: 'chat:message', data: { chat: 'page', text: 'gone' } })
+
+  // without the token, or from another site with it: refused, nothing touched
+  assert.equal((await post('/api/wp/archive', { page: 'old' }, false)).status, 403)
+  assert.equal((await post('/api/wp/destroy', { page: 'spent' }, false)).status, 403)
+  const crossSite = await fetch(`${base}/api/wp/destroy`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-workpad-token': token, origin: 'https://elsewhere.example' },
+    body: JSON.stringify({ page: 'spent' }),
+  })
+  assert.equal(crossSite.status, 403)
+  await crossSite.body?.cancel()
+  assert.ok(fs.existsSync(path.join(pages, 'old.md')) && fs.existsSync(path.join(pages, 'spent.md')))
+
+  // what is no page
+  assert.equal((await post('/api/wp/archive', {})).status, 400)
+  assert.equal((await post('/api/wp/destroy', { page: '../plan' })).status, 400)
+  assert.equal((await post('/api/wp/destroy', { page: '-/README.md' })).status, 400)
+  assert.equal((await post('/api/wp/archive', { page: 'nothing' })).status, 404)
+
+  const archived = await post('/api/wp/archive', { page: 'old' })
+  assert.equal(archived.status, 200)
+  assert.equal(archived.body.how, 'archive')
+  assert.equal(archived.body.file, true)
+  assert.equal(archived.body.events, 1)
+  assert.equal(path.dirname(archived.body.archive), path.join(dir, '.workpad/archive'))
+  assert.match(fs.readFileSync(archived.body.archive, 'utf8'), /# Old[\s\S]*# Archived[\s\S]*why: kept/)
+  assert.ok(!fs.existsSync(path.join(pages, 'old.md')), 'its file left the pages')
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"old"'), 'its events left the log')
+
+  const destroyed = await post('/api/wp/destroy', { page: 'spent' })
+  assert.equal(destroyed.status, 200)
+  assert.deepEqual(destroyed.body, { page: 'spent', how: 'destroy', file: true, archive: null, events: 1 })
+  assert.ok(!fs.existsSync(path.join(pages, 'spent.md')))
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"spent"'))
+  assert.ok(!fs.readdirSync(path.join(dir, '.workpad/archive')).some(f => f.startsWith('spent')), 'nothing kept')
+  assert.ok(fs.existsSync(path.join(pages, 'plan.md')), 'the other page stays')
+  fs.rmSync(path.join(dir, '.workpad/archive'), { recursive: true })
+})
+
 test('GET /api/wp/anchors, /api/wp/agents, /api/wp/chats', async () => {
   const anchors = (await get('/api/wp/anchors?page=plan')).body as { id: string }[]
   assert.ok(anchors.some(a => a.id === 'form:merge'))

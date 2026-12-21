@@ -201,6 +201,7 @@ export function createServer(
       handled: (body, by) => api.handledWrite(body, by),
       writePage: (body, by) => api.pageWrite(body, by),
       move: (body, by) => api.moveWrite(body, by),
+      remove: (how, body) => api.removeWrite(how, body),
       base,
       hold,
       stream: (q, send) => api.stream(q, send),

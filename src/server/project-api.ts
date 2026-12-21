@@ -37,6 +37,7 @@ import {
 import { FormStateError, holdForms, releaseForms, settleForms } from '../formstate.ts'
 import { MOVED, afterMove, currentId, movedTo } from '../moves.ts'
 import { movePage } from '../move.ts'
+import { removePage, type Removal } from '../remove.ts'
 import { describeRoutes, pluginCommands, usage } from '../plugins.ts'
 import { failure } from '../routes.ts'
 import { SCROLL, refusal } from '../status.ts'
@@ -176,6 +177,16 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     return moved
   }
 
+  /**
+   * POST /api/wp/archive and /destroy: { page } → { page, how, file, archive, events }, as `workpad
+   * archive` and `destroy` do it (remove.ts). The page as it is now, when it moved.
+   */
+  async function removeWrite(how: Removal, body: Record<string, unknown>) {
+    if (typeof body.page !== 'string' || !body.page) throw failure('page: the page to remove', 400)
+    // its refusals carry their status (400, 404), as a failure does
+    return removePage(project, nowId(body.page), how, async () => (await config()).plugins)
+  }
+
   /** The names of forms in a body: `forms`, a list of names. */
   const formsIn_ = (b: Record<string, unknown>): string[] | null =>
     Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
@@ -311,6 +322,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     nowId,
     movedAddress,
     moveWrite,
+    removeWrite,
     formWrite,
     handledWrite,
     pageWrite,

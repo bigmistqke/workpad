@@ -91,6 +91,8 @@ config's `origins` and `url`: a script that reaches it by another name
 | `POST /api/wp/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
 | `POST /api/wp/handled` `{ ids, agent? }` | mark answers handled (token) |
 | `POST /api/wp/page` `{ page, markdown, agent? }` | write a page (token) |
+| `POST /api/wp/archive` `{ page }` | archive a page, as `workpad archive`: `{ page, how, file, archive, events }` (token) |
+| `POST /api/wp/destroy` `{ page }` | destroy a page and its events, as `workpad destroy` (token) |
 
 The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,

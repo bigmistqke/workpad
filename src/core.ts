@@ -19,7 +19,7 @@
  *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
  *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
- *   POST /api/wp/forms/hold | release | settle, handled, page, move, ping   the writes (the token)
+ *   POST /api/wp/forms/hold | release | settle, handled, page, move, archive, destroy, ping   the writes (the token)
  *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
  *                                               it grows, a listener, an agent's channel (the token)
  *
@@ -105,6 +105,8 @@ export interface Core {
   handled(body: Record<string, unknown>, by: string | null): unknown
   writePage(body: Record<string, unknown>, by: string | null): unknown
   move(body: Record<string, unknown>, by: string | null): unknown
+  /** archive or destroy a page, as `workpad archive` and `destroy` do (remove.ts) */
+  remove(how: 'archive' | 'destroy', body: Record<string, unknown>): Promise<unknown>
   /** the path the project is served under: '' on its own port, `/rg/develop` under the shared server */
   base: string
   /** keep a held connection's `end` until the function it gives is called: the server stopping ends it */
@@ -433,6 +435,13 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) =>
           core.move(body, by),
+        ),
+        // a page off the live pages, as `workpad archive` and `destroy` (the overview's ⋯ on a card)
+        'POST /archive': write('archive a page, kept in .workpad/archive/: { page } → { page, how, file, archive, events }', body =>
+          core.remove('archive', body),
+        ),
+        'POST /destroy': write('destroy a page and its events, nothing kept: { page } → { page, how, file, archive, events }', body =>
+          core.remove('destroy', body),
         ),
       },
     }),
