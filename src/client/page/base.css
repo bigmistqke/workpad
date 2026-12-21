@@ -2231,6 +2231,103 @@ select.wp-board-view {
   gap: 3px;
   padding-top: 0.2em;
 }
+/* a card's ⋯ (render.ts removeButton), under its badges and pills: shown on hover and focus, over the card's link */
+.wp-board-more {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0;
+}
+.wp-board-cards > li:hover .wp-board-more,
+.wp-board-more:focus-visible {
+  opacity: 1;
+}
+.wp-board-more:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+}
+/* the dialog the ⋯ opens (remove.ts): Archive or Delete for good, the button saying which */
+.wp-remove {
+  width: min(400px, calc(100vw - 2 * var(--space-2xl)));
+  padding: 0;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+}
+.wp-remove::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.wp-remove-title {
+  margin: 0;
+  padding: var(--space-xl) var(--space-2xl) var(--space-xs);
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+  overflow-wrap: anywhere;
+}
+.wp-remove-body {
+  padding: var(--space-xs) var(--space-2xl) var(--space-xl);
+}
+.wp-remove-choice {
+  display: flex;
+  gap: var(--space-lg);
+  margin: var(--space-sm) 0;
+  padding: var(--space-lg) var(--space-xl);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.wp-remove-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
+}
+.wp-remove-choice[data-how='destroy']:has(input:checked) {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) var(--tint-faint), transparent);
+}
+.wp-remove-choice input {
+  margin: var(--space-2xs) 0 0;
+}
+.wp-remove-choice p {
+  margin: var(--space-2xs) 0 0;
+  /* a path in it (.workpad/archive) isn't split */
+  hyphens: manual;
+  font-size: var(--ui-tiny);
+  color: var(--muted);
+}
+.wp-remove-error {
+  margin: var(--space-sm) 0 0;
+  color: var(--bad);
+}
+.wp-remove footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-2xl);
+  border-top: var(--hairline) solid var(--border);
+}
+.wp-remove-go {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.wp-remove-go[data-how='destroy'] {
+  background: var(--bad);
+  border-color: var(--bad);
+}
+.wp-remove-go:disabled {
+  opacity: var(--wp-step-back);
+  cursor: progress;
+}
 .wp-board-badges {
   display: flex;
   flex-direction: column;

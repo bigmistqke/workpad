@@ -9,6 +9,7 @@
  */
 import { setView, viewList, viewParam } from '../url.ts'
 import { storageKey } from '../base.ts'
+import { trackRemove } from './remove.ts'
 const VIEWS = ['state', 'project', 'label'] as const
 type View = (typeof VIEWS)[number]
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View)
@@ -301,6 +302,8 @@ export function trackBoard() {
   )
   applyBoard(chosen())
   trackSearch()
+  // a card's ⋯: archive or delete its page
+  trackRemove()
 }
 
 async function loadFiles(fold: HTMLDetailsElement) {

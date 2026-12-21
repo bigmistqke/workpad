@@ -159,6 +159,9 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
     assert.match(card('/mini/rg/develop')[2]!, /<span class="wp-board-project"><span class="wp-board-host">mini:<\/span><span class="wp-board-path">develop<\/span><\/span>/)
     assert.doesNotMatch(card('/notes')[1]!, /data-wp-remote/)
     assert.match(card('/notes')[2]!, /<span class="wp-board-project">notes<\/span>/)
+    // the ⋯ that archives or deletes a page: on a local card, not on another machine's
+    assert.match(card('/notes')[2]!, /data-wp-remove="todo"/)
+    assert.doesNotMatch(card('/mini/rg/develop')[2]!, /data-wp-remove/)
   } finally {
     config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
     hub.rescan()
