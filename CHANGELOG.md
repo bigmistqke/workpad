@@ -4,7 +4,22 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+### Security
+
+- An agent's channel (`/api/wp/channel`) and its pings (`/api/wp/ping`) need the project's token:
+  no other process of the machine can confirm a channel and hear the reader's answers. A page of
+  another site can no longer hold a listener or a channel, though they are GETs.
+- The project's own files (`/-/`, and the API's reads of a `-/…` id) are listed and served only with
+  the project's token. Open them from a link the command line gives (`workpad show`); a page's
+  links to them keep working in your signed-in browser. A sketch's frame has no token, so files
+  under `/-/` no longer load inside one.
+- The chat's pictures of a project take 256 MB at most together; a picture that would pass it is
+  refused, saying so (make room with `workpad chat prune`).
+
 ### Agents
+
+- For contributors: a plugin's route can declare `sameSite: true`, refused when a page of another
+  site sends it (a GET too); `holdChannel` takes the project's token.
 
 - A task step's debrief can say what **Happened:** as a markdown list under the label, one thing done
   each, and the task list's window draws it as a list. A debrief may also carry a **Friction:** line
