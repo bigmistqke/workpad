@@ -209,18 +209,22 @@ test('workpad append: a chat message with problems is refused, printed, and noth
     assert.equal(said().length, 0)
 
     const good = send('chat:message', { chat: 'page' }, `${DRAWN}\nSee [the steps](#steps).\n`)
+    // a placeholder written as it is, `<id>` bare in the text: no problem, appended as written
+    const placeholder = send('chat:message', { chat: 'page' }, 'Run workpad thread <id> to see it.\n')
+    assert.equal(placeholder.status, 0, placeholder.stdout + placeholder.stderr)
     assert.equal(good.status, 0, good.stdout + good.stderr)
     assert.match(good.stdout, /^appended [\w-]+\n$/)
-    assert.equal(said().length, 1)
+    assert.equal(said().length, 2)
+    assert.equal(said()[1].data.text, 'Run workpad thread <id> to see it.')
 
     // a reply in a comment's thread: a message in its chat, checked as any
     const reply = send('chat:message', { chat: 'comment-c1' }, 'Done, see [this](#nowhere).\n')
     assert.equal(reply.status, 1, reply.stdout + reply.stderr)
     assert.match(reply.stdout, /^plan: the message in comment-c1\n {2}a link to `#nowhere`, which plan doesn't have/)
-    assert.equal(said().length, 1)
+    assert.equal(said().length, 2)
     const fixed = send('chat:message', { chat: 'comment-c1' }, 'Done, see [the steps](#steps).\n')
     assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
-    assert.equal(said().length, 2)
+    assert.equal(said().length, 3)
   } finally {
     p.close()
   }

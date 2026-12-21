@@ -18,6 +18,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- `workpad append` no longer refuses a message with something like `<id>` in it: raw HTML in a
+  message shows as the text it is, so a placeholder is written as it is, with no `\<`. A page's raw
+  HTML is still named by `workpad check`.
 - For contributors: a plugin's route can declare `sameSite: true`, refused when a page of another
   site sends it (a GET too); `holdChannel` takes the project's token.
 

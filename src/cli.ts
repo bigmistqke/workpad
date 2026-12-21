@@ -849,7 +849,7 @@ Run \`workpad init\` in the folder that should become one.`)
       }
       /**
        * What is wrong in a message an agent sends on page `id` (a chat message, a comment's reply),
-       * rendered as it will show there: what its render says (`notices`), the errors its blocks show in
+       * rendered as it will show there: what its render says (`notices`, but raw HTML), the errors its blocks show in
        * place, and its links to a place that isn't there. A link to `#…` goes to a place on the page the
        * message is shown on, so it is looked for there, not in the message (the render's own notice
        * for it, which looks in the message, is left out). Not what the plugins find from the log:
@@ -871,7 +871,11 @@ Run \`workpad init\` in the folder that should become one.`)
         }
         return [
           ...new Set([
-            ...notices.filter(n => !n.startsWith('config: ') && !n.startsWith('a link to `#')),
+            // raw HTML is no problem in a message: it shows as the text it is, as written (`<id>` as
+            // a placeholder), so nothing needs escaping; on a page `workpad check` still names it
+            ...notices.filter(
+              n => !n.startsWith('config: ') && !n.startsWith('a link to `#') && !n.includes(' is raw HTML and shows as text'),
+            ),
             ...blockErrors(body),
             ...own,
             ...(await brokenLinks(id, body)),
