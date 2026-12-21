@@ -17,7 +17,7 @@ const FLAKY = path.join(root, 'scratch', 'flaky.ndjson')
 const given = process.argv.slice(2)
 const args = given.filter(a => a.startsWith('-'))
 const files = given.filter(a => !a.startsWith('-'))
-if (!files.length) files.push('src/**/*.test.ts', 'plugins/**/*.test.ts')
+if (!files.length) files.push('src/**/*.test.ts', 'plugins/**/*.test.ts', 'scripts/**/*.test.ts')
 const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES ?? 2) || 0)
 
 const env = { ...process.env }
