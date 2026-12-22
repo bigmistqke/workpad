@@ -159,7 +159,7 @@ test('append --settles: the reply settles its form, which links to the message',
   assert.deepEqual(errors, [])
 })
 
-test('a form in a chat message counts until the reader writes in that chat after it; `workpad status` still lists it', { timeout: 60000 }, async t => {
+test('a form in a chat message counts until the reader writes in that chat after it; then `workpad status` leaves it out, and settle still names it', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${FORM('one')}\n:::chat{name=talk}\n:::\n` } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -183,13 +183,16 @@ test('a form in a chat message counts until the reader writes in that chat after
   await page.fill('[data-chat=talk] textarea', 'let me think')
   await page.press('[data-chat=talk] textarea', 'Enter')
   await until('only the page form counted', counted(1))
+  // passed over, it no longer reminds the agent either: `status` leaves it out, as the bar does
   const status = proj.cli('status', '--page', 'p')
-  assert.match(status, /talk\/ask/, 'still listed for the agent')
-  assert.match(status, /nobody listens for one, talk\/ask/)
+  assert.doesNotMatch(status, /talk\/ask/, 'passed over: not listed for the agent')
+  // the page's own form, `one`, still is
+  assert.match(status, /nobody listens for one$/m)
 
-  // the agent settles it: gone from status
-  proj.cli('settle', 'p', 'talk/ask')
-  await until('settled', () => (proj.cli('status', '--page', 'p').includes('talk/ask') ? null : true))
+  // it stays open in the page's state, so the agent can still settle it by name
+  const r = proj.run(['settle', 'p', 'talk/ask'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout + r.stderr, /talk\/ask/)
   assert.deepEqual(errors, [])
 })
 
