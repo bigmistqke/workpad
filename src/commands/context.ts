@@ -35,7 +35,7 @@ import {
 } from '../running.ts'
 import { machineDir, machineServerFile, matchesRoot, readMachineConfig } from '../entries.ts'
 import { compareVersions, VERSION } from '../package.ts'
-import { answersFor, statusLines, waitingOpen, whose } from '../status.ts'
+import { answersFor, statusLines, subscriptions, waitingOpen, whose } from '../status.ts'
 import { client } from '../api.ts'
 import { everyPage, listen } from '../listen.ts'
 import { line as taskLine, running as runningTasks } from '../../plugins/task/state.ts'
@@ -723,8 +723,13 @@ export function createContext(base: Base) {
     // heard through '*' alone (only from then on: Hearing.fresh) isn't the agent's yet: showing or
     // checking it makes it so, and its channel brings what waited there before too
     const before = await hearingIn(proj)
-    const already = before.hears(agent, page) && before.fresh(agent, page) === null
-    if (!already) subscribe(proj, page, agent, { own: true })
+    const hears = before.hears(agent, page)
+    // a page another agent follows: this one follows it from then on, as a role that hears '*' does;
+    // what the other received is not replayed to it. A page no one follows hands it all.
+    const ownFresh = subscriptions(readEvents(proj.eventsFile)).some(e => e.page === page && e.by === agent && e.data?.fresh)
+    const joining = !hears && before.of(page).some(a => a !== agent)
+    const already = hears && (before.fresh(agent, page) === null || ownFresh)
+    if (!already) subscribe(proj, page, agent, joining ? { own: true, fresh: true } : { own: true })
     const heard = await hearingIn(proj)
     if (!heard.hears(agent, page)) {
       // a role that doesn't hear its own pages: the page is its own, and nothing of it reaches it

@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { START, project, until } from './project.ts'
+import { forAgent, handOut, readEvents } from '../../src/events.ts'
+import { hearing } from '../../src/roles.ts'
 
 test('listen --unfollowed in a project of its own: its pages no one follows; --wait stops with what came', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n', o: '# O\n' } })
@@ -106,5 +108,47 @@ test(
     // a check of every page follows none of them
     assert.equal(proj.run(['check'], { env: { WORKPAD_AGENT: 'a2' } }).status, 0)
     assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === 'a2'))
+  },
+)
+
+test(
+  'an agent that adds to and checks a page another agent follows follows it from then on: what the other received is not replayed to it',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: { shared: '# S\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
+    t.after(() => proj.close())
+    const log = path.join(proj.dir, '.workpad', 'events.ndjson')
+    const owner = { WORKPAD_AGENT: 'owner' }
+    assert.equal(proj.run(['check', 'shared'], { env: owner }).status, 0)
+    // the reader answered yesterday; the owner received it
+    for (const id of ['old1', 'old2'])
+      fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'shared', type: 'q', action: 'Go', data: {} }) + '\n')
+    assert.equal(proj.run(['listen', '--wait', '--page', 'shared', '--timeout', '3'], { env: owner }).status, 0)
+
+    // two more agents each add a form to it and check it
+    for (const agent of ['b', 'c']) {
+      const env = { WORKPAD_AGENT: agent }
+      const added = proj.run(['add', 'shared', '--file', '-'], { env, input: `:::form{name=${agent}}\n:button[Go]\n:::\n` })
+      assert.equal(added.status, 0, added.stderr)
+      assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === agent), 'add follows nothing')
+      assert.equal(proj.run(['check', 'shared'], { env }).status, 0)
+      // as its channel hands out what waits: nothing of what the owner received
+      const heard = hearing(readEvents(log))
+      assert.ok(heard.hears(agent, 'shared'))
+      const fresh = heard.fresh(agent, 'shared')
+      assert.ok(fresh, `${agent} hears it from then on`)
+      const got: string[] = []
+      await handOut(log, { page: 'shared', exact: true }, e => got.push(e.id), {
+        follow: false,
+        mark: false,
+        agent,
+        forAgent: forAgent(new Set(['q'])),
+        skipBefore: fresh,
+      })
+      assert.deepEqual(got, [], `${agent} is replayed nothing`)
+      // a second check: still one subscription
+      proj.run(['check', 'shared'], { env })
+      assert.equal(proj.events().filter(e => e.type === 'workpad:subscribe' && e.by === agent).length, 1)
+    }
   },
 )
