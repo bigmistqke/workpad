@@ -21,7 +21,7 @@ import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } fr
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 import { chatsByName } from '../../src/chat-model.ts'
 import { chatContext } from '../../src/chat-hooks.ts'
-import { versionsOf } from '../../src/set.ts'
+import { blockVersion } from '../../src/block-version.ts'
 
 const style = 'style.css'
 
@@ -180,9 +180,9 @@ const ownChatIsPad = (e: WpEvent): WpEvent => (e.data.chat === 'page' ? { ...e, 
  * its title, and as it is now), which no pad's text holds for the step's `blocks` to carry.
  */
 const endChatFlags = () => {
-  const now = versionsOf(padChat('pad'))[0]!
+  const now = blockVersion('chat:pad', padChat('pad'))
   return new Map(
-    ['::chat[Questions or remarks about this page]{name=page}', padChat('page')].map(text => [versionsOf(text)[0]!, now]),
+    ['::chat[Questions or remarks about this page]{name=page}', padChat('page')].map(text => [blockVersion('chat:page', text), now]),
   )
 }
 
