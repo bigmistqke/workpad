@@ -6,6 +6,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- **Choices as list items:** in a form, `- ( ) label` is a radio choice and `- [ ] label` a checkbox
+  choice, each sending its label; `(x)` / `[x]` preselects it. A list's radios are one group named
+  after the form (`<form>-2` for a second list). `:radio` and `:checkbox` stay for `recommended`,
+  `other` and `value`.
 - **Breaking for scripts and agent briefs:** the flag `--page` is now `--pad` on every command
   (listen, append, events, status, handled, thread, agent unsubscribe), and `workpad root` is now
   `workpad where`. `--page` and `root` are refused; there is no alias.
