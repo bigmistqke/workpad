@@ -19,7 +19,8 @@ for a message. A send that heard nothing back is tried again, without being
 appended twice; only when none gets through does the event leave the
 events again and the promise `api.append` returned reject. The built-in
 `form` plugin writes forms as markdown with inputs inline
-(`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`). A
+(`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`; a list item
+`- ( ) this week` is a radio choice there, `- [ ] this week` a checkbox one). A
 hand-written `<form>` in a pad shows as text, as all raw HTML does, and is
 no question; a plugin's block can draw a `<form name>` of its own, which is
 recorded the same way.

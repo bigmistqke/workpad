@@ -494,6 +494,8 @@ export interface FormOption {
   recommended: boolean
   /** an answer not on the list: it sends what the reader types */
   other: boolean
+  /** written as a list item (`- ( ) label`, `- [ ] label`), not a directive; its line in the form's source (from 1) */
+  line: number | null
 }
 
 /** What a form asks, as written: the question, its options and its buttons. */
@@ -540,6 +542,7 @@ function describeForm(node: MdNode): FormDetail {
           kind: n.name,
           recommended: 'recommended' in a,
           other: 'other' in a,
+          line: n.data?.listChoice ? (n.position?.start?.line ?? null) : null,
         })
       if (n.name === 'button') buttons.push(text || 'Send')
     }

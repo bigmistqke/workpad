@@ -6,6 +6,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- **Choices as list items:** in a form, `- ( ) label` is a radio choice and `- [ ] label` a checkbox
+  choice, each sending its label; `(x)` / `[x]` preselects it. A list's radios are one group named
+  after the form (`<form>-2` for a second list). `:radio` and `:checkbox` stay for `recommended`,
+  `other` and `value`.
 - **Breaking for scripts and agent briefs:** the flag `--page` is now `--pad` on every command
   (listen, append, events, status, handled, thread, agent unsubscribe), and `workpad root` is now
   `workpad where`. `--page` and `root` are refused; there is no alias.
@@ -35,6 +39,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Quote from a chat message:** select text inside one message and press **Quote**; write your reply
+  in the popover, and the chat gets the quote with a *↩ from <who>* link back to the message.
+- **The selection pills are tinted,** like the overview's coloured pills; Comment starts with its
+  bubble icon.
+- **Your own chat messages are a tinted bubble,** and markdown in every bubble is readable in both
+  themes: quotes, lists, tables, highlighted code. A bubble's colours are a few `--md-*` variables.
 - **Keys in a chat:** in its box, ↑ and ↓ go through what you sent in that chat (a half-typed
   message is kept); Escape folds the chat you're in, keeping what you typed; unfolding a chat from
   its bar puts the caret in its box.

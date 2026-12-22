@@ -9,6 +9,23 @@ answer:
 {"id":"…","pad":"plan","type":"comments:new","data":{"quote":"the selected text","before":"…","after":"…","block":3,"text":"their comment"}}
 ```
 
+A selection inside one chat message offers Quote instead of Comment (one
+across messages, or in and out of a chat, offers neither): the reader's
+reply goes to that chat as an ordinary `chat:message`, the quote first,
+each line marked `> `, then a link back to the message it is from, a
+blank line, and the reply:
+
+```markdown
+> the quoted text
+[from](#message:<id of the quoted message>)
+
+their reply
+```
+
+`workpad thread <id>` shows the quoted message in its chat. Quote the same
+way in your own messages if you like: the chat shows such a link as
+"↩ from <who>" under the quote (the chat plugin's docs).
+
 On lines that say where they are from, `data.at` says it too: in a
 `diff` fence, `"src/a.ts:12"` (a line of the new file), `"src/a.ts (old):9"`
 (a removed line), or `"src/a.ts:12 – src/a.ts:15"` for several. Any block

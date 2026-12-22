@@ -16,19 +16,39 @@
   z-index: var(--layer-popover);
   font-family: var(--sans, sans-serif);
 }
+/* over a docked chat, the pill and the composer for a quote of it are popovers in the top layer
+   (client.ts show): placed as anywhere else, not as the browser places a popover */
+.wp-comment-start[popover],
+.wp-thread[popover] {
+  inset: auto;
+  margin: 0;
+  color: var(--text, CanvasText);
+}
+.wp-comment-start[popover] {
+  color: var(--accent, #1d5bbf);
+}
 .wp-comment-start[hidden],
 .wp-thread[hidden],
 .wp-line-comment[hidden] {
   display: none;
 }
+/* the pill under a selection: tinted as the page's coloured pills (base.css .wp-awaiting), its
+   tint mixed into the page's colour rather than see-through, since it floats over text */
 .wp-comment-start {
-  background: var(--accent, #1d5bbf);
-  color: var(--accent-text, #fff);
-  border-color: var(--accent, #1d5bbf);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font: var(--weight-strong) var(--ui-small)/1 var(--sans, sans-serif);
+  white-space: nowrap;
+  color: var(--accent, #1d5bbf);
+  background: color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-soft), var(--bg, Canvas));
+  border-color: color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-strong), var(--bg, Canvas));
   border-radius: var(--radius-pill);
-  font-size: var(--ui-small);
-  padding: var(--space-2xs) var(--space-lg);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-lg);
+  box-shadow: var(--shadow-pop);
+}
+.wp-comment-start svg {
+  flex: none;
 }
 .wp-comment-badge {
   min-width: 24px;

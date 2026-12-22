@@ -59,9 +59,9 @@ flowchart LR
 
 | input | written as | sends |
 | --- | --- | --- |
-| one choice | `:radio[This week]{name=when}` per option | the picked label's text, or `null` |
+| one choice | `:radio[This week]{name=when}` per option, or a `- ( ) This week` item | the picked label's text, or `null` |
 | an answer not on the list | `:radio[Other]{name=when other}` (or `:checkbox[…]{… other}`) | what the reader typed in its box |
-| several choices | `:checkbox[Android]{name=phones}` per option | an array of the checked labels |
+| several choices | `:checkbox[Android]{name=phones}` per option, or a `- [ ] Android` item | an array of the checked labels |
 | one checkbox | `:checkbox[I read it]{name=read}` | `true` or `false` |
 | text | `:text[Title]{name=title placeholder="a short name"}` | the text |
 | more text | `:textarea[Notes]{name=notes}` | the text |
@@ -86,6 +86,35 @@ flowchart LR
   the primary one.
 - `value=…` on `:text`, `:textarea`, `:select` and the others sets what
   they start with.
+
+**Choices as list items.** In a form, a list item that starts `( )` is a
+radio choice and one that starts `[ ]` a checkbox choice, each sending its
+label (as plain text) like `:radio` and `:checkbox`; `(x)` and `[x]`
+preselect it. The label is the item's first line, markdown and all (code, a
+link); what follows it in the item explains it, as under a `:radio`.
+
+```markdown
+:::form[Which logger?]{name=logger}
+- ( ) Pino
+- (x) `console` and jq
+- ( ) [Winston](https://github.com/winstonjs/winston)
+:::
+```
+
+:::form[Which logger?]{name=logger}
+- ( ) Pino
+- (x) `console` and jq
+- ( ) [Winston](https://github.com/winstonjs/winston)
+:::
+
+All the radio items of a list are one group, and a list's checkboxes
+another. A group is named after the form (`logger` above sends
+`{ "logger": "Pino" }`; checkboxes send an array of labels, or `true` /
+`false` for a lone one); a form's further lists are named `<form>-2`,
+`<form>-3`, … in the order they are written. To name a group, or for
+`recommended`, `other` or `value`, write the choice as `:radio` or
+`:checkbox`; both ways can share a form. Outside a form a `- [ ]` item stays
+a state in a list of them and `- ( )` stays text.
 
 **Options with what they mean.** When the options of a decision need
 explaining, put each one at the start of a list item, with its explanation
