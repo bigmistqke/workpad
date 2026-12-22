@@ -92,6 +92,32 @@ drawn as the page draws a timeline: a ticked step with its time, its
 debrief and what was logged on it. It follows the task list live, and stays docked across
 reloads until its ✕ closes it; the card opens it again.
 
+**In a page.** `::task{id=<id> page=<page>}` draws a task list's window
+where it stands, the same window the card docks: its title, its progress
+line, its description and its steps, each with its time, its debrief and
+its log, following the task list live. `page` is the page it was planned
+on, by default the page the block is on; there it has its chat under its
+steps as well. A task list of another page has its chat on that page: its
+window here has none, and its title links to it docked there. A job's page
+can show each of its task lists in its Tasks section so:
+
+```md
+## Tasks
+
+::task{id=import page=importer}
+::task{id=review}
+```
+
+`workpad check` names a `::task` without an id, or with an id that isn't
+one. It shows task lists of the project's own log only.
+
+A plugin's block places task lists itself as it places any block: its
+context's `markdown` renders the block and returns its HTML.
+
+```ts
+html: async ctx => (await Promise.all(ids.map(id => ctx.markdown(`::task{id="${id}" page="${page}"}`)))).join('')
+```
+
 `workpad task tick <page> <id> "<title>" --reflection -` ticks a step, found
 by its title (an unknown one lists the titles), with a `task:tick` event:
 its time and author are the event's. The reflection is required, with three
