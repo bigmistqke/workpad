@@ -33,6 +33,8 @@ changes, change it here in the same commit.
   subscription. Everything that happens on a page is an event.
 - **Answer:** an event the reader sent: a form's Send, a chat message, a comment.
 - **Open (question):** a form the reader hasn't answered, settled or had held.
+- **Parked:** a form written `parked`: an idea set aside, folded to its bar, waiting for no one
+  until the reader starts or unparks it.
 - **Settled:** a form that no longer waits for the reader, because it was decided elsewhere (a chat,
   the design moving on). `workpad settle`, or the reader's Settle in its chat.
 - **Held:** a form that waits on something else, not on the reader. `workpad hold`.
@@ -74,3 +76,6 @@ changes, change it here in the same commit.
 - **Board:** not a workpad word. Say what is meant: the **overview**, a **project**, or a **server**
   (another machine's: a **remote**).
 - **Entry:** root's old name. Say root.
+- **Unanswered**, **waiting** (of a form): say **open**.
+- **Pending**, **unreceived**, "waiting for an agent": say **not received**.
+- **Decided** (of an answer): say **handled**.
