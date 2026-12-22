@@ -665,6 +665,13 @@ around it, and says what it shows on its own (`open`) for a window's ↗. So
 an image, a video and a frame are themselves, and in a window when asked:
 the window was theirs before, with `bare` to leave it out.
 
+A plugin adds to every block's context (`context`): `{ task: (ctx, page, id)
+=> … }` is `ctx.task(page, id)` in any plugin's block, called with that
+block's context. So a block draws what another plugin draws without
+importing it, and the core keeps no word of it: the task plugin offers
+`ctx.task`, the HTML of its `::task` block. A name the core's context has,
+or another plugin's, fails the config (`src/loader.ts`).
+
 Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
 docked or not, and a form, open or finished, share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a

@@ -134,6 +134,28 @@ export function fileSignature(file: string): string {
 }
 
 /** Check a plugin, as the config gives it. */
+/** The names a block's context has from the core (BaseContext, DirectiveContext, FenceContext): no plugin adds one. */
+const CORE_CONTEXT = new Set(
+  'page file dir fileUrl workpadUrl sandboxUrl anchor chat name attrs parseAttrs toHtml toString markdown inline defaults problem kind label labelText children source after items text lang node'.split(
+    ' ',
+  ),
+)
+
+/** What the plugins add to every block's context (Plugin.context), by name; a name taken fails the config. */
+function blockContextOf(plugins: Plugin[], where: string | null) {
+  const adds = new Map<string, (ctx: any, ...args: any[]) => unknown>()
+  const by = new Map<string, string>()
+  for (const p of plugins)
+    for (const [name, add] of Object.entries(p.context ?? {})) {
+      if (typeof add !== 'function') throw new Error(`plugin ${p.name}: context.${name} must be a function`)
+      if (CORE_CONTEXT.has(name)) throw new Error(`plugin ${p.name}: context.${name} is the core's, a block's context has it already`)
+      if (by.has(name)) throw new Error(`plugin ${p.name}: context.${name} is plugin ${by.get(name)}'s already${where ? ` (${where})` : ''}`)
+      by.set(name, p.name)
+      adds.set(name, add.bind(p))
+    }
+  return adds
+}
+
 function checkPlugin(e: Plugin, where: string | null) {
   if (typeof e !== 'object' || !NAME.test(e?.name ?? ''))
     throw new Error(`a plugin in ${where} needs a name: letters, digits, - and _`)
@@ -232,11 +254,12 @@ export function createConfigLoader(
     const composers = new Map(
       plugins.flatMap(p => (typeof p.compose === 'function' ? [[p.name, p.compose.bind(p)] as const] : [])),
     )
+    const context = blockContextOf(plugins, configFile)
     const ends = plugins.flatMap(p => (p.end ? [p.end.bind(p)] : []))
     // loaded only for pages: the markdown stack and the renderer, which the command line never needs
     // (DESIGN.md, Load only what's needed)
     const pages = withPages
-      ? (await import('./pages/index.ts')).createPages({ blocks, style: config?.style, styles, links, composers, ends })
+      ? (await import('./pages/index.ts')).createPages({ blocks, style: config?.style, styles, links, composers, context, ends })
       : null
     const declared = (flag: 'handOut' | 'forReader') =>
       new Set(

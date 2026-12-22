@@ -489,21 +489,24 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   assert.match(progressAsTask([]), /^workpad task log <page> <id>/)
 })
 
-test('task block: an island with its id and page, by default the page it is on; a plugin block places one with ctx.markdown', async () => {
-  const block = task().blocks!.task!
+test('task block: an island with its id and page, by default the page it is on; a plugin block places one with ctx.task', async () => {
+  const plugin = task()
+  const block = plugin.blocks!.task!
   const blocks: Record<string, any> = {
     task: block,
-    // a plugin's own block, placing a task list of another page
-    jobtasks: { html: (ctx: any) => ctx.markdown('::task{id="faster" page="goldens"}') },
+    // a plugin's own block, placing a task list of another page, and one of its own page
+    jobtasks: { html: async (ctx: any) => (await ctx.task('goldens', 'faster')) + (await ctx.task('mine')) + (await ctx.task(null, 'also')) },
   }
   const resolve = (name: string) =>
     blocks[name]
       ? ({ name, code: false, fences: false, alerts: false, attrs: blocks[name].attrs ?? null, props: blocks[name].props ?? null, html: blocks[name].html, open: null, client: blocks[name].client ?? null, style: null, source: name } as any)
       : null
+  const context = new Map(Object.entries(plugin.context!))
   const { islands, problems } = await renderMarkdown('::task{id=here}\n\n::task{id=x page=other}\n\n::jobtasks\n', {
     page: 'job',
     file: '',
     resolve,
+    context,
   })
   assert.deepEqual(problems, [])
   assert.deepEqual(
@@ -512,6 +515,8 @@ test('task block: an island with its id and page, by default the page it is on; 
       ['block.js', { id: 'here', page: 'job' }],
       ['block.js', { id: 'x', page: 'other' }],
       ['block.js', { id: 'faster', page: 'goldens' }],
+      ['block.js', { id: 'mine', page: 'job' }],
+      ['block.js', { id: 'also', page: 'job' }],
     ],
   )
   const bad = await renderMarkdown('::task\n\n::task{id="no spaces"}\n\n::task{id=a pages=b}\n', { page: 'job', file: '', resolve })

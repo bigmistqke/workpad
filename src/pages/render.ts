@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
-import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
+import { headingBadgeNodes, headingTitle, renderMarkdown, type BlockContextAdds, type Island, type MdNode } from './markdown.ts'
 import { versionsOf } from '../set.ts'
 import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
@@ -873,6 +873,7 @@ export function createAgentMessageRender(
   blocks: () => ResolvedBlocks,
   links: ((ctx: { dir: string }) => TextLink[])[] = [],
   composers: Map<string, NonNullable<Plugin['compose']>> = new Map(),
+  context: BlockContextAdds = new Map(),
 ) {
   const textLinks = textLinksOf(links)
   return async (
@@ -892,6 +893,7 @@ export function createAgentMessageRender(
       sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
+      context,
       chat: { name: where.chat, first: where.first, prefix: where.prefix },
     })
     return { html: String(out.html), islands: served(out.islands, ctx), styles: out.styles.map(s => ctx.asset(s)) }
@@ -906,6 +908,7 @@ export function createBlocksRender(
   blocks: () => ResolvedBlocks,
   links: ((ctx: { dir: string }) => TextLink[])[] = [],
   composers: Map<string, NonNullable<Plugin['compose']>> = new Map(),
+  context: BlockContextAdds = new Map(),
 ) {
   const textLinks = textLinksOf(links)
   return async (text: string, ctx: RenderContext, where: { page: string; file: string; prefix: string }) => {
@@ -921,6 +924,7 @@ export function createBlocksRender(
       sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
+      context,
       prefix: where.prefix,
     })
     return {
@@ -1009,6 +1013,7 @@ export function createRender(
   pluginStyles: { plugin: string; file: URL | string }[] = [],
   links: ((ctx: { dir: string }) => TextLink[])[] = [],
   composers: Map<string, NonNullable<Plugin['compose']>> = new Map(),
+  context: BlockContextAdds = new Map(),
 ) {
   const textLinks = textLinksOf(links)
   const STYLE = stylePath(style)
@@ -1042,6 +1047,7 @@ export function createRender(
             ),
           )
         : composers,
+      context,
       versions: versioned ? versionsOf(content) : undefined,
     })
   }
