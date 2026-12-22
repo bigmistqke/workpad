@@ -2,6 +2,18 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For readers
+
+- **Pad is the word.** The docs, help, command messages, the pad in the browser, plugin docs and
+  what a Claude Code session is told say pad, not page; "board" is gone (overview, project, server
+  or remote, by meaning). Commands, flags and paths still say page until a later release renames
+  them too. [LEXICON.md](LEXICON.md) gives each of workpad's words one meaning.
+- **A form's state uses one word each:** ● open, ● not received, ✓ received while an agent has only
+  received the answer, ✓ handled once it has handled it (was ● unanswered, ● waiting for an agent,
+  ✓ decided).
+
 ## 0.30.0
 
 ### Security
