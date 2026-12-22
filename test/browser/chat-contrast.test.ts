@@ -47,10 +47,10 @@ const MARKDOWN = [
 
 const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
 const EVENTS =
-  line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'chat:new', data: { chat: 'talk', source: 'document' }, from: 'cli' }) +
-  line({ id: 'm0', ts: '2026-01-01T00:00:00.500Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Quoted.' }, from: 'cli' }) +
-  line({ id: 'agent', ts: '2026-01-01T00:00:01.000Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: MARKDOWN }, from: 'cli', by: 'session-a' }) +
-  line({ id: 'reader', ts: '2026-01-01T00:00:02.000Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: MARKDOWN } })
+  line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'chat:new', data: { chat: 'talk', source: 'document' }, from: 'cli' }) +
+  line({ id: 'm0', ts: '2026-01-01T00:00:00.500Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Quoted.' }, from: 'cli' }) +
+  line({ id: 'agent', ts: '2026-01-01T00:00:01.000Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: MARKDOWN }, from: 'cli', by: 'session-a' }) +
+  line({ id: 'reader', ts: '2026-01-01T00:00:02.000Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: MARKDOWN } })
 
 interface Ratio {
   what: string

@@ -19,10 +19,10 @@ The paragraph after the chat.
 
 const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
 const EVENTS =
-  line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'chat:new', data: { chat: 'talk', source: 'document' }, from: 'cli' }) +
-  line({ id: 'm1', ts: '2026-01-01T00:00:01.000Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: 'The build is green. I moved the sort into its own file and left the export.' }, from: 'cli' }) +
-  line({ id: 'm2', ts: '2026-01-01T00:00:02.000Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Thanks, ship it.' } }) +
-  line({ id: 'm3', ts: '2026-01-01T00:00:03.000Z', page: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Shipped.\n\nThe second paragraph of it.' }, from: 'cli' })
+  line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'chat:new', data: { chat: 'talk', source: 'document' }, from: 'cli' }) +
+  line({ id: 'm1', ts: '2026-01-01T00:00:01.000Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: 'The build is green. I moved the sort into its own file and left the export.' }, from: 'cli' }) +
+  line({ id: 'm2', ts: '2026-01-01T00:00:02.000Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Thanks, ship it.' } }) +
+  line({ id: 'm3', ts: '2026-01-01T00:00:03.000Z', pad: 'q', type: 'chat:message', data: { chat: 'talk', text: 'Shipped.\n\nThe second paragraph of it.' }, from: 'cli' })
 
 /** Select `word` in the text of the first element `sel` whose text has it, through `to` in the one `toSel` names. */
 const select = (page: Page, sel: string, word: string, toSel = sel, to = word) =>

@@ -116,7 +116,7 @@ test('form: a sketch in a form keeps its list items as written', () => {
 
 test('form: the thread marks the list choice an answer picked', () => {
   const md = `:::form{name=q}\n- ( ) One\n- ( ) Two\n- [ ] A\n- [ ] B\n:::`
-  const event = { id: 'e1', ts: '2026-12-22T10:00:00.000Z', page: 'p', type: 'q', action: 'send', data: { q: 'Two' } } as any
+  const event = { id: 'e1', ts: '2026-12-22T10:00:00.000Z', pad: 'p', type: 'q', action: 'send', data: { q: 'Two' } } as any
   const out = thread('e1', [event], `# P\n\n${md}\n`)
   assert.match(out, /- \( \) Two   ← chosen/)
   assert.doesNotMatch(out, /- \( \) One   ← chosen/)
