@@ -12,6 +12,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Many task lists on an overview row read as one line.** From three running task lists on, a row
+  shows a bar with a segment per task list, how many there are and the newest; it unfolds to a line
+  each (a click, Enter or Space).
 - **Pad is the word.** The docs, help, command messages, the pad in the browser, plugin docs and
   what a Claude Code session is told say pad, not page; "board" is gone (overview, project, server
   or remote, by meaning). Commands, flags and paths still say page until a later release renames
