@@ -442,8 +442,9 @@ its problems printed and nothing appended (exit 1). Fix it and send it
 again; `workpad edit` checks a new text the same way. When a question comes up in a chat, ask
 it right there, as a form in your message: `:::form{name=scope}` in the
 chat `logger` is the question `logger/scope`, handled like one on the page;
-it stops counting for the reader once they write in that chat after it, and
-stays in `workpad status` until you settle it; a form with a single `:button[…]` is a one-press answer. Editing the
+once the reader writes in that chat after it, it is passed over: it no longer
+counts for them, and `workpad status` leaves it out, though `workpad settle`
+can still name it; a form with a single `:button[…]` is a one-press answer. Editing the
 message keeps its form's answers while the form keeps its name.
 
 A picture the reader pastes into a chat arrives as `![](…)` in the text,

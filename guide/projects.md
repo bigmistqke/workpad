@@ -96,9 +96,9 @@ match whose server isn't running is left out, and appears when its server
 starts. There is no sign-in to ask for: what runs code asks for the token on
 that server, as always.
 
-- **`/` is the board of every project,** as a project's own overview is the
-  board of its pages, and it looks and updates the same: a column per state
-  (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
+- **`/` is the overview of every project,** as a project's own overview is
+  the overview of its pages, and it looks and updates the same: a column per state
+  (*Waiting for you*, *Active*, *Quiet*), each page a row saying its project
   and what waits on it, or, picked in the bar's *Group by* (State, Project,
   Label), a column per project, its
   documents folded under its pages. Projects without pages are folded at the
@@ -126,7 +126,7 @@ that server, as always.
   that label alone; *All* and *None* at the top. Pick any set of labels and
   every view shows the pages with any of them; with all picked (as at
   first) every page shows, those without a label too, with some, those
-  without a label don't. A click on a label on a card picks that label
+  without a label don't. A click on a label on a row picks that label
   alone. The button says what's picked (`Labels: all`, `Labels: design,
   bug`). Both are in the address (`?columns=label`, `?labels=design,bug`),
   and the labels picked are remembered in the browser as the servers are.
