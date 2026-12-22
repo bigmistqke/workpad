@@ -218,6 +218,15 @@ changes, change it here in the same commit.
   props don't change.
 - **Route:** a plugin's HTTP endpoint at `/api/<plugin>/…`. It needs the token unless it says
   `auth: false`.
+- **Migration:** bringing a project's data (its log, its pads, the files in `.workpad/`) to the
+  shape a newer workpad reads, by running the steps it hasn't had: `workpad migrate`. Nothing else
+  converts old data; the code reads only the newest shape.
+- **Step:** one change of shape in a migration, for one **owner**: workpad itself or a plugin
+  (`migrations`). Each owner numbers its own steps 1, 2, 3…. A step is data (its parts: `events`,
+  `blocks`, `links`, `files`), with `run` for what they can't say.
+- **Record:** `.workpad/versions.json`, the number of the last step a project had, per owner. None
+  is every owner at 0; `workpad init` writes the newest numbers. The machine config has its own
+  beside it. Not the gone records of pages whose file went, nor a server's `server.json`.
 
 ## Words not used
 

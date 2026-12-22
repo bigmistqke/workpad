@@ -1,6 +1,6 @@
 // A project's server, in-process: a throwaway project, createServer, and requests through a plain
 // HTTP server on a free port.
-import { after, test } from 'node:test'
+import { after, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -420,6 +420,29 @@ test('watched folder by folder (as on Linux): a file at any depth, in a folder m
   assert.ok(!dep.seen.includes('change'), 'a file in node_modules is no page that changes')
   deep.stop()
   dep.stop()
+})
+
+test('a project closed while its folders are still being walked adds no watchers afterwards', async () => {
+  const { dir, server } = await serve({}, { watchByFolder: true })
+  fs.mkdirSync(path.join(dir, 'src', 'lib', 'deep'), { recursive: true })
+  // every watcher made from here on, and whether it is still open
+  const open = new Set<unknown>()
+  const real = fs.watch
+  const spy = mock.method(fs, 'watch', ((...args: Parameters<typeof fs.watch>) => {
+    const w = real(...args)
+    open.add(w)
+    w.on('close', () => open.delete(w))
+    return w
+  }) as typeof fs.watch)
+  try {
+    // the config loads: the folders are watched, the walk below them reads off the event loop
+    await server.config()
+    server.close()
+    await new Promise(r => setTimeout(r, 300))
+    assert.deepEqual([...open], [], 'a closed project watches nothing')
+  } finally {
+    spy.mock.restore()
+  }
 })
 
 test('.workpad/ watched folder by folder (as on Linux), only what the server reads: pages at any depth, the log, a local plugin of the config', async () => {

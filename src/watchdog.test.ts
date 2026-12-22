@@ -2,8 +2,13 @@
 // (running.ts): it accepts connections but doesn't answer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
 import http from 'node:http'
+import https from 'node:https'
 import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { watchServer, watchStalls } from './watchdog.ts'
 import { stuckAt } from './running.ts'
 
@@ -61,4 +66,31 @@ test('stuck: accepts connections and never answers; not a closed port, nor a ser
   // a server reached at a URL of its own (see serverUrl): asked at its host and port
   assert.equal(await stuckAt(`http://127.0.0.1:${silentPort}`), true)
   assert.equal(await stuckAt(`http://127.0.0.1:${answeringPort}`), false)
+})
+
+test('a certificate Node rejects is named, with the fix, not taken for a stuck server', { timeout: 20000 }, async t => {
+  // a private CA and a certificate it signed, served with the CA in its chain, as workpad.local's
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-ca-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const at = (name: string) => path.join(dir, name)
+  const steps = [
+    ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=Test CA', '-keyout', at('ca.key'), '-out', at('ca.pem')],
+    ['req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', at('key.pem'), '-out', at('leaf.csr')],
+    ['x509', '-req', '-in', at('leaf.csr'), '-CA', at('ca.pem'), '-CAkey', at('ca.key'), '-CAcreateserial', '-days', '1', '-out', at('leaf.pem')],
+  ]
+  for (const args of steps) if (spawnSync('openssl', args).status !== 0) return t.skip('no openssl to make a certificate with')
+  const server = https.createServer(
+    { key: fs.readFileSync(at('key.pem')), cert: fs.readFileSync(at('leaf.pem')) + fs.readFileSync(at('ca.pem'), 'utf8') },
+    (_req, res) => res.end('{}'),
+  )
+  const port = await listening(server)
+  t.after(() => server.close())
+  await assert.rejects(stuckAt(`https://127.0.0.1:${port}`), (err: Error) => {
+    assert.match(err.message, /certificate/)
+    assert.match(err.message, /SELF_SIGNED_CERT_IN_CHAIN/)
+    assert.match(err.message, /NODE_EXTRA_CA_CERTS/)
+    assert.match(err.message, /NODE_OPTIONS=--use-system-ca/)
+    assert.doesNotMatch(err.message, /stuck/)
+    return true
+  })
 })
