@@ -49,6 +49,11 @@ export function Chat(props: ChatProps) {
   // a band across the window it is in, its title a speech bubble: in a form, or a task list's (ChatProps.band)
   const banded = () => !bare && (!!props.form || !!props.band)
   const messages = useMessages(props, chat)
+  /** A message's author as the chat names them, for a quote's "↩ from <who>" (bubble.tsx fromLinks). */
+  const who = (id: string) => {
+    const m = messages().find(x => x.id === id)
+    return m && (m.name ?? m.from)
+  }
   // the box to write in
   let box!: HTMLTextAreaElement
   let win: HTMLElement | undefined
@@ -117,7 +122,7 @@ export function Chat(props: ChatProps) {
                       )}
                     </Show>
                   </span>
-                  <Bubble text={m().text} event={m().event} />
+                  <Bubble text={m().text} event={m().event} who={who} />
                   <Show when={m().delivery}>
                     {d => (
                       <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>

@@ -119,7 +119,11 @@ A chat block written inside a form is one of the form's chats, named in it:
 bare `::chat` there is the form's own (the form plugin's docs). A link to a
 chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
-finished form's chat opens under it for it.
+finished form's chat opens under it for it. A `[from](#message:<id>)` link
+on the line right after a `>` quote in a message is the quote's link back
+to the message it is from: the chat shows it under the quote as "↩ from
+<who>", named as the chat names that message's author, and it goes to the
+message. The reader's Quote (the comments plugin) writes its quotes so.
 
 A chat on the pad is as tall as its messages: there is no box of its own,
 and the pad's scroll is the chat's. A chat gets a box only when it says a

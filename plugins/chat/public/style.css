@@ -440,6 +440,25 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   --quote-rule-color: color-mix(in srgb, currentColor 35%, transparent);
   --quote-color: inherit;
 }
+/* a quote's link back to the message it is from (bubble.tsx fromLinks): a small line under the
+   quote, in the quote's rule's tone, pulled up to it from the quote's space after */
+.wp-chat-bubble[data-md] a.wp-chat-from {
+  display: block;
+  width: fit-content;
+  margin: -0.25em 0 0.5em;
+  font-size: var(--ui-tiny);
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  text-decoration: none;
+}
+.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] a.wp-chat-from {
+  color: color-mix(in srgb, var(--accent-text, #fff) 80%, transparent);
+}
+.wp-chat-bubble[data-md] a.wp-chat-from:hover {
+  text-decoration: underline;
+}
+.wp-chat-bubble[data-md] a.wp-chat-from:last-child {
+  margin-bottom: 0;
+}
 /* a table's cells wrap between words, not inside them (the bubble's own wrapping anywhere would
    squeeze its columns down to a letter); one too wide for the bubble scrolls sideways */
 .wp-chat-bubble[data-md] table {
