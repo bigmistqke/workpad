@@ -9,6 +9,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **Breaking for scripts and agent briefs:** the flag `--page` is now `--pad` on every command
   (listen, append, events, status, handled, thread, agent unsubscribe), and `workpad root` is now
   `workpad where`. `--page` and `root` are refused; there is no alias.
+- **`workpad settle --replace-with` refuses while the form's chat waits** on a reader's message
+  without an answer, and says to answer in the chat first or settle without replacing.
+- **A project closed while its folders were still being read** no longer adds file watchers
+  afterwards.
 
 ### For readers
 
