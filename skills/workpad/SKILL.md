@@ -164,6 +164,7 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 - :radio[Hold it]{name=go}
 - :radio[Other]{name=go other}      a text box for an answer you didn't list
 - :checkbox[Android]{name=phones}   several choices
+- ( ) Ship it                      in a form a list item is a choice too: ( ) radio, [ ] checkbox, (x)/[x] preselects; :radio for recommended, other or value
 :::
 
 :action[Investigate]{name=investigate call=c-8812}   a button that has you do something; its attributes are its data
