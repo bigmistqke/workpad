@@ -9,7 +9,7 @@
  */
 import type { WpEvent } from './define.ts'
 import { fromReader, isAction, isQuestionName, isQuiet, placeText } from './status.ts'
-import { actionSource, chatForms, formSource } from './pages/markdown.ts'
+import { actionSource, chatForms, formDetails, formSource } from './pages/markdown.ts'
 import { chatMessages } from './chat-model.ts'
 import { chatContext } from './chat-hooks.ts'
 
@@ -37,9 +37,18 @@ function said(e: WpEvent): string {
 function marked(markdown: string, answer: WpEvent | undefined): string {
   if (!answer) return markdown
   const d = (answer.data ?? {}) as Record<string, unknown>
+  // a choice written as a list item (`- ( ) pino`) by its line: the form's first, `markdown` being it alone
+  const items = new Map<number, { field: string; value: string }>()
+  for (const o of formDetails(markdown)[0]?.options ?? []) if (o.line) items.set(o.line, o)
+  const picked = (field: string, want: string) => {
+    const got = d[field]
+    return Array.isArray(got) ? got.map(String).includes(want) : String(got) === want
+  }
   return markdown
     .split('\n')
-    .map(line => {
+    .map((line, i) => {
+      const item = items.get(i + 1)
+      if (item) return picked(item.field, item.value) ? `${line}   ← chosen` : line
       const chosen = [...line.matchAll(/:(?:radio|check)\[[^\]]*\]\{([^}]*)\}/g)].some(m => {
         const name = /\bname=("([^"]*)"|(\S+))/.exec(m[1])
         const value = /\bvalue=("([^"]*)"|(\S+))/.exec(m[1])
