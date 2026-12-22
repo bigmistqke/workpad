@@ -37,6 +37,16 @@ export default async function (c: Ctx): Promise<number | void> {
         `the reader answered ${name} on ${p.page}: it stays, folded into its box with their answer. ` +
           `--replace-with is for a question nobody answered; change the text around the form instead`,
       )
+    // a chat whose last message is the reader's is waiting for an answer: it would be left without
+    // its form, and the reader without a reply
+    const chat = readEvents(proj.eventsFile).filter(
+      e => e.page === p.page && e.type === 'chat:message' && e.data?.chat === name,
+    )
+    if (chat.length && fromReader(chat[chat.length - 1]!))
+      throw new Error(
+        `the chat of ${name} on ${p.page} has a message from the reader without an answer: ` +
+          `answer it in the chat first (workpad append), or settle without replacing (workpad settle ${p.page} ${name})`,
+      )
     const source = fs.readFileSync(p.file, 'utf8')
     let markdown = readInput(opts['replace-with'], '--replace-with')
     // the form's chat stays where the form was, when it has messages: a chat block of its name
