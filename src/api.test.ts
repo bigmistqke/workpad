@@ -106,9 +106,9 @@ test('GET /api/wp/forms: each question with its text, options, buttons, anchor, 
   const [merge, scope, check] = body as [FormInfo, FormInfo, FormInfo]
   assert.equal(merge.question, 'Merge !2152?')
   assert.deepEqual(merge.options, [
-    { field: 'go', label: 'Yes, merge', value: 'yes', kind: 'radio', recommended: true, other: false },
-    { field: 'go', label: 'Not yet', value: 'no', kind: 'radio', recommended: false, other: false },
-    { field: 'go', label: 'Other', value: '', kind: 'radio', recommended: false, other: true },
+    { field: 'go', label: 'Yes, merge', value: 'yes', kind: 'radio', recommended: true, other: false, line: null },
+    { field: 'go', label: 'Not yet', value: 'no', kind: 'radio', recommended: false, other: false, line: null },
+    { field: 'go', label: 'Other', value: '', kind: 'radio', recommended: false, other: true, line: null },
   ])
   assert.deepEqual(merge.buttons, ['Send'])
   assert.equal(merge.anchor, 'form:merge')
