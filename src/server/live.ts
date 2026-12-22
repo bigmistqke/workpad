@@ -96,6 +96,8 @@ export function createLive({ project, tell }: ServerContext, deps: LiveDeps) {
       if (e.type === MOVED && typeof e.data?.from === 'string') concerned.add(e.data.from)
     }
     tell({ type: 'events', pages: [...concerned] })
+    // a served file is a page once the log names it (site.ts, pages): the unfollowed pages may grow
+    if (changed.some(e => isRepoId(e.page))) deps.lookAgain()
   }
 
   // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the

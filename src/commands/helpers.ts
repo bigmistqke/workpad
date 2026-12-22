@@ -117,6 +117,18 @@ export function printProblems(id: string, problems: string[]): number {
   return problems.length
 }
 
+/**
+ * Does the log name a file of the repository, which is a page when it is a served markdown file
+ * (site.ts, pages)? By its text, unparsed: the hooks ask it in projects with no pages.
+ */
+export function namesServedFiles(eventsFile: string): boolean {
+  try {
+    return fs.readFileSync(eventsFile, 'utf8').includes('"page":"-/')
+  } catch {
+    return false
+  }
+}
+
 /** Is there a page (a markdown file) in this folder or below it? */
 export function hasPages(dir: string): boolean {
   let entries: fs.Dirent[]

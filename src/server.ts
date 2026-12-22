@@ -241,14 +241,14 @@ export function createServer(
     entry,
     label,
     rendering,
-    pagesIn: site.pagesIn,
+    pages: site.pages,
     listenersFor: page => listening.listenersFor(page),
     moveListeners: (from, to) => listening.registry.move(from, to),
     pluginHooks: () => plugins.pluginHooks(),
     tabsOn: id => liveChanges.tabsOn(id),
   })
 
-  const listening = createListening(ctx, { onChange, pagesIn: site.pagesIn })
+  const listening = createListening(ctx, { onChange, pages: site.pages })
 
   const liveChanges = createLive(ctx, {
     onChange,

@@ -122,3 +122,15 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   await told(u, ['notes/a', 'plan'])
   u.stop()
 })
+
+test('a served file joins once the log names it (an answer on its form), as a page of the pages folder does', async () => {
+  const u = hold('unfollowed=1&agent=lead')
+  await told(u, ['notes/a', 'plan'])
+  fs.mkdirSync(path.join(dir, 'job'))
+  fs.writeFileSync(path.join(dir, 'job', 'job.md'), '# Job\n\n:::form{name=go}\n:button[Go]\n:::\n')
+  await new Promise(r => setTimeout(r, 200))
+  assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'a file no one opened or answered is no page')
+  appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: '-/job/job.md', type: 'go', data: {} })
+  await told(u, ['-/job/job.md', 'notes/a', 'plan'])
+  u.stop()
+})
