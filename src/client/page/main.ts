@@ -212,7 +212,8 @@ function detailsKeys(root: HTMLElement): Map<HTMLDetailsElement, string> {
         break
       }
     }
-    const base = `${heading}\u0000${el.querySelector(':scope > summary')?.textContent?.trim() ?? ''}`
+    // a fold that names itself (data-wp-fold: a card's folded task lists) is known by that
+    const base = el.dataset.wpFold ?? `${heading}\u0000${el.querySelector(':scope > summary')?.textContent?.trim() ?? ''}`
     const n = seen.get(base) ?? 0
     seen.set(base, n + 1)
     keys.set(el, `${base}\u0000${n}`)

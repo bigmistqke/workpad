@@ -546,8 +546,27 @@ function card(c: Card<BoardProject>, withProject: boolean) {
         withProject && html`<span class="wp-board-project">${projectName(c.project)}</span>`
       }</span
     >
-    ${(c.page.tasks ?? []).map(p => taskLine(p, c.page.url))}
+    ${taskLines(c)}
   </li>`
+}
+
+/** how many of a card's running task lists show before the rest fold under "+N more…" */
+const TASKS_SHOWN = 2
+
+/**
+ * A card's running task lists, the latest to move first: the first TASKS_SHOWN shown, so folded the
+ * card still says the latest updates, and the rest in a fold under "+N more…" ("Show less" when open). The fold is keyed by
+ * its page (data-wp-fold), so a live update keeps it open or closed as the reader left it.
+ */
+function taskLines(c: Card<BoardProject>) {
+  const tasks = [...(c.page.tasks ?? [])].sort((a, b) => b.ts.localeCompare(a.ts))
+  const shown = tasks.slice(0, TASKS_SHOWN).map(p => taskLine(p, c.page.url))
+  const rest = tasks.slice(TASKS_SHOWN)
+  if (!rest.length) return shown
+  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}">
+      <summary><span class="wp-board-more-closed">+${String(rest.length)} more…</span><span class="wp-board-more-open">Show less</span></summary>
+      ${rest.map(p => taskLine(p, c.page.url))}
+    </details>`
 }
 
 /**

@@ -2388,8 +2388,40 @@ select.wp-board-view {
 }
 /* a running task list is a line across the whole row, under the title and the marks beside it: its
    note isn't cut short by a pill's column it doesn't share a line with */
-.wp-board-cards > li > .wp-board-task {
+.wp-board-cards > li > .wp-board-task,
+.wp-board-cards > li > .wp-board-tasks-more {
   grid-column: 1 / -1;
+}
+/* the task lists past the first two (render.ts taskLines), folded under "+N more…": above the
+   title's link that covers the row, as a task line is; unfolded, its lines as the ones above */
+.wp-board-tasks-more {
+  position: relative;
+  margin-top: var(--space-xs);
+  font-size: var(--ui-tiny);
+  color: var(--muted);
+}
+.wp-board-tasks-more > summary {
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+}
+.wp-board-tasks-more > summary::-webkit-details-marker {
+  display: none;
+}
+.wp-board-tasks-more > summary:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+.wp-board-tasks-more:not([open]) .wp-board-more-open,
+.wp-board-tasks-more[open] .wp-board-more-closed {
+  display: none;
+}
+.wp-board-tasks-more > .wp-board-task {
+  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--wp-window-pad));
+  max-width: none;
+  margin: var(--space-sm) 0 0 calc(-1 * var(--wp-window-pad));
+  padding: var(--space-sm) var(--wp-window-pad) 0;
 }
 .wp-board-pills {
   display: flex;

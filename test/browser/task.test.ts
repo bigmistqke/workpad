@@ -427,6 +427,20 @@ test(
     await tab.reload()
     await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
     await becomes(() => tab.locator('.wp-board-task').count(), 0)
+    // three running: the two moved last shown, the oldest folded under "+1 more…", "Show less" open
+    for (const id of ['lint', 'docs', 'deploy']) {
+      appendEvent(events, { page: 'goldens', type: 'task:update', data: { id, note: id, state: 'running' } }, 'cli', `agent-${id}`)
+      await new Promise(r => setTimeout(r, 5))
+    }
+    await tab.reload()
+    await card.waitFor()
+    await becomes(() => card.locator(':scope > .wp-board-task .wp-board-task-title').allInnerTexts(), ['deploy', 'docs'])
+    const more = card.locator('details.wp-board-tasks-more')
+    await becomes(() => more.locator('summary').innerText(), '+1 more…')
+    await becomes(() => more.locator('.wp-board-task').isVisible(), false)
+    await more.locator('summary').click()
+    await becomes(() => more.locator('summary').innerText(), 'Show less')
+    await becomes(() => more.locator('.wp-board-task-title').allInnerTexts(), ['lint'])
     assert.deepEqual(errors, [])
   },
 )
