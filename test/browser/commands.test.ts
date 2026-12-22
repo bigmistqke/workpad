@@ -14,7 +14,7 @@ const CONFIG = `export default {
       '': {
         description: 'the open forms',
         async run(ctx) {
-          for (const f of await ctx.wp.forms({ state: 'open' })) console.log(\`\${f.page}#\${f.name}: \${f.question} [\${f.options.map(o => o.label).join('/')}]\`)
+          for (const f of await ctx.wp.forms({ state: 'open' })) console.log(\`\${f.pad}#\${f.name}: \${f.question} [\${f.options.map(o => o.label).join('/')}]\`)
         },
       },
       hold: {

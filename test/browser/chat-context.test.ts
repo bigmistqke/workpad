@@ -57,10 +57,10 @@ test("a note's chat draws what its plugin shows of the note inside the note's bu
   // the note, its chat born about it (as api.chat(name, { source, about }) writes it), the agent's
   // reply in it; and a message of the page's own chat that holds the same fields
   log(proj.dir, [
-    { id: 'n1', page: 'p', type: 'notes:new', data: { text: 'listen here', start: 0.57, end: 0.68, file: 'dry' } },
-    { id: 'b1', page: 'p', type: 'chat:new', data: { chat: 'note-n1', source: 'notes', about: 'n1' } },
-    { id: 'n2', page: 'p', type: 'chat:message', data: { chat: 'note-n1', text: 'the s is harsh' }, from: 'cli' },
-    { id: 't1', page: 'p', type: 'chat:message', data: { chat: 'talk', text: 'not a note', start: 1, end: 2, file: 'wet' } },
+    { id: 'n1', pad: 'p', type: 'notes:new', data: { text: 'listen here', start: 0.57, end: 0.68, file: 'dry' } },
+    { id: 'b1', pad: 'p', type: 'chat:new', data: { chat: 'note-n1', source: 'notes', about: 'n1' } },
+    { id: 'n2', pad: 'p', type: 'chat:message', data: { chat: 'note-n1', text: 'the s is harsh' }, from: 'cli' },
+    { id: 't1', pad: 'p', type: 'chat:message', data: { chat: 'talk', text: 'not a note', start: 1, end: 2, file: 'wet' } },
   ])
   await page.goto(proj.url('p'))
   await until('the plugin', () => page.evaluate(() => 'wpApi' in window || null))
@@ -96,13 +96,13 @@ test("the line a channel brings the agent says what the note's plugin says a mes
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')
   log(proj.dir, [
-    { id: 'n1', page: 'w', type: 'notes:new', data: { text: 'listen here', start: 0.57, end: 0.68, file: 'dry' } },
-    { id: 'b1', page: 'w', type: 'chat:new', data: { chat: 'note-n1', source: 'notes', about: 'n1' } },
+    { id: 'n1', pad: 'w', type: 'notes:new', data: { text: 'listen here', start: 0.57, end: 0.68, file: 'dry' } },
+    { id: 'b1', pad: 'w', type: 'chat:new', data: { chat: 'note-n1', source: 'notes', about: 'n1' } },
   ])
   const got = await until('the note pushed', () => pushed(ch).find(m => m.meta.id === 'n1'))
   assert.match(got.content, /^w: notes:new, on 0\.57–0\.68 s \(dry\): "listen here", reply in chat note-n1/)
   // a reply in its chat, which is only its chat and its text, the same
-  log(proj.dir, [{ id: 'n2', page: 'w', type: 'chat:message', data: { chat: 'note-n1', text: 'and here?' } }])
+  log(proj.dir, [{ id: 'n2', pad: 'w', type: 'chat:message', data: { chat: 'note-n1', text: 'and here?' } }])
   const reply = await until('the reply pushed', () => pushed(ch).find(m => m.meta.id === 'n2'))
   assert.match(reply.content, /^w: chat note-n1, on 0\.57–0\.68 s \(dry\): "and here\?"/)
   // `workpad thread` says it too
