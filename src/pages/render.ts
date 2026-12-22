@@ -584,12 +584,16 @@ function marks(c: Card<BoardProject>) {
 }
 
 /**
- * The page a row's context menu can archive or delete (remove.ts in the page), on its row. Not on
- * another machine's page (it has a `url`): this server can't remove it, and the row keeps the
- * browser's own menu.
+ * The page a row's context menu can archive or delete (remove.ts in the page), on its row, with
+ * what still waits on it, for the dialog that confirms it to say (its running task lists it reads
+ * from the row). Not on another machine's page (it has a `url`): this server can't remove it, and the
+ * row keeps the browser's own menu.
  */
-const removable = (c: Card<BoardProject>) =>
-  c.project.url != null ? '' : html` data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}"`
+const removable = (c: Card<BoardProject>) => {
+  if (c.project.url != null) return ''
+  const { open, unread, unreceived } = c.waiting
+  return html` data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" data-wp-waiting="${`${open} ${unread} ${unreceived}`}"`
+}
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {
   return list.length

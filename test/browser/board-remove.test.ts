@@ -1,5 +1,5 @@
-// The overview's context menu on a page's card: Archive or Delete… open a dialog with that choice
-// picked, which archives the page or deletes it for good, its button following the choice. A shared server in-process (src/hub.ts)
+// The overview's context menu on a page's card: Archive or Delete… open a dialog that confirms
+// that one, listing what still waits on the page, and archives it or deletes it for good. A shared server in-process (src/hub.ts)
 // over a throwaway machine folder with one project.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,13 +11,14 @@ import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser } from './project.ts'
 
-test('overview: the card\'s context menu opens the dialog, its choice picked, the button follows the choice, Cancel and Esc close, the card goes', { timeout: 60000 }, async t => {
+test('overview: the card\'s context menu opens a confirmation for Archive or Delete, listing what still waits, Cancel and Esc close, the card goes', { timeout: 60000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-board-remove-')))
   const pages = path.join(root, 'jobs/asks/.workpad/pages')
   fs.mkdirSync(pages, { recursive: true })
   fs.writeFileSync(path.join(pages, 'old.md'), '# Old plan\n')
   fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
   fs.writeFileSync(path.join(pages, 'stays.md'), '# Stays\n')
+  fs.writeFileSync(path.join(pages, 'asks.md'), '# Asks\n\n:::form{name=pick}\nWhich?\n\n:radio[A]{name=x value=a}\n:::\n')
   const machine = path.join(root, 'machine')
   fs.mkdirSync(machine)
   fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ root: { include: ['~/jobs/*'] } }))
@@ -54,13 +55,12 @@ test('overview: the card\'s context menu opens the dialog, its choice picked, th
   await tab.keyboard.press('Escape')
   await becomes(() => menu.evaluate(m => m.matches(':popover-open')), false)
   await becomes(() => dialog.count(), 0)
-  // Delete… opens it with Delete picked
-  await open('Old plan', 'Delete')
-  await becomes(() => dialog.locator('input[value=destroy]').isChecked(), true)
-  await tab.keyboard.press('Escape')
+
+  // Archive: a confirmation, nothing to choose; the page waits on nothing, so no list
   await open('Old plan')
-  await becomes(() => dialog.locator('.wp-remove-title').textContent(), 'Remove “Old plan”?')
-  await becomes(() => dialog.locator('input[value=archive]').isChecked(), true)
+  await becomes(() => dialog.locator('.wp-remove-title').textContent(), 'Archive “Old plan”?')
+  await becomes(() => dialog.locator('input').count(), 0)
+  await becomes(() => dialog.locator('.wp-remove-pending').isVisible(), false)
   await becomes(() => go.textContent(), 'Archive')
   const colour = (prop: string) => tab.evaluate(p => {
     const probe = document.createElement('span')
@@ -73,21 +73,18 @@ test('overview: the card\'s context menu opens the dialog, its choice picked, th
   const accent = await colour('--accent')
   const bad = await colour('--bad')
   await becomes(() => go.evaluate(el => getComputedStyle(el).backgroundColor), accent)
-  await dialog.locator('label', { hasText: 'Delete for good' }).click()
-  await becomes(() => go.textContent(), 'Delete')
-  await becomes(() => go.evaluate(el => getComputedStyle(el).backgroundColor), bad)
-  await dialog.locator('label', { hasText: 'Archive' }).click()
-  await becomes(() => go.textContent(), 'Archive')
-
-  // Cancel and Esc close it, nothing done; opened again, Archive is picked again
   await dialog.locator('button', { hasText: 'Cancel' }).click()
   await becomes(() => dialog.evaluate(d => (d as HTMLDialogElement).open), false)
-  await open('Old plan')
-  await dialog.locator('label', { hasText: 'Delete for good' }).click()
+
+  // Delete…: its own confirmation, the button red; it lists the question still open on the page
+  await open('Asks', 'Delete')
+  await becomes(() => dialog.locator('.wp-remove-title').textContent(), 'Delete “Asks” for good?')
+  await becomes(() => go.textContent(), 'Delete')
+  await becomes(() => go.evaluate(el => getComputedStyle(el).backgroundColor), bad)
+  await becomes(() => dialog.locator('.wp-remove-pending li').allTextContents(), ['1 question waiting for you'])
   await tab.keyboard.press('Escape')
   await becomes(() => dialog.evaluate(d => (d as HTMLDialogElement).open), false)
   await open('Old plan')
-  await becomes(() => dialog.locator('input[value=archive]').isChecked(), true)
   assert.ok(fs.existsSync(path.join(pages, 'old.md')))
 
   // without the project's token: refused, said in the dialog, the page stays

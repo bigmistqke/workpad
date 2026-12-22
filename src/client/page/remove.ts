@@ -1,25 +1,32 @@
 /**
- * The overview's context menu on a page's card, and the dialog that archives or deletes the page.
+ * The overview's context menu on a page's card, and the dialog that confirms archiving or deleting it.
  *
  * Right-click a card (or its menu key, Shift+F10) for a menu at the pointer: Archive, Delete…. Each
- * opens the dialog with that choice picked; the other beside it. The button says the choice and turns red for
+ * opens the dialog for that one: what it does, what still waits on the page (questions for you,
+ * messages unread or that no agent received, task lists still running), and its button, red for
  * Delete. It asks the page's project (POST <base>/api/wp/archive or /destroy, with the token's
  * cookie); the card then leaves with the overview's next live update. The dialog is the browser's
  * own <dialog>: Esc and Cancel close it. It sits outside what a live update writes again.
  */
 
-const CHOICES = [
-  {
-    how: 'archive',
-    label: 'Archive',
-    text: 'Leaves the overview. Kept as markdown in .workpad/archive, with what was answered on it.',
+const ACTIONS = {
+  archive: {
+    title: (page: string) => `Archive “${page}”?`,
+    text: 'It leaves the overview. Kept as markdown in .workpad/archive, with what was answered on it.',
+    button: 'Archive',
   },
-  { how: 'destroy', label: 'Delete for good', text: 'Its file and everything said on it are removed. Nothing is kept.' },
-] as const
+  destroy: {
+    title: (page: string) => `Delete “${page}” for good?`,
+    text: 'Its file and everything said on it are removed. Nothing is kept.',
+    button: 'Delete',
+  },
+} as const
+
+type How = keyof typeof ACTIONS
 
 let dialog: HTMLDialogElement | null = null
-/** the page the dialog is open for: its project's path and its id */
-let target: { base: string; page: string } | null = null
+/** what the dialog is open for: the page's project's path, its id, and what to do */
+let target: { base: string; page: string; how: How } | null = null
 
 function make(): HTMLDialogElement {
   const d = document.createElement('dialog')
@@ -28,27 +35,14 @@ function make(): HTMLDialogElement {
   title.className = 'wp-remove-title'
   const body = document.createElement('div')
   body.className = 'wp-remove-body'
-  for (const c of CHOICES) {
-    const label = document.createElement('label')
-    label.className = 'wp-remove-choice'
-    label.dataset.how = c.how
-    const input = document.createElement('input')
-    input.type = 'radio'
-    input.name = 'how'
-    input.value = c.how
-    const text = document.createElement('span')
-    const name = document.createElement('b')
-    name.textContent = c.label
-    const said = document.createElement('p')
-    said.textContent = c.text
-    text.append(name, said)
-    label.append(input, text)
-    body.append(label)
-  }
+  const text = document.createElement('p')
+  text.className = 'wp-remove-text'
+  const pending = document.createElement('div')
+  pending.className = 'wp-remove-pending'
   const error = document.createElement('p')
   error.className = 'wp-remove-error'
   error.hidden = true
-  body.append(error)
+  body.append(text, pending, error)
   const footer = document.createElement('footer')
   const cancel = document.createElement('button')
   cancel.type = 'button'
@@ -60,19 +54,22 @@ function make(): HTMLDialogElement {
   go.addEventListener('click', () => void act(d))
   footer.append(cancel, go)
   d.append(title, body, footer)
-  d.addEventListener('change', () => sync(d))
   document.body.append(d)
   return d
 }
 
-const chosen = (d: HTMLDialogElement) => d.querySelector<HTMLInputElement>('input[name=how]:checked')?.value ?? 'archive'
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
-/** The button as the choice says: Archive, or Delete in red. */
-function sync(d: HTMLDialogElement) {
-  const go = d.querySelector<HTMLButtonElement>('.wp-remove-go')!
-  const destroy = chosen(d) === 'destroy'
-  go.textContent = destroy ? 'Delete' : 'Archive'
-  go.dataset.how = chosen(d)
+/** What still waits on the card's page, a line each: its counts (render.ts removable), its running task lists. */
+function waiting(row: HTMLElement): string[] {
+  const [open = 0, unread = 0, unreceived = 0] = (row.dataset.wpWaiting ?? '').split(' ').map(Number)
+  const tasks = [...row.querySelectorAll('.wp-board-task-title')].map(t => t.textContent ?? '')
+  return [
+    open > 0 && plural(open, 'question waiting for you', 'questions waiting for you'),
+    unread > 0 && plural(unread, 'message you haven’t read', 'messages you haven’t read'),
+    unreceived > 0 && plural(unreceived, 'message no agent received', 'messages no agent received'),
+    ...tasks.map(t => `a task list still running: ${t}`),
+  ].filter((x): x is string => !!x)
 }
 
 async function act(d: HTMLDialogElement) {
@@ -82,7 +79,7 @@ async function act(d: HTMLDialogElement) {
   go.disabled = true
   error.hidden = true
   try {
-    const res = await fetch(`${target.base}/api/wp/${chosen(d)}`, {
+    const res = await fetch(`${target.base}/api/wp/${target.how}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: target.page }),
@@ -102,16 +99,32 @@ async function act(d: HTMLDialogElement) {
   }
 }
 
-type How = (typeof CHOICES)[number]['how']
-
-/** Open the dialog for the page of the card `row`, `how` picked. */
+/** Open the dialog to `how` the page of the card `row`. */
 function open(row: HTMLElement, how: How) {
   dialog ??= make()
-  target = { base: row.dataset.wpBase ?? '', page: row.dataset.wpRemove! }
-  dialog.querySelector('.wp-remove-title')!.textContent = `Remove “${row.dataset.wpTitle ?? target.page}”?`
-  dialog.querySelector<HTMLInputElement>(`input[value=${how}]`)!.checked = true
+  const action = ACTIONS[how]
+  target = { base: row.dataset.wpBase ?? '', page: row.dataset.wpRemove!, how }
+  dialog.querySelector('.wp-remove-title')!.textContent = action.title(row.dataset.wpTitle ?? target.page)
+  dialog.querySelector('.wp-remove-text')!.textContent = action.text
+  const pending = dialog.querySelector<HTMLElement>('.wp-remove-pending')!
+  const lines = waiting(row)
+  pending.replaceChildren()
+  pending.hidden = lines.length === 0
+  if (lines.length) {
+    const head = document.createElement('p')
+    head.textContent = 'Still waiting on it:'
+    const list = document.createElement('ul')
+    for (const line of lines) {
+      const li = document.createElement('li')
+      li.textContent = line
+      list.append(li)
+    }
+    pending.append(head, list)
+  }
   dialog.querySelector<HTMLElement>('.wp-remove-error')!.hidden = true
-  sync(dialog)
+  const go = dialog.querySelector<HTMLButtonElement>('.wp-remove-go')!
+  go.textContent = action.button
+  go.dataset.how = how
   dialog.showModal()
 }
 

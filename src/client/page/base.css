@@ -2267,7 +2267,7 @@ select.wp-board-view {
 .wp-board-menu button[data-how='destroy']:focus-visible {
   background: color-mix(in srgb, var(--bad) var(--tint-faint), transparent);
 }
-/* the dialog a menu item opens (remove.ts): Archive or Delete for good, the button saying which */
+/* the dialog a menu item opens (remove.ts): confirms Archive or Delete, with what still waits on the page */
 .wp-remove {
   width: min(400px, calc(100vw - 2 * var(--space-2xl)));
   padding: 0;
@@ -2290,32 +2290,25 @@ select.wp-board-view {
 .wp-remove-body {
   padding: var(--space-xs) var(--space-2xl) var(--space-xl);
 }
-.wp-remove-choice {
-  display: flex;
-  gap: var(--space-lg);
-  margin: var(--space-sm) 0;
-  padding: var(--space-lg) var(--space-xl);
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-.wp-remove-choice:has(input:checked) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
-}
-.wp-remove-choice[data-how='destroy']:has(input:checked) {
-  border-color: var(--bad);
-  background: color-mix(in srgb, var(--bad) var(--tint-faint), transparent);
-}
-.wp-remove-choice input {
-  margin: var(--space-2xs) 0 0;
-}
-.wp-remove-choice p {
-  margin: var(--space-2xs) 0 0;
-  /* a path in it (.workpad/archive) isn't split */
-  hyphens: manual;
-  font-size: var(--ui-tiny);
+.wp-remove-text {
+  margin: 0;
   color: var(--muted);
+}
+/* what still waits on the page: questions, messages, running task lists */
+.wp-remove-pending {
+  margin: var(--space-lg) 0 0;
+  padding: var(--space-md) var(--space-xl);
+  border: var(--hairline) solid var(--warn);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) var(--tint-faint), transparent);
+}
+.wp-remove-pending p {
+  margin: 0;
+  font-weight: 600;
+}
+.wp-remove-pending ul {
+  margin: var(--space-2xs) 0 0;
+  padding-left: 1.2em;
 }
 .wp-remove-error {
   margin: var(--space-sm) 0 0;
