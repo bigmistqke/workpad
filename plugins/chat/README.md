@@ -136,6 +136,17 @@ down to the chat's end, its box just above the pad's bar, and puts the
 cursor in the box. A message that comes in leaves a reader who has scrolled
 up where they are.
 
+A message's look is its bubble's few CSS variables, set on `.wp-chat-bubble`
+for the agent's and on `.wp-chat-message[data-from='you'] .wp-chat-bubble`
+for the reader's; everything in its markdown reads only these: `--md-bg`,
+`--md-text`, `--md-mute` (how much of the text muted text keeps) and
+`--md-muted`, `--md-rule`, `--md-link`, `--md-code-bg`, `--md-code-text`,
+`--md-mark`, `--md-check`, and a highlighted block's tokens by kind,
+`--md-syntax-keyword`, `-function`, `-constant`, `-string`, `-comment`,
+`-variable`, `-tag`. A project's stylesheet changes a bubble by setting
+them; each pair as shipped keeps 4.5:1 for text and 3:1 for rules and
+markers, light and dark.
+
 A chat's size is its `height`, with CSS's meanings, as the window's, the
 iframe's and the tabs' `height` read:
 
