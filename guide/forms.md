@@ -20,12 +20,12 @@ appended twice; only when none gets through does the event leave the
 events again and the promise `api.append` returned reject. The built-in
 `form` plugin writes forms as markdown with inputs inline
 (`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`). A
-hand-written `<form>` in a page shows as text, as all raw HTML does, and is
+hand-written `<form>` in a pad shows as text, as all raw HTML does, and is
 no question; a plugin's block can draw a `<form name>` of its own, which is
 recorded the same way.
 
 A plugin says which of its events are for an agent (`handOut: true`): chat
-messages and comments are, so a `listen` on the page hands them out like
+messages and comments are, so a `listen` on the pad hands them out like
 answers. Others, such as a vote, stay in the log, for `workpad events`
 or a `listen --type` that asks for them.
 
@@ -43,13 +43,13 @@ received* (nobody has it yet), *received* (someone has it: a listen printed
 it, `workpad:received` in the log, saying by whom) and *handled* (someone
 is done with it: replied in its chat or thread, or ran `workpad handled
 <id>`, `workpad:handled` in the log; the reader's chat message or comment
-only by a reply, which `workpad handled` asks for instead). A listen prints everything on its page not handled yet,
+only by a reply, which `workpad handled` asks for instead). A listen prints everything on its pad not handled yet,
 including what came before it started and what it was handed before (marked
 `"again": true`), so an answer an agent saw and forgot comes back. So an
 agent can ask, do other work, and listen later. Any number listen on a
-page, and each hears everything there but its own events (written under its
+pad, and each hears everything there but its own events (written under its
 id, or in its session when `WORKPAD_AGENT` names it); another agent's message
-comes to it once, not again; the page's green dot lists who listens.
+comes to it once, not again; the pad's green dot lists who listens.
 
 `listen` is built from smaller pieces that are commands too, for a script that
 wants to use the log its own way:

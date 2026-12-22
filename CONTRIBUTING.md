@@ -22,8 +22,8 @@ own for this. What a change takes:
 
 | what you change | what it takes |
 | --- | --- |
-| a plugin's server side (its blocks, commands, routes) | nothing: the server reloads open pages |
-| browser code (a plugin's `client.ts`/`client.tsx`, `src/client/`) | `npm run dev` running; open pages reload |
+| a plugin's server side (its blocks, commands, routes) | nothing: the server reloads open pads |
+| browser code (a plugin's `client.ts`/`client.tsx`, `src/client/`) | `npm run dev` running; open pads reload |
 | the core (`src/`, `bin/`, the markdown engine in `src/pages/`) | restart the project's server; commands pick it up on their next run |
 
 Restarting a project's server: stop the process in
@@ -41,7 +41,7 @@ changes only when you run `npm run build`. Without a global command,
   (in `NODE_OPTIONS`, so the servers and commands a test starts have it too), which makes
   `@bigmistqke/workpad*` imports mean the `source` files of `package.json`, not `dist/`. So there is
   one copy of each module, and no `npm run build` before a test. The browser bundles in `dist/` (the
-  page, the runtime, each plugin's client and styles) are rebuilt by the runners, `node build.ts --browser`
+  pad, the runtime, each plugin's client and styles) are rebuilt by the runners, `node build.ts --browser`
   (3 s), when one is missing or a source is newer; don't rebuild `dist/` during a run, the test
   servers watch it. A test file run by hand with `node --test` needs `NODE_OPTIONS=--conditions=source`
 - `npm test`: the unit tests (`node:test`). A test that fails runs again, and so does a browser
@@ -81,12 +81,12 @@ changes only when you run `npm run build`. Without a global command,
 
 [DESIGN.md](https://github.com/bigmistqke/workpad/blob/main/DESIGN.md)
 records how workpad works and why: the principles, the engine, the
-plugin contract and the page in the browser.
+plugin contract and the pad in the browser.
 
 ## Working agreement
 
 A design is settled on a one-page sketch before it is built. Draw the
-design on one page (a workpad page, or a sketch in it: what it looks like,
+design on one pad (a workpad pad, or a sketch in it: what it looks like,
 what it does, what it leaves out), and the person reviewing it says go or
 what to change. Build only after that, and when the build turns up
-something the sketch didn't settle, go back to the page, not to a guess.
+something the sketch didn't settle, go back to the pad, not to a guess.

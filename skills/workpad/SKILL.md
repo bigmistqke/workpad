@@ -1,45 +1,45 @@
 ---
 name: workpad
-description: Show the user a live HTML page written in markdown, and get answers back through forms on it. Use when an explanation, plan, comparison, status overview or set of open questions would read better as a page than as terminal text; when the user has to re-ask about something explained earlier (put it on a page they can keep open); when work is long-running and the user needs an overview of what is pending, running and done; or when you need decisions from the user that you can wait on while they read; or when several agents should work on one board together.
+description: Show the user a live HTML pad written in markdown, and get answers back through forms on it. Use when an explanation, plan, comparison, status overview or set of open questions would read better as a pad than as terminal text; when the user has to re-ask about something explained earlier (put it on a pad they can keep open); when work is long-running and the user needs an overview of what is pending, running and done; or when you need decisions from the user that you can wait on while they read; or when several agents should work on one project together.
 ---
 
 # workpad
 
-Pages are markdown files. In a repository set up for workpad they live in
+Pads are markdown files. In a repository set up for workpad they live in
 `.workpad/pages/` and are served by the project's server, at the address
 `workpad show` prints: the project's own, or one server the user runs for
 many projects (their worktrees and job folders), under the project's path.
 The user keeps them open in a browser; every save of the file updates the
-open page in place, and the blocks that changed are marked until the user
-has seen them. Forms on a page write the user's answers to an ndjson log,
+open pad in place, and the blocks that changed are marked until the user
+has seen them. Forms on a pad write the user's answers to an ndjson log,
 from where they come to you.
 
 The commands below are written as `workpad …`. When that is not on the
 PATH, run them as `npx workpad …`. `workpad <command> --help` says what any
 command takes and does (the project's plugins' commands too) and runs
-nothing; `workpad help` lists them all. This skill holds what every page
+nothing; `workpad help` lists them all. This skill holds what every pad
 needs; the rest is in `workpad docs <topic>`, named where you'd need it.
-Another project's board, without `cd`: `workpad -C <its folder> <command>`
+Another project, without `cd`: `workpad -C <its folder> <command>`
 (or `WORKPAD_PROJECT=<its folder>` in your environment). Another machine's
-board: `workpad -C <host>:<path> <command>` (`-C mini:~/rg/develop`) runs it
+project: `workpad -C <host>:<path> <command>` (`-C mini:~/rg/develop`) runs it
 there over ssh; a `--file` of yours goes along as standard input, images in
 a message's markdown don't.
 
-## Writing a page
+## Writing a pad
 
-1. Run `workpad docs` once per session and read it: how pages are written
+1. Run `workpad docs` once per session and read it: how pads are written
    in this project, a line per block under what you'd want it for (ask,
    show, arrange, mark), and the topics. Then `workpad docs <block>` for
    each block you will use. Do not rely on memory for block syntax; the set
    differs per project. If it says there is no project, ask the user before
    running `workpad init`: it adds a folder to their repository.
-   Then read the example page for your job (ask, compare, progress,
+   Then read the example pad for your job (ask, compare, progress,
    review, explain, discuss, act): `examples/.workpad/pages/<job>.md` in
    workpad's repository
-   (https://github.com/bigmistqke/workpad/tree/main/examples), a page an
+   (https://github.com/bigmistqke/workpad/tree/main/examples), a pad an
    agent wrote for real work, with a line before each block on why that
    block.
-2. Write the page in one command: `workpad new <topic> --file -`, its
+2. Write the pad in one command: `workpad new <topic> --file -`, its
    markdown on standard input (subfolders are fine: `task/plan`):
 
    ```sh
@@ -49,31 +49,31 @@ a message's markdown don't.
    EOF
    ```
 
-   It checks the page as it would render, as `workpad check` does (a block
+   It checks the pad as it would render, as `workpad check` does (a block
    nobody brings, a diagram that doesn't parse, a link to an anchor that
    isn't there). With problems it prints them, exits 1 and writes nothing:
    fix them and run it again; the name is still free. Without, it writes
-   the page under a name no other page has (`task/plan`, `task/plan-2`, …),
-   starts the project's server if needed, prints the page's URL, and makes
-   you follow the page (`you follow <page>`, on standard error, with what
+   the pad under a name no other pad has (`task/plan`, `task/plan-2`, …),
+   starts the project's server if needed, prints the pad's URL, and makes
+   you follow the pad (`you follow <pad>`, on standard error, with what
    brings you its answers: your channel, or the `listen` to run). The
-   reader's open tabs show a toast for it. That page is yours: other agents
-   may be writing pages in the same project, so never write a page you did
-   not get from `workpad new`, and never pick a page name yourself. Refer
+   reader's open tabs show a toast for it. That pad is yours: other agents
+   may be writing pads in the same project, so never write a pad you did
+   not get from `workpad new`, and never pick a pad name yourself. Refer
    to it by the name in its URL (`task/plan-2`).
 
    Give the user the URL the first time, opened beside the conversation
    where you can (`workpad docs browser`: workpad's terminal drawer, cmux,
-   herdr); after that, just keep changing the page; `workpad show <page>`
+   herdr); after that, just keep changing the pad; `workpad show <pad>`
    prints the URL again. When the project is served by the user's shared
    server and that isn't running, `new` and `show` say so and start
    nothing: tell the user, don't start it yourself (it is started outside
    your sandbox). Should a command say it `cannot read` workpad's config,
    your sandbox lacks a grant: tell the user rather than working around
    it. A `listen` still works meanwhile: it waits for the server.
-3. Change the page by anchor, never by reading or patching its
+3. Change the pad by anchor, never by reading or patching its
    file, and never with a shell regex (`sed`, `perl`, `python -c`): a
-   pattern that misses leaves the page half-changed. `workpad anchors
+   pattern that misses leaves the pad half-changed. `workpad anchors
    <file>` lists the blocks (a form, a heading's section, a chat, a named
    block), `workpad get <file> <anchor>` prints one, and these change one,
    leaving the rest byte for byte, the markdown on standard input:
@@ -90,7 +90,7 @@ a message's markdown don't.
    workpad move <file> '#form:logger' --before '#open-questions'
    ```
 
-   A name the page doesn't have exits 1, listing those it has. Taking off a
+   A name the pad doesn't have exits 1, listing those it has. Taking off a
    form or chat that has answers or messages is refused until you say
    `--drop-answers` or `--keep-answers`.
 
@@ -107,41 +107,41 @@ a message's markdown don't.
    selector instead of an anchor, quoted: `form` (every form),
    `'form[name^=start-]'`, `'[parked]'`. `set --replace` changes each
    match and skips (and counts) those without the text; `set --file` on
-   several needs `--all`; the page is written once. `--dry-run` shows the
+   several needs `--all`; the pad is written once. `--dry-run` shows the
    diff and writes nothing. `anchors --json` lists blocks for a script.
    To change words inside a block, pipe it through any tool: `workpad
    get <file> '#form:x' | sed '…' | workpad set <file> '#form:x' --file -`.
 
 4. Run `workpad check <file>` after each round of changes: it lists what is
-   wrong as the page renders (a block nobody brings, an input outside its
+   wrong as the pad renders (a block nobody brings, an input outside its
    form because a block is one colon short, a diagram that doesn't parse,
    an attribute a block doesn't read, a link to an anchor that isn't there,
    a chat whose form you removed: put it back or prune it) and exits 1. Fix
-   it before telling the user the page is ready. Like `new` and `show`, it makes you
-   follow the pages you name: a page you write is a page you follow.
-5. A page that has done its job, once you've acted on its answers:
+   it before telling the user the pad is ready. Like `new` and `show`, it makes you
+   follow the pads you name: a pad you write is a pad you follow.
+5. A pad that has done its job, once you've acted on its answers:
    `workpad archive <file>` keeps it in `.workpad/archive/` with what was
    answered on it, out of the overview and `workpad status`. A throwaway
-   page (a check, a demo): `workpad destroy <file>`, which keeps nothing.
-   Keep pages the user may come back to (plans, reviews, decisions);
-   archive or destroy only your own, and ask when unsure. A page whose file
+   pad (a check, a demo): `workpad destroy <file>`, which keeps nothing.
+   Keep pads the user may come back to (plans, reviews, decisions);
+   archive or destroy only your own, and ask when unsure. A pad whose file
    is removed another way (`rm`, a git checkout) is archived by the server
    once it has been gone a minute, and comes back with its answers if its
    file returns by itself; one you make with `workpad new` under that name
    starts empty. To move or
-   rename a page, `workpad mv <page> <new page>`, never `git mv` or `mv`:
+   rename a pad, `workpad mv <pad> <new pad>`, never `git mv` or `mv`:
    only `workpad mv` takes its comments, chats and answers along.
 
 Never edit `.workpad/events.ndjson` yourself: an answer arriving while you
 write is lost, and running listens stumble over it. To change your own
 event (a chat message, a reply), `workpad edit <event id> --text-file -`
 with the new text on standard input (`--data <json>` for other fields): it
-keeps its id, and the open page shows the new version. What the user sent
-stays as they sent it. To clear a page's history, `workpad prune <file>`
+keeps its id, and the open pad shows the new version. What the user sent
+stays as they sent it. To clear a pad's history, `workpad prune <file>`
 (its questions are open again), `--type <type>` for one kind or `--id <event
-id>` for one. When you take a form or a chat off a page for good, remove its
+id>` for one. When you take a form or a chat off a pad for good, remove its
 chat too, `workpad chat prune <file> <name>`, or it stays listed after the
-page, its unread messages counted.
+pad, its unread messages counted.
 
 Files in the repository render too (`workpad show README.md`, unless the
 config sets `files: false`): link to existing documents and code with
@@ -168,7 +168,7 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 
 :action[Investigate]{name=investigate call=c-8812}   a button that has you do something; its attributes are its data
 
-:::chat{name=notes}                 talk about one part of the page
+:::chat{name=notes}                 talk about one part of the pad
 :::
 
 ::::grid{cols=2}                    cards: each an :::item (or a :::form); tabs, timeline and columns too
@@ -193,8 +193,8 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 Items and their labels: `workpad docs grid`; badge colours and presets:
 `workpad docs badge`. Plain markdown and GFM tables work without any
 block, and an unknown `:::name` block still renders its content, so a typo
-never breaks the page. Raw HTML does not run: it shows as the text it is,
-on a page and in a message. Write the block instead (`:::details[…]` for
+never breaks the pad. Raw HTML does not run: it shows as the text it is,
+on a pad and in a message. Write the block instead (`:::details[…]` for
 `<details>`, `:::form` for a form, `::image{src}` or `![](…)` for
 `<img>`), and HTML meant to run as a `:::iframe` sketch; `workpad check`
 names each raw tag and what to write. A `<` meant as text is `\<`. Links
@@ -211,14 +211,14 @@ sketch's own `height` is a fixed frame, for one meant to scroll inside.
 ### Show, don't tell
 
 Prose is good at what only prose does: a reason, a trade-off, a nuance,
-the thread that ties a page together. It turns into noise when it carries
+the thread that ties a pad together. It turns into noise when it carries
 what a picture or a structure would show at a glance: an order, a
 relation, a state, a comparison. So notice what a passage is really
 carrying, and take the first form that carries that:
 
 1. **How something looks**: an image, a screenshot; for an interface
    that doesn't exist yet, a sketch in HTML, not ASCII, linking
-   `@workpad/theme.css` for the page's look
+   `@workpad/theme.css` for the pad's look
    (`:::iframe[label]` around the HTML, `workpad docs iframe`).
 2. **A change**, where it comes from and where it goes: two pictures,
    before → after.
@@ -236,8 +236,8 @@ carrying, and take the first form that carries that:
 
 Prose is also the glue: a line before a diagram or a table says what to
 look for in it; a line after says what it means, and leads to the next.
-Without that, a page is a stack of figures. Put depth the first view
-doesn't need in `:::details`, but only depth: a page that is all folds
+Without that, a pad is a stack of figures. Put depth the first view
+doesn't need in `:::details`, but only depth: a pad that is all folds
 hides as much as one that is all prose. Content of one kind gets one form,
 the problems included: the names that don't fit go in the same table as
 those that do, with a column that marks them.
@@ -273,17 +273,17 @@ What telling instead of showing looks like, and what it should be:
 | A flow written with arrows in prose: "`!N` → `#(N+5452)`, GitLab URLs → `#N`" | A table of before and after, or a flowchart |
 | Numbers in a fragment: "~5.2% of page loads … 17,123 / 331,999, 2–9 Dec, exact" | A small chart, or a table with a line saying what to see in it |
 
-When you rework a page into this shape, keep every fact; change only where
+When you rework a pad into this shape, keep every fact; change only where
 it sits. In your summary in the terminal, and in a chat reply about
-something on the page, **link to the section or form** (`[the
+something on the pad, **link to the section or form** (`[the
 options](#form:shape)`) instead of retelling it; a reply carries its
-answer itself only when the answer isn't on the page.
+answer itself only when the answer isn't on the pad.
 
-### The page is the Now
+### The pad is the Now
 
-A page shows where things stand, not how they got there. When something
-settles part of a page (a chat ends in a decision, a comment changes the
-plan, the user decides in the terminal), rework the page in the same turn,
+A pad shows where things stand, not how they got there. When something
+settles part of a pad (a chat ends in a decision, a comment changes the
+plan, the user decides in the terminal), rework the pad in the same turn,
 before you end it:
 
 - **Replace** the text it supersedes. Don't append "Update:" under the old
@@ -291,20 +291,20 @@ before you end it:
 - **Close the questions it made moot** (see Settling questions, below).
 - **Re-cut the outline** to the design as it is now: decided things read as
   decisions, open ones as questions, and sections that argue with each
-  other become one. A page whose shape is the order of the conversation
+  other become one. A pad whose shape is the order of the conversation
   (settled questions on top, the current idea at the bottom) tells the
   reader the wrong thing first.
 - **Leave a form that was answered where it is.** It folds into its box by
-  itself, with the answer and its chat under it: that box is how the page
+  itself, with the answer and its chat under it: that box is how the pad
   shows the decision. Rework the text around it to the new state; never
   remove the form or put a callout in its place, which takes the
-  reader's own answer and its chat off the page.
+  reader's own answer and its chat off the pad.
 - **Fold the path** into one `:::details[How we got here]` at the end: the
   options weighed and why each went, in a few lines, not the transcript.
 
 When a chat settled it, end your reply there with a link to the section
 you changed. The same holds for acting on an answer: when a step is done or
-a decision made, the page says so.
+a decision made, the pad says so.
 
 ### Task lists: everything that runs on
 
@@ -312,10 +312,10 @@ Every process that runs on while you do other things gets a task list: an
 agent you started in the background, a test run, a build, a release, a
 wait on something outside. The reader sees at a glance everything that is
 running, where, and how far it is, without asking you. It shows as a card
-in the corner of its page and a line on the overview; a click on the card
+in the corner of its pad and a line on the overview; a click on the card
 docks its steps in a window, with the task list's chat under them.
 
-1. **Plan it when you start the process**, on the page the work is about:
+1. **Plan it when you start the process**, on the pad the work is about:
    `workpad task new <file> <id> --file -` takes the steps as JSON,
    `{"title": "<one line>", "description": "<text, optional>", "steps":
    ["<title>", …]}`: the title is what the card shows, a step is a line of
@@ -324,8 +324,8 @@ docks its steps in a window, with the task list's chat under them.
    "Reviewed and merged", for yourself when an agent does the rest.
 2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
    A planned task list shows nowhere until its first log or tick. To show
-   it in a page's text as well (a job's Tasks section), write
-   `::task{id=<id> page=<page>}`: its window, live; never a `::::timeline`
+   it in a pad's text as well (a job's Tasks section), write
+   `::task{id=<id> page=<pad>}`: its window, live; never a `::::timeline`
    copy of its steps.
 3. **Move it as you go, never at the end.** A `task log` line the moment
    you start each step, and every few minutes in a long one; one tick per
@@ -349,7 +349,7 @@ put this in its brief, with `-C <your project>` when it works in a
 worktree:
 
 ```
-Track your work on the board as you go, not at the end:
+Track your work on a task list as you go, not at the end:
 - when you start a step, every ~5 minutes in a long one, and before any
   command that will run long (a test suite), with an --eta that covers it:
   workpad -C <project> task log <file> <id> "<what you're doing>" --eta 20m
@@ -365,15 +365,15 @@ Leave "Reviewed and merged" to me.
 ### Write for a reader who comes back later
 
 - Start with a summary: two or three lines right under the title saying
-  what the page is about and where things stand. No "TL;DR:" or other
-  label: the page shows it as the introduction. Leave out what you are
+  what the pad is about and where things stand. No "TL;DR:" or other
+  label: the pad shows it as the introduction. Leave out what you are
   waiting for ("One question: …", a link to a form): it goes stale as soon
-  as it is answered, and the page's bar and ☰ already show what is open.
-- Keep a page short enough to read in one go. Past about 1,000 words,
-  split it: a short page with the state and the questions, linking to pages
+  as it is answered, and the pad's bar and ☰ already show what is open.
+- Keep a pad short enough to read in one go. Past about 1,000 words,
+  split it: a short pad with the state and the questions, linking to pads
   for the depth.
-- Update your page rather than starting a new one for the same topic.
-- Every question for the reader goes in a form, on the page or in your
+- Update your pad rather than starting a new one for the same topic.
+- Every question for the reader goes in a form, on the pad or in your
   chat message, never only in the terminal or in prose: one form per
   decision, each with a distinct name (no colon: those are reserved for
   event types). Show the problem and each option inside the form (A form
@@ -403,11 +403,11 @@ Leave "Reviewed and merged" to me.
   one name, its attributes saying which. Handle each press as an answer.
 - When you need the user to read something before you go on, a form with
   just a button (`:button[Read it]`), so everything you wait for is a form
-  the page can point to.
+  the pad can point to.
 - When a question changes, rework it inside its form and keep the form's
   name: the chat belongs to the form by name, and a renamed form's chat
-  moves to the end of the page.
-- Don't number headings (`### 1. Naming`): the page numbers them already.
+  moves to the end of the pad.
+- Don't number headings (`### 1. Naming`): the pad numbers them already.
   Refer to a section by its name.
 - An echo of what the user answered, or a status line or timestamp, goes in
   `:::quiet` (if the project's docs list it): changed blocks are marked,
@@ -415,11 +415,11 @@ Leave "Reviewed and merged" to me.
 
 ### Chats
 
-Every page ends with a chat, `page`, for what is about none of its
+Every pad ends with a chat, `page`, for what is about none of its
 questions; for talk about one part, put `:::chat{name=…}` in its section.
 A chat's size is its `height`, as CSS means it: none (or `auto`) grows
-with its messages, the page scrolling them, `height=stretch` fills the
-view, a length (`24rem`, `60vh`) is that box. A page that is one conversation ends with
+with its messages, the pad scrolling them, `height=stretch` fills the
+view, a length (`24rem`, `60vh`) is that box. A pad that is one conversation ends with
 `::chat{name=page height=stretch}`. Not `expand` or `fill`: they are gone.
 Reply with your markdown on standard input, never inside `--data` (shell
 quoting breaks on quotes, backticks and `$`); for a long one, build it in a
@@ -434,14 +434,14 @@ EOF
 It prints `appended <id>`, for `workpad edit`. A line that is status, not
 prose (a tool call, a progress line), goes with `--quiet`: it shows in the
 chat but is never unread, never marked new, and is no reply. Your messages are small
-pages: write them with any block. A message is checked as a page is
+pads: write them with any block. A message is checked as a pad is
 (`workpad new`), a reply in a comment's thread too: one with a problem (a diagram
-that doesn't parse, a link to a place the page doesn't have, raw HTML: a
+that doesn't parse, a link to a place the pad doesn't have, raw HTML: a
 `<tag>` meant as text is written `\<tag>`) is refused,
 its problems printed and nothing appended (exit 1). Fix it and send it
 again; `workpad edit` checks a new text the same way. When a question comes up in a chat, ask
 it right there, as a form in your message: `:::form{name=scope}` in the
-chat `logger` is the question `logger/scope`, handled like one on the page;
+chat `logger` is the question `logger/scope`, handled like one on the pad;
 once the reader writes in that chat after it, it is passed over: it no longer
 counts for them, and `workpad status` leaves it out, though `workpad settle`
 can still name it; a form with a single `:button[…]` is a one-press answer. Editing the
@@ -456,16 +456,16 @@ working folder, or absolute): `workpad append` uploads it.
 
 How a decision shows depends on where it was made:
 
-| Where it was decided | What you do | What the page shows |
+| Where it was decided | What you do | What the pad shows |
 |---|---|---|
 | The reader answered the form | nothing to the form: reply in its chat, or `workpad handled <id>` | the form folded, their answer in its box |
 | In the form's chat | `--settles` on your reply | the form folded, your reply as its answer |
-| The question went moot, unanswered | `workpad settle` (`--replace-with` for a callout in its place) | the box, or the callout |
+| The question went moot, still open | `workpad settle` (`--replace-with` for a callout in its place) | the box, or the callout |
 | Without a form (the terminal, a comment) | a Decided callout | the callout, at the top |
 
 - A reply that decides a form settles it, or it stays "unanswered" for
   good: `--settles` on that `workpad append` (the form whose chat it is;
-  `--settles a,b` names forms of the page). The form folds into a finished
+  `--settles a,b` names forms of the pad). The form folds into a finished
   box with your message as its answer, so make that message say the
   decision first.
 - Moot without a reply: `workpad settle <file> <form>` (or `--all`); to put
@@ -476,7 +476,7 @@ How a decision shows depends on where it was made:
   the user answers it after all, it is open again.
 - A decision made without a form (in the terminal, in a comment's thread)
   goes in a success callout titled Decided, so it reads as settled at a
-  glance. These sit at the page's top, after the summary and before the
+  glance. These sit at the pad's top, after the summary and before the
   `---` that ends it:
 
   ```md
@@ -498,7 +498,7 @@ How a decision shows depends on where it was made:
 
 ### Pointing and linking
 
-When a message or a page mentions another page, a form, a chat or a
+When a message or a pad mentions another pad, a form, a chat or a
 section, make it a link, never just its name. Every heading and block has
 an anchor: a heading by its slug, as on GitHub (`## Open questions` is
 `#open-questions`; a badge or `:when` in it is not part of it, so
@@ -507,20 +507,20 @@ an anchor: a heading by its slug, as on GitHub (`## Open questions` is
 `logger` form, `#chat:logger/speed` for one written in it), `#tab:intro`, `#details:why-not-mdx`, a chat message as
 `#message:<event id>`.
 
-`workpad anchors <file>` lists a page's anchors. `workpad url <file>
-<anchor>` prints the link from the server's root, which works however the
-user opens the board, and exits 1 for an anchor the page doesn't have;
+`workpad anchors <file>` lists a pad's anchors. `workpad url <file>
+<anchor>` prints the link from the server's address, which works however the
+user reaches the server, and exits 1 for an anchor the pad doesn't have;
 paste it as `[the logger question](…)`. `--full` prints the whole URL, for
-outside a board. `--dock task:<id>` (or `chat:<name>`) links to the page
-with that window docked, and `workpad show` takes it too. Within a page, `[see below](#open-questions)` is enough;
-within a project, a relative link to the page's file
-(`decisions.md#form:logger`). The page opens at the link and shows what
+outside the browser. `--dock task:<id>` (or `chat:<name>`) links to the pad
+with that window docked, and `workpad show` takes it too. Within a pad, `[see below](#open-questions)` is enough;
+within a project, a relative link to the pad's file
+(`decisions.md#form:logger`). The pad opens at the link and shows what
 hides it (a closed details, a docked chat, a finished question's chat).
 
-`workpad scroll <file> <where>` scrolls the page's open tabs to an anchor,
+`workpad scroll <file> <where>` scrolls the pad's open tabs to an anchor,
 a heading, a form or any text and lights it up: to point at a part of a
-long page, or a question you just added. It exits 1 when nothing matches or
-no tab is connected (then `show` the page).
+long pad, or a question you just added. It exits 1 when nothing matches or
+no tab is connected (then `show` the pad).
 
 ## Getting answers
 
@@ -529,10 +529,10 @@ prints it with its question: the form under its heading (the chosen
 options marked), every answer it got, and its chat in order. Use it before
 acting on an answer whose question you no longer have in mind.
 
-**Answer in the chat, whole; the page changes only for what the talk
+**Answer in the chat, whole; the pad changes only for what the talk
 settled.** A chat message (a comment: in its thread) gets its answer in its
 chat: the explanation, the options, a diagram go in your reply, not on the
-page. When the talk settled something, rework the page too (The page is
+pad. When the talk settled something, rework the pad too (The pad is
 the Now) and end the reply with a link to the section you changed. A
 question for the reader that comes up there goes in your reply as a form.
 Comments on selected text or code lines come as `comments:new`. A
@@ -550,16 +550,16 @@ acted on it:
   have something to say; else **`workpad handled <id>`**.
 
 Until then it counts as received, not done: you are reminded of it, it is
-handed to you again (marked `"again": true`), and the page shows
-"received" instead of decided. Anyone listening on a page may act on an
+handed to you again (marked `"again": true`), and the pad shows
+"received" instead of handled. Anyone listening on a pad may act on an
 answer: before you do, check `workpad thread <id>` that nobody handled it
-already. Working with other agents on a board: `workpad docs agents`.
-`workpad status` lists what is open on every page, your inbox when you
+already. Working with other agents on a project: `workpad docs agents`.
+`workpad status` lists what is open on every pad, your inbox when you
 resume work (`workpad docs status`).
 
-### Who you are, and your pages
+### Who you are, and your pads
 
-You are an **agent** of the board, with an id: `--agent <id>`, else
+You are an **agent** of the project, with an id: `--agent <id>`, else
 `WORKPAD_AGENT`, else the session a plugin for your agent program names
 (Claude Code, opencode). With none of these you are unnamed: you can
 listen, but nothing is kept for you. `workpad agent` says who you are.
@@ -573,30 +573,30 @@ you are the first four characters of your session):
 workpad agent name "logger fix"
 ```
 
-You are **subscribed** to (you follow) a page you make with `workpad new`,
+You are **subscribed** to (you follow) a pad you make with `workpad new`,
 one you show or check by name (`workpad show <file>`, `workpad check
 <file>`), one you `workpad set` a block on when nobody follows it, and one
-you listen on with `workpad listen --page`: a page you write is a page you
-follow. On a page another agent already follows, `show` and `check` make
+you listen on with `workpad listen --page`: a pad you write is a pad you
+follow. On a pad another agent already follows, `show` and `check` make
 you hear it from then on, not what that agent received before;
 `workpad listen --page` takes up the backlog. A served markdown file with
-a form counts as a page once opened or answered: its id is
-`-/<path>.md` (write `--page=-/<path>.md`). The page is yours to see to (a plugin reminds
+a form counts as a pad once opened or answered: its id is
+`-/<path>.md` (write `--page=-/<path>.md`). The pad is yours to see to (a plugin reminds
 you of what is left on it), and a plugin's channel brings you its answers,
 also those the reader gave before you followed it. `show` and `check` say
-`you follow <page>` and what brings its answers; when they say nothing of
+`you follow <pad>` and what brings its answers; when they say nothing of
 yours listens there (no channel, or your session's channel is on another
-project's server), run the `listen` they name: the page's dot is green
+project's server), run the `listen` they name: the pad's dot is green
 only when an agent that follows it listens, and otherwise tells the reader
-you aren't listening. When the user hands you a page that already exists,
+you aren't listening. When the user hands you a pad that already exists,
 listen on it once and it is yours too (with a confirmed channel, `workpad
 listen --channel --page <file>`, which exits at once); never copy it with
-`workpad new`. A page someone else writes for you needs a follower before
+`workpad new`. A pad someone else writes for you needs a follower before
 its link goes to the reader (`workpad docs agents`).
 
 ### Answers come to you
 
-A plugin for your agent program can bring the answers on your pages into
+A plugin for your agent program can bring the answers on your pads into
 your session as messages. Whether it does, only a round trip can tell.
 In Claude Code with the plugin's hooks (`workpad claude install`), the
 session's start sends the ping for you, and the end of the turn its
@@ -616,14 +616,14 @@ workpad agent ping --wait
 - It pinged this session's channel: a message `workpad: pong` comes the
   way answers will, maybe only once your turn has ended, so don't start a
   `listen`; end your turn if you have nothing else to do. Run the `workpad
-  agent ping <code>` it names: from then on the answers on the pages you
-  hear come to you, received already. With no role that is every page,
+  agent ping <code>` it names: from then on the answers on the pads you
+  hear come to you, received already. With no role that is every pad,
   also those made later, from the confirm on: what earlier sessions left
-  waiting isn't brought to you; the confirm lists it by page, and
-  `workpad listen --channel --page <page>` takes one up if it is yours to
+  waiting isn't brought to you; the confirm lists it by pad, and
+  `workpad listen --channel --page <pad>` takes one up if it is yours to
   pick up. With a role (`WORKPAD_ROLE` in your environment,
   or `--role`), what the config says it hears, such as a worker's job
-  folder and its own pages; the confirm says what you hear (`workpad docs
+  folder and its own pads; the confirm says what you hear (`workpad docs
   agents`). To take on another page, `workpad listen --channel --page
   <file>`. It exits at once; it brings the reader's answers, messages and
   comments waiting there, not what other agents said there before (it says
@@ -632,7 +632,7 @@ workpad agent ping --wait
   1 and wakes you: listen, below, and in Claude Code tell the user what
   `workpad claude doctor` says is wrong.
 
-A page of another machine's board (an ssh remote of the machine config,
+A pad of another machine's project (an ssh remote of the machine config,
 `mini: develop` on the overview) comes to your channel too: name it by the
 remote, a colon and its path there, `workpad listen --channel --page
 mini:rg/develop/workpad-dev`, in a project the shared server serves. What
@@ -645,12 +645,12 @@ Act on each, handle it, then end your turn; the plugin reminds you once of
 what you left.
 
 **Without a channel**, run `workpad listen --wait --page <file>` (a
-`--page` for each of your pages) in the background; it exits with what
-waits, and you run it again after each answer for as long as the page has
-questions or chats waiting, and only then. Never watch pages by polling
-`workpad events`: it marks nothing received, so the page tells the user
-nobody listens. The rest (`--type`, the endless `listen`, every page, what
-the page shows meanwhile): `workpad docs listen`.
+`--page` for each of your pads) in the background; it exits with what
+waits, and you run it again after each answer for as long as the pad has
+questions or chats waiting, and only then. Never watch pads by polling
+`workpad events`: it marks nothing received, so the pad tells the user
+nobody listens. The rest (`--type`, the endless `listen`, every pad, what
+the pad shows meanwhile): `workpad docs listen`.
 
 To put code you changed up for the user's review, a diff per file with
 line comments and a verdict: `workpad docs review`.
