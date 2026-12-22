@@ -15,7 +15,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const dirOf = (wp: string) => path.join(wp, 'turns')
+/** The folder in `.workpad/` the turn ends are kept in: bookkeeping, which the server doesn't watch. */
+export const TURNS_DIR = 'turns'
+
+const dirOf = (wp: string) => path.join(wp, TURNS_DIR)
 const fileOf = (wp: string, session: string) => path.join(dirOf(wp), encodeURIComponent(session))
 
 /** Records older than this go when a turn end is written: their sessions are long over. */

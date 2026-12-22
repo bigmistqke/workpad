@@ -272,7 +272,8 @@ test('the turn-end check proposes in order what can work: confirm a possible cha
   const { log, ctx } = board()
   sessionALeft(log)
   confirm(log)
-  const reason = async (channel?: ChannelState) => (await stopReminder(ctx, 'A', new Set(), channel))!.reason
+  const reason = async (channel?: ChannelState) =>
+    (await stopReminder(ctx, 'A', channel ? { channel: async () => channel } : {}))!.reason
   const listen = 'workpad listen --wait --pad'
   // a channel that is set up and not confirmed: confirm it, and nothing else yet
   const possible = await reason({ kind: 'possible' })
@@ -288,4 +289,39 @@ test('the turn-end check proposes in order what can work: confirm a possible cha
   assert.doesNotMatch(confirmed, /agent ping|listen --wait/)
   // a harness that can't tell: as before
   assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --pad/)
+})
+
+test('the turn-end check asks the server nothing for a session that hears no pad, and the channel only for a wait', async () => {
+  const { log, ctx } = board()
+  let asked = 0
+  let channels = 0
+  const counted = { ...ctx, status: async () => (asked++, ctx.status()) } as CommandContext
+  const channel = async (): Promise<ChannelState> => (channels++, { kind: 'confirmed' })
+  // C has no role and no subscription: nothing on any pad is its, so no status is asked
+  sessionALeft(log)
+  assert.equal(await stopReminder(counted, 'C', { channel }), null)
+  assert.equal(asked, 0, 'no status asked')
+  assert.equal(channels, 0, 'no channel asked')
+  // A made x: its status is asked, and with something to wait for, its channel too
+  assert.match((await stopReminder(counted, 'A', { channel }))!.reason, /On your pad x/)
+  assert.equal(asked, 1)
+  assert.equal(channels, 1)
+})
+
+test('a task list logged with --eta holds the turn-end stale reminder until its ETA', async () => {
+  const { log, ctx } = board()
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  /** A's task list `id`, last logged `min` minutes ago, with an ETA of `eta` seconds or none. */
+  const logged = (id: string, min: number, eta: number | null) =>
+    fs.appendFileSync(
+      log,
+      JSON.stringify({ id: `u-${id}`, ts: ago(min), page: 'x', type: 'task:update', action: null, by: 'A', from: 'cli', data: { id, n: null, total: null, note: 'waiting for a review', state: 'running', eta } }) + '\n',
+    )
+  logged('review', 20, 4 * 3600)
+  assert.equal(await stopReminder(ctx, 'A'), null, '20 min into a 4 h ETA: not stale')
+  logged('quick', 20, null)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list quick on pad x is stale/, 'without one, stale after 15 min')
+  assert.doesNotMatch((await stopReminder(ctx, 'A'))!.reason, /task list review/)
+  logged('late', 5 * 60, 4 * 3600)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list late on pad x is stale/, 'past its ETA it is said')
 })

@@ -29,10 +29,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { CommandContext, Listener, PageStatus, Plugin } from '../../src/define.ts'
+import type { CommandContext, Listener, PageStatus, Plugin, WpEvent } from '../../src/define.ts'
 import { parseValues } from '../../src/roles.ts'
 import { identity, stopReminder, workpadCommand, type ChannelState } from '../../src/agents.ts'
-import { read, receivedBy } from '../../src/events.ts'
+import { receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { doctor, startedWithChannel, START_WITH_CHANNEL } from './doctor.ts'
 import { recordSession, workpadAt } from './session.ts'
@@ -169,7 +169,10 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, text), await channelState(ctx, agent))
+  const left = await stopReminder(ctx, agent, {
+    inFlight: log => inFlight(log, agent, text),
+    channel: () => channelState(ctx, agent),
+  })
   // the turn ends, unless the reminder below sends it on: then its next end is the one (turns.ts)
   if (!left || input.stop_hook_active) recordTurn(ctx.project.wp, agent, true)
   if (!left) return void (confirmed && console.log(JSON.stringify({ systemMessage: confirmed })))
@@ -313,9 +316,9 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
  * apart by the transcript: an answer that reached the agent is in it, by its id (the channel's
  * message names it). Without a transcript, none: better a reminder too many than one missed.
  */
-function inFlight(ctx: CommandContext, agent: string | null, text: string | null): Set<string> {
+function inFlight(log: WpEvent[], agent: string | null, text: string | null): Set<string> {
   if (!agent || text === null) return new Set()
-  const received = receivedBy(read(ctx.eventsFile).events, agent)
+  const received = receivedBy(log, agent)
   return new Set([...received].filter(id => !text.includes(id)))
 }
 
