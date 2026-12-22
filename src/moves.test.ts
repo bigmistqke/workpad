@@ -85,7 +85,7 @@ test('status and unread across a move: the answer and the agent\'s unread messag
   const p = s.pages[0]!
   assert.deepEqual(
     p.questions.map(q => [q.name, q.state]),
-    [['pick', 'pending']],
+    [['pick', 'not-received']],
   )
   assert.deepEqual(
     p.unread.map(e => e.id),

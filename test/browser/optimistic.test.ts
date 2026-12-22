@@ -35,7 +35,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   const form = () =>
     page.$eval('form[name=pick]', f => ({
       state: f.getAttribute('data-wp-state'),
-      pending: f.hasAttribute('data-wp-pending'),
+      notReceived: f.hasAttribute('data-wp-not-received'),
       open: f.hasAttribute('data-wp-open'),
       // what it came to, beside the send button
       label: f.querySelector('.wp-form-status')?.textContent ?? null,
@@ -74,7 +74,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // at once, before the server answered: answered here, and saying it is still on its way
   const now = await form()
   assert.equal(now.state, 'sending')
-  assert.equal(now.pending, true, 'the answer is the form’s already')
+  assert.equal(now.notReceived, true, 'the answer is the form’s already')
   // the button it was sent with says so, in grey; no line of its own above the form
   assert.equal(now.button, 'Sending…')
   assert.equal(now.send, 'sending')
@@ -96,7 +96,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   )
   await becomes(async () => (await form()).beside, true, 'beside the send button, where the eye is')
   // confirmed, not received yet: still grey
-  await becomes(async () => (await form()).outline, () => color('--wp-sending'), 'pending: grey')
+  await becomes(async () => (await form()).outline, () => color('--wp-sending'), 'not received: grey')
   await becomes(async () => (await form()).word, '"● not received"')
   // then the button is itself again
   await onTheClock(page, 'its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
@@ -111,7 +111,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   await onTheClock(page, 'failed', async () => (await form()).state === 'failed' || null)
   await becomes(async () => (await form()).button, 'Try again')
   await becomes(async () => (await form()).send, 'failed')
-  await becomes(async () => (await form()).pending, true, 'back to the answer the server has')
+  await becomes(async () => (await form()).notReceived, true, 'back to the answer the server has')
   // and it says so, over the line of the answer the server has
   await becomes(async () => (await form()).label, "couldn't send it")
   await until('a red word', async () => (await form()).outline === (await color('--bad')) || null)

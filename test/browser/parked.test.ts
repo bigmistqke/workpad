@@ -81,7 +81,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
 
   // pressed: an answer like any form's, no longer parked, its body shown
   await parked.locator('button[name=action]').click()
-  await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
+  await until('not received', () => parked.getAttribute('data-wp-not-received').then(v => v != null || null))
   await becomes(() => parked.getAttribute('data-wp-parked'), null)
   await becomes(() => folded(parked), false, 'unfolded, as the reader left it')
   await becomes(() => parked.locator('.wp-form-body').isVisible(), true)

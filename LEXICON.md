@@ -98,7 +98,7 @@ changes, change it here in the same commit.
   the design moving on). `workpad settle`, or the reader's Settle in its chat.
 - **Held:** a form that waits on something else, not on the reader. `workpad hold`.
 - **Received:** an answer some agent has taken: a listen or a channel handed it out. Until then it is
-  **not received**, and the pad and `status` say so.
+  **not received** (a form's state `not-received` in the API), and the pad and `status` say so.
 - **Handled:** an answer the agent is done with: it replied in its chat, or ran `workpad handled`.
   Received is not handled: a received answer is still reminded of until it's handled.
 

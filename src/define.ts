@@ -661,7 +661,7 @@ export interface PadStatus {
   asks: string[]
   /** the chats with messages that nothing on the page shows (a block taken off): an error for the agent, never waiting for the reader (status.ts danglingChats) */
   dangling?: string[]
-  /** where each of them stands, as the page shows it: open, pending, received, handled, held, settled or parked */
+  /** where each of them stands, as the page shows it: open, not-received, received, handled, held, settled or parked */
   questions: { name: string; state: FormState }[]
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
   open: string[]
@@ -1449,7 +1449,7 @@ export interface Api {
   /**
    * The page's named forms and where each stands. The core looks after every `<form name>` without
    * an `action`: it sends a submit as an event, keeps drafts, puts the last answer back, and marks
-   * each form with its state (`data-wp-open`, `-pending`, `-received`, `-handled`, `-held`, `-settled`;
+   * each form with its state (`data-wp-open`, `-not-received`, `-received`, `-handled`, `-held`, `-settled`;
    * a held form shows why in `data-wp-held`). How that
    * looks is the page's styles'; this is for drawing more than the attributes allow (a summary, a
    * count). It changes when the forms are marked again: the log, the listeners or the page changed.
@@ -1486,17 +1486,17 @@ export interface Delivery {
 /**
  * Where a named form stands:
  * - open: no answer yet (or an agent asks again): it waits for the reader
- * - pending: answered, but nobody has picked the answer up yet
+ * - not-received: answered, but no agent has received the answer yet
  * - received: someone has its latest answer
  * - handled: someone is done with its latest answer
  * - held: an agent put it on hold, with a reason (`workpad hold`, "waits for !2145"): it waits on
  *   something else, not on the reader; released (`workpad release`), it is open again
  * - settled: answered elsewhere, not by the form: an agent settled it (`workpad settle`), or it is
- *   a form in a message in the chat under a form that is decided (handled); it asks nothing any more
+ *   a form in a message in the chat under a form that is handled; it asks nothing any more
  * - parked: written so (`:::form{name=… parked}`) and not answered: an idea set aside, which waits
  *   for no one until the reader answers it
  */
-export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'held' | 'settled' | 'parked'
+export type FormState = 'open' | 'not-received' | 'received' | 'handled' | 'held' | 'settled' | 'parked'
 
 /** What became of an answer: received (a wait or watch printed it, or the agent said so), handled (the agent acted on it). */
 export interface Marks {

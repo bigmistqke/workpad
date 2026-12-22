@@ -123,7 +123,7 @@ export interface Workpad {
   status(scope?: Scope): Promise<(PadStatus & { project: string })[]>
   /**
    * The forms: each question with its text, options, anchor, when it was asked, where it stands
-   * (open, pending, received, handled, held, settled), why it is held and its latest answer.
+   * (open, not-received, received, handled, held, settled), why it is held and its latest answer.
    */
   forms(query?: Scope & { state?: FormState | FormState[]; name?: string | string[] }): Promise<FormInfo[]>
   /** one form, or null when there is none of that name */
@@ -158,7 +158,7 @@ export interface Workpad {
   hold(form: FormRef, reason: string): Promise<WpEvent>
   /** release a held form: open again */
   release(form: FormRef): Promise<WpEvent>
-  /** settle a form answered elsewhere: it no longer counts as unanswered */
+  /** settle a form answered elsewhere: it no longer counts as open */
   settle(form: FormRef): Promise<{ event: WpEvent | null; forms: string[]; skipped: { name: string; state: string }[] }>
   /** say the agent is done with these events (answers): no listen hands them out again */
   handled(

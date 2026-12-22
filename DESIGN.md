@@ -1086,7 +1086,7 @@ Workpad's one interaction primitive, so the core's, on every pad
 - **Where each stands.** Every form gets one of four attributes, from the
   log: `data-wp-open` when it has no answer, or when a listener asks for it
   by name after its answer was handled (the agent wants a new answer);
-  `data-wp-pending` when it is answered but no agent received the answer;
+  `data-wp-not-received` when it is answered but no agent received the answer;
   `data-wp-received` once one did and hasn't handled it; `data-wp-handled`
   once it did; with either of the last two,
   `data-wp-outcome` quotes the answer as a JSON list of its parts: the button, each option chosen, what was written (the core marks events
@@ -1493,7 +1493,7 @@ agent forgetting to listen is caught from outside it:
 
 - **Questions.** A question is a named form, so the pads say which a pad
   asks: `questions(page)` returns their event types. Where each stands
-  (open, pending, received, handled; see Named forms) is one function,
+  (open, not-received, received, handled; see Named forms) is one function,
   `questionState` in `src/status.ts`, which the server and the pad both
   use, so `workpad status` and the pad never disagree. A question is
   open while it waits for the reader: it has no answer, or a running

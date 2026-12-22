@@ -13,7 +13,7 @@
  *   re-renders and reloads;
  * - puts the last answer back into the form, and its button in `data-wp-sent`;
  * - marks where the form stands, from the log and the listeners, with one of these attributes:
- *     data-wp-open / -pending / -received / -handled / -held / -settled / -parked: the question's
+ *     data-wp-open / -not-received / -received / -handled / -held / -settled / -parked: the question's
  *     state, as in status.ts. -handled has data-wp-outcome quoting the answer as a JSON list of its parts; -held
  *     holds the reason (also on the form: `.wp-form-held`); a form settled by a chat message
  *     (`workpad append --settles`) links to it at its top (`.wp-form-settled`); -parked is written
@@ -427,7 +427,7 @@ const sendButtons = (form: HTMLFormElement) =>
 function showStatus(form: HTMLFormElement) {
   const last = api.last(form.getAttribute('name')!)
   const delivery = last ? api.delivery().get(last.id) : undefined
-  const answered = form.hasAttribute('data-wp-pending') || form.hasAttribute('data-wp-received')
+  const answered = form.hasAttribute('data-wp-not-received') || form.hasAttribute('data-wp-received')
   const text =
     form.dataset.wpState === 'failed'
       ? (["couldn't send it", 'bad'] as const)
@@ -451,7 +451,7 @@ function showStatus(form: HTMLFormElement) {
 
 const ATTR: Record<FormState, string> = {
   open: 'data-wp-open',
-  pending: 'data-wp-pending',
+  'not-received': 'data-wp-not-received',
   received: 'data-wp-received',
   handled: 'data-wp-handled',
   held: 'data-wp-held',

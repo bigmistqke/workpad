@@ -360,7 +360,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   }
   assert.equal(replay[0]?.id, answer.id)
 
-  assert.equal((await wp.form('plan#scope'))?.state, 'pending')
+  assert.equal((await wp.form('plan#scope'))?.state, 'not-received')
   assert.deepEqual((await wp.form('plan#scope'))?.answer?.data, { what: ['Pages'] })
   const done = await wp.handled(got[0]!)
   assert.deepEqual(

@@ -33,7 +33,7 @@ A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 | --- | --- |
 | `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `server` (which of the shared server's: `root` or a remote's name; null on a project's own server) |
 | `pads(scope?)` | each pad: `pad` (its id), `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
-| `forms({ project?, pad?, state?, name? })` | each question: `pad`, `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `forms({ project?, pad?, state?, name? })` | each question: `pad`, `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, not-received, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
 | `status(scope?)` | what `workpad status` reports, per pad (`PadStatus`) |
 | `chats({ project?, pad?, chat? })` | each chat's `pad`, `chat`, `messages`, and whether it is `awaitingReply` |

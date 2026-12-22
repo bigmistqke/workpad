@@ -11,7 +11,7 @@
  * A question is a named form; its answers are the reader's events of its name. It stands:
  *   open      no answer yet, or the agent asks again: a wait or watch asks for it by name after its
  *             answer was handled
- *   pending   answered, but no agent has received the answer yet
+ *   not-received  answered, but no agent has received the answer yet
  *   received  an agent has the answer, and hasn't handled it yet
  *   handled   an agent is done with its latest answer
  *   held      an agent put it on hold, with a reason ("waits for !2145"): it doesn't wait for the
@@ -126,7 +126,7 @@ export function pressText(e: WpEvent): string {
 }
 
 /** The states, in the order a reader should see them: what waits on them first. */
-export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'held', 'settled', 'parked']
+export const STATES: FormState[] = ['open', 'not-received', 'received', 'handled', 'held', 'settled', 'parked']
 
 /** Why a question is held, who held it and when (HOLD). */
 export interface Hold {
@@ -233,7 +233,7 @@ export function questionState(
         : 'handled'
       : marks.received(last.id)
         ? 'received'
-        : 'pending'
+        : 'not-received'
   // held by an agent since its last answer, and not released: an answer after it ends it, as it
   // does a settle
   const hold = holdOf(name, last ? events.slice(events.lastIndexOf(last) + 1) : events)

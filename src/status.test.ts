@@ -82,20 +82,20 @@ const cases: [string, WpEvent[], Listener[], string[], string][] = [
   ['no answer, nobody listening: it waits for the reader', [], [], [], 'open'],
   ['no answer, a wait for it', [], [wait('pick')], [], 'open'],
   ['no answer, a listen on every page', [], [everyPage(null)], [], 'open'],
-  ['answered, not received', [answer], [], [], 'pending'],
-  ['answered, a wait for any answer about to pick it up', [answer], [wait(null)], [], 'pending'],
+  ['answered, not received', [answer], [], [], 'not-received'],
+  ['answered, a wait for any answer about to pick it up', [answer], [wait(null)], [], 'not-received'],
   ['answered and received', [answer], [], ['a1'], 'handled'],
   ['received, and a wait asks for it again: the agent wants a new answer', [answer], [wait('pick')], ['a1'], 'open'],
   ['received, a wait for any answer: not asked again', [answer], [wait(null)], ['a1'], 'handled'],
   ['received, a listen on every page asks for it by name: asked again', [answer], [everyPage('pick')], ['a1'], 'open'],
-  ['a newer answer, not received yet', [answer, newer], [], ['a1'], 'pending'],
+  ['a newer answer, not received yet', [answer, newer], [], ['a1'], 'not-received'],
   ["an agent's event of its name is no answer", [reply], [], [], 'open'],
   ["an agent's event after the answer does not hide it", [answer, reply], [], ['a1'], 'handled'],
   ['no answer, settled by an agent: answered elsewhere', [settle('c1', ['pick'])], [], [], 'settled'],
   ['settled, then a wait asks for it: still settled', [settle('c1', ['pick'])], [wait('pick')], [], 'settled'],
   ['settled, another form named: open', [settle('c1', ['other'])], [], [], 'open'],
-  ['settled, then answered after all: the answer counts', [settle('c1', ['pick']), answer], [], [], 'pending'],
-  ['answered, not received, then settled: the answer stays to see to', [answer, settle('c1', ['pick'])], [], [], 'pending'],
+  ['settled, then answered after all: the answer counts', [settle('c1', ['pick']), answer], [], [], 'not-received'],
+  ['answered, not received, then settled: the answer stays to see to', [answer, settle('c1', ['pick'])], [], [], 'not-received'],
   ['handled, then settled: handled', [answer, settle('c1', ['pick'])], [], ['a1'], 'handled'],
   ['received and asked again, then settled: settled', [answer, settle('c1', ['pick'])], [wait('pick')], ['a1'], 'settled'],
   ["a settle the reader's page appended: not settled", [settle('c1', ['pick'], false)], [], [], 'open'],
@@ -107,7 +107,7 @@ const cases: [string, WpEvent[], Listener[], string[], string][] = [
   ['held, then settled: settled', [hold('h1', ['pick']), settle('c1', ['pick'])], [], [], 'settled'],
   ['settled, then held: held', [settle('c1', ['pick']), hold('h1', ['pick'])], [], [], 'held'],
   ['settled, held, released: settled as before', [settle('c1', ['pick']), hold('h1', ['pick']), release('r1', ['pick'])], [], [], 'settled'],
-  ['held, then answered after all: the answer counts', [hold('h1', ['pick']), answer], [], [], 'pending'],
+  ['held, then answered after all: the answer counts', [hold('h1', ['pick']), answer], [], [], 'not-received'],
   ['held, answered, handled, asked again: open, the hold ended with the answer', [hold('h1', ['pick']), answer], [wait('pick')], ['a1'], 'open'],
   ['answered, handled, asked again, then held: held', [answer, hold('h1', ['pick'])], [wait('pick')], ['a1'], 'held'],
   ["a hold the reader's page appended: not held", [hold('h1', ['pick'], 'x', false)], [], [], 'open'],
@@ -116,7 +116,7 @@ const cases: [string, WpEvent[], Listener[], string[], string][] = [
   ['the reader settled it, then reopened it: open', [readerSettle('s1'), reopen('o1')], [], [], 'open'],
   ['reopened, then settled by an agent: settled', [readerSettle('s1'), reopen('o1'), settle('c1', ['pick'])], [], [], 'settled'],
   ['settled by an agent, reopened by the reader: open', [settle('c1', ['pick']), reopen('o1')], [], [], 'open'],
-  ['the reader settled it, then answered after all: the answer counts', [readerSettle('s1'), answer], [], [], 'pending'],
+  ['the reader settled it, then answered after all: the answer counts', [readerSettle('s1'), answer], [], [], 'not-received'],
   ["the agent can't settle it as the reader: open", [{ ...readerSettle('s1'), from: 'cli' }], [], [], 'open'],
 ]
 
@@ -180,7 +180,7 @@ test('projectStatus: a parked question is not open, unheard or awaiting until an
   const pressed = status([event('a1', 'later')])
   assert.deepEqual(
     pressed.questions.map(q => q.state),
-    ['pending', 'open'],
+    ['not-received', 'open'],
   )
   assert.deepEqual(answersFor(pressed, 'unreceived').map(e => e.id), ['a1'])
 })

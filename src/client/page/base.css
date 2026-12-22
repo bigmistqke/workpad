@@ -1261,7 +1261,7 @@ button:hover {
   transition: --wp-new-color 1.2s ease 1s;
 }
 
-/* named forms: the core marks where each stands (data-wp-open, -pending, -received, -handled); this is how that looks */
+/* named forms: the core marks where each stands (data-wp-open, -not-received, -received, -handled); this is how that looks */
 /* the button a form was sent with says how that goes (forms.ts): the answer is the form's already
    (optimistic), the button grey while the server hasn't confirmed it, green a moment once it has,
    red ("Try again") when it never got there. The form stays usable: the same answer isn't sent twice. !important: a send's
@@ -1333,7 +1333,7 @@ form.wp-form[data-wp-received] {
   --wp-state-text: '● received';
   --wp-window-state-color: color-mix(in srgb, var(--ok) 70%, var(--muted));
 }
-form.wp-form[data-wp-pending] {
+form.wp-form[data-wp-not-received] {
   --wp-state-text: '● not received';
   --wp-window-state-color: var(--wp-sending);
 }
@@ -1352,7 +1352,7 @@ form.wp-form[data-wp-parked] {
 /* its own state only: a form in a chat message in it has its own */
 form.wp-form:is(
     [data-wp-open],
-    [data-wp-pending],
+    [data-wp-not-received],
     [data-wp-received],
     [data-wp-parked],
     [data-wp-state='sending'],
