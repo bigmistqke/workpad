@@ -19,6 +19,8 @@ changes, change it here in the same commit.
   Each project runs its own (`workpad serve`).
 - **Shared server:** one server for several projects, set up in a machine config. Not used on this
   machine.
+- **Root:** the folders a config in `~/.config/workpad/` names, whose projects a shared server
+  serves. Nothing else is called root.
 - **Remote:** another machine's server, reached over ssh. Only a shared server shows remotes.
 - **Overview:** the server's root page, with a card for each page.
 
@@ -71,3 +73,4 @@ changes, change it here in the same commit.
 
 - **Board:** not a workpad word. Say what is meant: the **overview**, a **project**, or a **server**
   (another machine's: a **remote**).
+- **Entry:** root's old name. Say root.
