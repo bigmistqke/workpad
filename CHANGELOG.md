@@ -35,6 +35,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Quote from a chat message:** select text inside one message and press **Quote**; write your reply
+  in the popover, and the chat gets the quote with a *↩ from <who>* link back to the message.
+- **The selection pills are tinted,** like the overview's coloured pills; Comment starts with its
+  bubble icon.
+- **Your own chat messages are a tinted bubble,** and markdown in every bubble is readable in both
+  themes: quotes, lists, tables, highlighted code. A bubble's colours are a few `--md-*` variables.
 - **Keys in a chat:** in its box, ↑ and ↓ go through what you sent in that chat (a half-typed
   message is kept); Escape folds the chat you're in, keeping what you typed; unfolding a chat from
   its bar puts the caret in its box.
