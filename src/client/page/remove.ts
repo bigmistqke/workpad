@@ -1,7 +1,8 @@
 /**
- * The overview's dialog that archives or deletes a page, opened from the ✕ on its card.
+ * The overview's context menu on a page's card, and the dialog that archives or deletes the page.
  *
- * Archive is picked when it opens; Delete beside it. The button says the choice and turns red for
+ * Right-click a card (or its menu key, Shift+F10) for a menu at the pointer: Archive, Delete…. Each
+ * opens the dialog with that choice picked; the other beside it. The button says the choice and turns red for
  * Delete. It asks the page's project (POST <base>/api/wp/archive or /destroy, with the token's
  * cookie); the card then leaves with the overview's next live update. The dialog is the browser's
  * own <dialog>: Esc and Cancel close it. It sits outside what a live update writes again.
@@ -101,24 +102,85 @@ async function act(d: HTMLDialogElement) {
   }
 }
 
-/** Open the dialog for the page of the ✕ `button`, Archive picked. */
-function open(button: HTMLElement) {
+type How = (typeof CHOICES)[number]['how']
+
+/** Open the dialog for the page of the card `row`, `how` picked. */
+function open(row: HTMLElement, how: How) {
   dialog ??= make()
-  const row = button.closest<HTMLElement>('[data-wp-base]')
-  target = { base: row?.dataset.wpBase ?? '', page: button.dataset.wpRemove! }
-  dialog.querySelector('.wp-remove-title')!.textContent = `Remove “${button.dataset.wpTitle ?? target.page}”?`
-  dialog.querySelector<HTMLInputElement>('input[value=archive]')!.checked = true
+  target = { base: row.dataset.wpBase ?? '', page: row.dataset.wpRemove! }
+  dialog.querySelector('.wp-remove-title')!.textContent = `Remove “${row.dataset.wpTitle ?? target.page}”?`
+  dialog.querySelector<HTMLInputElement>(`input[value=${how}]`)!.checked = true
   dialog.querySelector<HTMLElement>('.wp-remove-error')!.hidden = true
   sync(dialog)
   dialog.showModal()
 }
 
-export function trackRemove() {
-  document.addEventListener('click', e => {
-    const button = (e.target as Element).closest?.<HTMLElement>('button[data-wp-remove]')
-    if (!button) return
-    // not the card's link under it
+let menu: HTMLElement | null = null
+/** the card the menu is open for */
+let menuRow: HTMLElement | null = null
+
+/**
+ * The menu: a manual popover, closed here by Esc, a press outside it, a scroll or the window losing
+ * focus. Not an auto one: the right-click's own release, outside it, would close it at once.
+ */
+function makeMenu(): HTMLElement {
+  const m = document.createElement('div')
+  m.className = 'wp-board-menu'
+  m.popover = 'manual'
+  m.setAttribute('role', 'menu')
+  for (const [how, label] of [
+    ['archive', 'Archive'],
+    ['destroy', 'Delete…'],
+  ] as const) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.setAttribute('role', 'menuitem')
+    b.dataset.how = how
+    b.textContent = label
+    b.addEventListener('click', () => {
+      m.hidePopover()
+      if (menuRow) open(menuRow, how)
+    })
+    m.append(b)
+  }
+  const hide = () => m.matches(':popover-open') && m.hidePopover()
+  document.addEventListener('pointerdown', e => !m.contains(e.target as Node) && hide(), true)
+  addEventListener('scroll', hide, true)
+  addEventListener('blur', hide)
+  m.addEventListener('keydown', e => {
+    if (e.key === 'Escape') return hide()
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    open(button)
+    const items = [...m.querySelectorAll('button')]
+    const at = items.indexOf(document.activeElement as HTMLButtonElement)
+    items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]!.focus()
+  })
+  document.body.append(m)
+  return m
+}
+
+/** Show the menu for `row` at (x, y), kept inside the window. */
+function showMenu(row: HTMLElement, x: number, y: number) {
+  menu ??= makeMenu()
+  menuRow = row
+  menu.style.left = '0px'
+  menu.style.top = '0px'
+  menu.showPopover()
+  const { width, height } = menu.getBoundingClientRect()
+  menu.style.left = `${Math.max(0, Math.min(x, innerWidth - width - 4))}px`
+  menu.style.top = `${Math.max(0, Math.min(y, innerHeight - height - 4))}px`
+  menu.querySelector('button')!.focus()
+}
+
+export function trackRemove() {
+  document.addEventListener('contextmenu', e => {
+    const row = (e.target as Element).closest?.<HTMLElement>('[data-wp-remove]')
+    if (!row) return
+    e.preventDefault()
+    // from the keyboard (menu key, Shift+F10) there is no pointer: under the focused card's title
+    if (e.button !== 2 && e.clientX === 0 && e.clientY === 0) {
+      const r = (document.activeElement?.closest('[data-wp-remove]') === row ? document.activeElement! : row).getBoundingClientRect()
+      showMenu(row, r.left, r.bottom)
+    } else showMenu(row, e.clientX, e.clientY)
   })
 }

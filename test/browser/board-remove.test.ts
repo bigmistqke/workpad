@@ -1,5 +1,5 @@
-// The overview's ⋯ on a page's card: a dialog that archives the page (picked when it opens) or
-// deletes it for good, its button following the choice. A shared server in-process (src/hub.ts)
+// The overview's context menu on a page's card: Archive or Delete… open a dialog with that choice
+// picked, which archives the page or deletes it for good, its button following the choice. A shared server in-process (src/hub.ts)
 // over a throwaway machine folder with one project.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser } from './project.ts'
 
-test('overview: ⋯ opens the dialog, Archive picked, the button follows the choice, Cancel and Esc close, the card goes', { timeout: 60000 }, async t => {
+test('overview: the card\'s context menu opens the dialog, its choice picked, the button follows the choice, Cancel and Esc close, the card goes', { timeout: 60000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-board-remove-')))
   const pages = path.join(root, 'jobs/asks/.workpad/pages')
   fs.mkdirSync(pages, { recursive: true })
@@ -40,14 +40,24 @@ test('overview: ⋯ opens the dialog, Archive picked, the button follows the cho
   const card = (title: string) => tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: title })
   const dialog = tab.locator('dialog.wp-remove')
   const go = dialog.locator('.wp-remove-go')
-  const open = async (title: string) => {
-    await card(title).hover()
-    await card(title).locator('button.wp-board-more').click()
+  const menu = tab.locator('.wp-board-menu')
+  const open = async (title: string, item = 'Archive') => {
+    await card(title).click({ button: 'right' })
+    await becomes(() => menu.evaluate(m => m.matches(':popover-open')), true)
+    await menu.locator('button', { hasText: item }).click()
     await becomes(() => dialog.evaluate(d => (d as HTMLDialogElement).open), true)
   }
 
-  // shown on hover only
-  await becomes(() => card('Old plan').locator('.wp-board-more').evaluate(el => getComputedStyle(el).opacity), '0')
+  // the menu: Esc closes it, nothing opened
+  await card('Old plan').click({ button: 'right' })
+  await becomes(() => menu.evaluate(m => m.matches(':popover-open')), true)
+  await tab.keyboard.press('Escape')
+  await becomes(() => menu.evaluate(m => m.matches(':popover-open')), false)
+  await becomes(() => dialog.count(), 0)
+  // Delete… opens it with Delete picked
+  await open('Old plan', 'Delete')
+  await becomes(() => dialog.locator('input[value=destroy]').isChecked(), true)
+  await tab.keyboard.press('Escape')
   await open('Old plan')
   await becomes(() => dialog.locator('.wp-remove-title').textContent(), 'Remove “Old plan”?')
   await becomes(() => dialog.locator('input[value=archive]').isChecked(), true)
@@ -98,8 +108,7 @@ test('overview: ⋯ opens the dialog, Archive picked, the button follows the cho
   await becomes(() => fs.readdirSync(path.join(root, 'jobs/asks/.workpad/archive')).filter(f => f.startsWith('old-')).length, 1)
 
   // Delete: gone, nothing kept
-  await open('Spent')
-  await dialog.locator('label', { hasText: 'Delete for good' }).click()
+  await open('Spent', 'Delete')
   await go.click()
   await becomes(() => card('Spent').count(), 0)
   assert.ok(!fs.existsSync(path.join(pages, 'spent.md')))

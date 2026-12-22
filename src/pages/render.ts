@@ -538,7 +538,7 @@ function labelChip(label: string) {
 function card(c: Card<BoardProject>, withProject: boolean) {
   // a page of a board that can't be reached now: as it last was, marked so (remoteStates says why)
   const away = c.project.unreachable
-  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}"${remoteOf(c.project)}${away ? html` data-wp-unreachable title="${`can't reach it now: ${away}`}"` : ''}>
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}"${remoteOf(c.project)}${removable(c)}${away ? html` data-wp-unreachable title="${`can't reach it now: ${away}`}"` : ''}>
     <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
     ${marks(c)}
     <span class="wp-board-meta"
@@ -572,28 +572,24 @@ function projectName(p: { url?: string; entry: string; label: string }) {
 
 /**
  * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
- * the pills for what waits on it, one under the other; its ✕ sits on the row's corner.
+ * the pills for what waits on it, one under the other.
  */
 function marks(c: Card<BoardProject>) {
   const pills = waitingPills(c.waiting, c.page.url, c.page.first)
-  const more = removeButton(c)
-  return c.page.badges || pills || more
+  return c.page.badges || pills
     ? html`<span class="wp-board-marks"
-        >${c.page.badges && html`<span class="wp-board-badges">${raw(c.page.badges)}</span>`}${pills}${more}</span
+        >${c.page.badges && html`<span class="wp-board-badges">${raw(c.page.badges)}</span>`}${pills}</span
       >`
     : ''
 }
 
 /**
- * The ✕ that opens the dialog to archive or delete the page (remove.ts in the page): on the row's
- * top-right corner, out of its content, so the badges and pills stay where they are. Not on another
- * machine's page (it has a `url`): this server can't remove it.
+ * The page a row's context menu can archive or delete (remove.ts in the page), on its row. Not on
+ * another machine's page (it has a `url`): this server can't remove it, and the row keeps the
+ * browser's own menu.
  */
-function removeButton(c: Card<BoardProject>) {
-  return c.project.url != null
-    ? ''
-    : html`<button type="button" class="wp-board-more" data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" aria-label="Archive or delete" title="Archive or delete">✕</button>`
-}
+const removable = (c: Card<BoardProject>) =>
+  c.project.url != null ? '' : html` data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}"`
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {
   return list.length

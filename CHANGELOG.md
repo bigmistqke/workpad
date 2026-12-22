@@ -52,8 +52,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- **Remove a page from the overview:** a page's card has a ✕ on its corner (on hover) that opens a dialog to
-  archive it, kept in `.workpad/archive/` with what was answered on it, or delete it for good, as
+- **Remove a page from the overview:** right-click a page's card for a menu, Archive or Delete…, that opens a
+  dialog to archive it, kept in `.workpad/archive/` with what was answered on it, or delete it for good, as
   `workpad archive` and `workpad destroy` do. It needs the project's token; another machine's
   pages have none.
 - **A task list that ended is put away from its row.** With two or more task lists in the corner's one card, the list it unfolds gives an ended one (failed or done) a ✕ at the right of its row, which puts it away without opening it. The card itself no longer shows a ✗ when one failed (it had no way to dismiss); it still turns red and names it.

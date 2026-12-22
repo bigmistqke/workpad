@@ -2231,35 +2231,43 @@ select.wp-board-view {
   gap: 3px;
   padding-top: 0.2em;
 }
-/* a card's ✕ (render.ts removeButton): a small round button in the row's top-right corner, in its
-   padding (the column scrolls, so it can't stand out past the row's edge), so the badges and pills
-   don't move; shown on hover and focus, over the card's link */
-.wp-board-more {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  z-index: 2;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  display: grid;
-  place-items: center;
+/* a card's context menu (remove.ts): Archive and Delete, at the pointer */
+.wp-board-menu {
+  inset: auto;
+  margin: 0;
+  min-width: 140px;
+  padding: var(--space-2xs);
   border: var(--hairline) solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 8px;
-  line-height: 1;
-  opacity: 0;
-}
-.wp-board-cards > li:hover .wp-board-more,
-.wp-board-more:focus-visible {
-  opacity: 1;
-}
-.wp-board-more:hover {
+  border-radius: var(--radius);
+  background: var(--bg);
   color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
 }
-/* the dialog the ✕ opens (remove.ts): Archive or Delete for good, the button saying which */
+.wp-board-menu button {
+  display: block;
+  width: 100%;
+  padding: var(--space-xs) var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.wp-board-menu button:hover,
+.wp-board-menu button:focus-visible {
+  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
+  outline: none;
+}
+.wp-board-menu button[data-how='destroy'] {
+  color: var(--bad);
+}
+.wp-board-menu button[data-how='destroy']:hover,
+.wp-board-menu button[data-how='destroy']:focus-visible {
+  background: color-mix(in srgb, var(--bad) var(--tint-faint), transparent);
+}
+/* the dialog a menu item opens (remove.ts): Archive or Delete for good, the button saying which */
 .wp-remove {
   width: min(400px, calc(100vw - 2 * var(--space-2xl)));
   padding: 0;
