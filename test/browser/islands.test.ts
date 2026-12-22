@@ -30,7 +30,7 @@ for (const [what, before, after] of cases) {
       if (before.includes(`name=${name}}`))
         proj.cli(
           'append',
-          '--page',
+          '--pad',
           'q',
           '--type',
           'chat:message',

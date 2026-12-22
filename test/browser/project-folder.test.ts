@@ -33,7 +33,7 @@ test(
       'append',
       '-C',
       toB,
-      '--page',
+      '--pad',
       'plan',
       '--type',
       'chat:message',

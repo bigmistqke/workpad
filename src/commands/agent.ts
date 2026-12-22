@@ -123,7 +123,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (sub === 'unsubscribe') {
     // An agent's subscriptions, taken off: one gone for good (a relay that stopped) stays a
     // subscriber of its pages otherwise. By its id or its name; the pages named, else all
-    if (!arg) throw new Error('usage: workpad agent unsubscribe <agent> [--page <pad>…]')
+    if (!arg) throw new Error('usage: workpad agent unsubscribe <agent> [--pad <pad>…]')
     const events = readEvents(proj.eventsFile)
     const byName = [...namesOf(events)].find(([, name]) => name === arg)?.[0]
     const agent = subscriptions(events).some(e => e.by === arg) ? arg : (byName ?? arg)
@@ -231,7 +231,7 @@ export default async function (c: Ctx): Promise<number | void> {
       return [
         ` You hear ${what}: ${mine.length} pad${mine.length === 1 ? '' : 's'} now${mine.length ? `: ${mine.join(', ')}` : ''}.`,
         others.length
-          ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <pad>\` takes one on.`
+          ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --pad <pad>\` takes one on.`
           : '',
         backlog ? `\n${backlog}` : '',
       ].join('')
@@ -272,7 +272,7 @@ export default async function (c: Ctx): Promise<number | void> {
                 : null
         if (why) {
           console.log(
-            `${why}: nothing brings answers here. Listen for them (\`workpad listen --wait --page <file>\` in the background), and in Claude Code tell the user what \`workpad claude doctor\` says is wrong`,
+            `${why}: nothing brings answers here. Listen for them (\`workpad listen --wait --pad <file>\` in the background), and in Claude Code tell the user what \`workpad claude doctor\` says is wrong`,
           )
           exit(1)
         }
@@ -283,13 +283,13 @@ export default async function (c: Ctx): Promise<number | void> {
       )
     else {
       console.log(
-        'nothing brings answers to this session: listen for them (`workpad listen --wait --page <file>` in the background)',
+        'nothing brings answers to this session: listen for them (`workpad listen --wait --pad <file>` in the background)',
       )
       exit(1)
     }
     return
   }
   throw new Error(
-    'usage: workpad agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]]]',
+    'usage: workpad agent [name <name> | name --clear | list | unsubscribe <agent> [--pad <p>…] | ping [<code> | --wait [--timeout <s>]]]',
   )
 }

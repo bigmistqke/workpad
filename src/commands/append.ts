@@ -28,7 +28,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const proj = needProject()
   if (!pageOpt || !opts.type)
     throw new Error(
-      "usage: workpad append --page <pad|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
+      "usage: workpad append --pad <pad|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
     )
   // a remote's page (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
   // shared server with the remote's token (src/remote-relay.ts)

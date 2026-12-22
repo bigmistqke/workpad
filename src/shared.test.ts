@@ -112,7 +112,7 @@ async function serve(m: Awaited<ReturnType<typeof machine>>) {
 test('a listen with no server waits for one, starts none, and gets the answer once one is served', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
-  const wait = m.run(a, 'listen', '--wait', '--page', 'plan')
+  const wait = m.run(a, 'listen', '--wait', '--pad', 'plan')
   await new Promise(r => setTimeout(r, 600))
   assert.equal(wait.exitCode, null, 'still waiting')
   assert.equal(await health(m.port), null, 'no server started')
@@ -234,7 +234,7 @@ test('an older workpad never replaces a newer shared server: it uses it', async 
   assert.equal((await health(m.port))?.version, '999.0.0')
 })
 
-test('a listen without --page in a project of an entry listens on every page of the entry', async () => {
+test('a listen without --pad in a project of an entry listens on every page of the entry', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const b = m.make('jobs/b')
@@ -250,7 +250,7 @@ test('a listen without --page in a project of an entry listens on every page of 
       agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
-  const own = m.run(a, 'listen', '--wait', '--page', 'plan', '--agent', 'a-agent')
+  const own = m.run(a, 'listen', '--wait', '--pad', 'plan', '--agent', 'a-agent')
   const coordinator = m.run(a, 'listen', '--agent', 'lead')
   await until('both to listen', async () => (await listeners('a')).length === 2)
   // held on every project of the entry, so b's page says who listens
@@ -332,7 +332,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   const m = await machine()
   const a = m.make('jobs/a')
   await serve(m)
-  const listen = m.run(a, 'listen', '--page', 'plan')
+  const listen = m.run(a, 'listen', '--pad', 'plan')
   await until('the listen to listen', async () => {
     const listeners = (await (
       await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
@@ -396,7 +396,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   m.cli(b, 'handled', waiting.id, '--agent', 'lead')
 
   // a's own session listens on its page: the coordinator takes b's only
-  const own = m.run(a, 'listen', '--page', 'plan', '--agent', 'a-agent')
+  const own = m.run(a, 'listen', '--pad', 'plan', '--agent', 'a-agent')
   await until("a's own listen", async () => (await listeners('a')).length === 1)
   const coordinator = m.run(a, 'listen', '--unfollowed', '--agent', 'lead')
   await until('the coordinator on b', async () => (await listeners('b')).some(l => l.agent === 'lead'))

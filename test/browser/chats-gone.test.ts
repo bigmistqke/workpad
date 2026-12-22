@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { becomes, browser, project, still, until, type Project } from './project.ts'
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const FORM = ':::form{name=pick}\n:radio[A]{name=x}\n:::\n'
 
@@ -91,7 +91,7 @@ test('a message in a chat whose form is gone is not counted, and its remove butt
   })
   // the agent's message in a chat whose form is gone, and an answer to a form in it
   say(proj, 'q', 'pick', 'an answer nobody has read')
-  proj.cli('append', '--page', 'q', '--type', 'pick/1', '--data', JSON.stringify({ x: 'A' }))
+  proj.cli('append', '--pad', 'q', '--type', 'pick/1', '--data', JSON.stringify({ x: 'A' }))
   // the tab counts as hidden: nothing is read by being in view
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
   await page.goto(proj.url('q'))
@@ -129,7 +129,7 @@ test('a gone chat and a gone comment thread share one details: two headings, cha
   // a comment on text that is gone, with nothing of where it was left
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'comments:new',

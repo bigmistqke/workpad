@@ -21,7 +21,7 @@ if wp task show progress migrate >/dev/null 2>&1; then
 fi
 
 # the agent: a chat message, its markdown on standard input
-say() { wp append --page "$1" --type chat:message --data "{\"chat\":\"$2\"}" "${@:3}" --text-file - >/dev/null; }
+say() { wp append --pad "$1" --type chat:message --data "{\"chat\":\"$2\"}" "${@:3}" --text-file - >/dev/null; }
 # the reader: an event as their browser posts it (JSON on standard input); prints its id
 reader() {
   wp fetch wp/events -X POST -H 'content-type: application/json' -d @- |

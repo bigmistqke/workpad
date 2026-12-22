@@ -42,7 +42,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'settled on p: two, three')
   await until('none counted', counted(0))
   await becomes(() => page.locator('form[data-wp-settled]').count(), 3)
-  assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
+  assert.match(proj.cli('status', '--pad', 'p'), /nothing open/)
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')
 
   // the reader answers one after all (its chevron unfolds it, a pick answers it): it counts again, as an answer
@@ -89,7 +89,7 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   await becomes(() => button('logger', 'Reopen').count(), 0)
 
   // the agent is handed it like an answer
-  const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
+  const heard = proj.run(['listen', '--wait', '--pad', 'p', '--timeout', '10'])
   assert.ok(heard.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:settle'), heard.stdout)
 
   // an empty box: it just settles
@@ -97,8 +97,8 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   await until('cache settled', () => page.locator('form[name=cache][data-wp-settled]').count().then(n => n === 1 || null))
   assert.deepEqual(proj.events().findLast(e => e.type === 'form:settle')!.data, { form: 'cache' })
   assert.ok(!proj.events().some(e => e.type === 'chat:message' && e.data.chat === 'cache'))
-  assert.match(proj.cli('status', '--page', 'p'), /logger/)
-  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /waiting for the reader: .*cache/)
+  assert.match(proj.cli('status', '--pad', 'p'), /logger/)
+  assert.doesNotMatch(proj.cli('status', '--pad', 'p'), /waiting for the reader: .*cache/)
   assert.deepEqual(errors, [])
 })
 
@@ -111,7 +111,7 @@ test('settle --replace-with keeps a form chat that talked where the form was; ch
   })
   const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
   const say = (chat: string) =>
-    proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-'], {
+    proj.run(['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-'], {
       input: 'Pino?\n',
     })
   say('logger')
@@ -145,7 +145,7 @@ test('append --settles: the reply settles its form, which links to the message',
   await page.goto(proj.url('p'))
   await until('two open', () => page.locator('form[data-wp-open]').count().then(n => n === 2 || null))
   const out = proj.run(
-    ['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'p', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
     { input: 'Pino, then.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -174,17 +174,17 @@ test('a form in a chat message counts until the reader writes in that chat after
   }
   await until('one counted', counted(1))
   const text = ':::form{name=ask}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::'
-  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+  proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
   await page.locator('[data-chat=talk] form[name="talk/ask"]').waitFor()
   await until('both counted', counted(2))
-  assert.match(proj.cli('status', '--page', 'p'), /talk\/ask/)
+  assert.match(proj.cli('status', '--pad', 'p'), /talk\/ask/)
 
   // the reader answers in words: the chat's form no longer counts, the page's own form does
   await page.fill('[data-chat=talk] textarea', 'let me think')
   await page.press('[data-chat=talk] textarea', 'Enter')
   await until('only the page form counted', counted(1))
   // passed over, it no longer reminds the agent either: `status` leaves it out, as the bar does
-  const status = proj.cli('status', '--page', 'p')
+  const status = proj.cli('status', '--pad', 'p')
   assert.doesNotMatch(status, /talk\/ask/, 'passed over: not listed for the agent')
   // the page's own form, `one`, still is
   assert.match(status, /nobody listens for one$/m)

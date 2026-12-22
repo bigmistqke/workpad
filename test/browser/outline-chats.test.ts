@@ -23,7 +23,7 @@ const PAGE = (withOld: boolean) =>
 const comment = (proj: Project, quote: string, before: string, after: string) =>
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'c',
     '--type',
     'comments:new',
@@ -31,7 +31,7 @@ const comment = (proj: Project, quote: string, before: string, after: string) =>
     JSON.stringify({ quote, before, after, block: 4, text: `about ${quote}` }),
   )
 const say = (proj: Project, chat: string, text: string) =>
-  proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+  proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
 
 /** The lines of ☰ as they read: a heading by its number and text, a line by its kind, title and marks. */
 const lines = (page: Page) =>

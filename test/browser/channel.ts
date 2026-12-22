@@ -69,7 +69,7 @@ export async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof chan
 
 /** An agent's chat message on `page`, appended with `env` (its session, its WORKPAD_AGENT). */
 export function say(proj: Project, page: string, text: string, env: Record<string, string>) {
-  const r = proj.run(['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text })], {
+  const r = proj.run(['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text })], {
     env,
   })
   assert.equal(r.status, 0, r.stderr)

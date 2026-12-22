@@ -71,7 +71,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // the agent replies from the command line
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -97,7 +97,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -111,7 +111,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'a dot on the badge')
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -131,7 +131,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'still unread')
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -242,7 +242,7 @@ test("comments: a form in the agent's reply is a form of the thread's chat, answ
   // the agent asks in the thread, as a form in its reply
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -371,7 +371,7 @@ test('a comment whose passage is gone is not drawn on the page: no badge, listed
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'g',
     '--type',
     'comments:new',
@@ -416,7 +416,7 @@ test(
     })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'r',
       '--type',
       'comments:new',
@@ -514,7 +514,7 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   await page.press('.wp-comment-new textarea', 'Enter')
   const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
   const reply = (text: string) =>
-    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text }))
+    proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text }))
   for (let i = 1; i <= 16; i++) reply(`reply ${i}: ${'a sentence that takes some room. '.repeat(3)}`)
   const thread = page.locator('.wp-thread:not(.wp-comment-new)')
   // its messages are its chat's, which scroll in the thread

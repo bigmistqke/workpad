@@ -28,11 +28,11 @@ const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p
  */
 export const identity = (session: string | null): string | null => process.env.WORKPAD_AGENT || session
 
-/** The one listen for these pages, stopping at the first answer: a --page each. */
-const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** The one listen for these pages, stopping at the first answer: a --pad each. */
+const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
-/** A confirmed channel takes these pages on: a --page each, and it exits at once. */
-const takeOn = (pages: PageStatus[]) => `workpad listen --channel ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** A confirmed channel takes these pages on: a --pad each, and it exits at once. */
+const takeOn = (pages: PageStatus[]) => `workpad listen --channel ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING =
@@ -145,7 +145,7 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     ]
     const latest = before.at(-1)
     lines.push(
-      `- ${p.page}${p.title && p.title !== p.page ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --page ${p.page}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
+      `- ${p.page}${p.title && p.title !== p.page ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --pad ${p.page}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
     )
   }
   if (!lines.length) return ''
@@ -217,8 +217,8 @@ export async function stopReminder(
       if (toWait.length === 1 && toWait[0] === p)
         todo.push(waitAdvice(
             channel,
-            `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`,
-            `its channel doesn't bring this pad's answers yet: run \`workpad listen --channel --page ${relFile(p.file)}\` (it exits at once)`,
+            `run \`workpad listen --wait --pad ${relFile(p.file)}\` in the background`,
+            `its channel doesn't bring this pad's answers yet: run \`workpad listen --channel --pad ${relFile(p.file)}\` (it exits at once)`,
           ))
       const { answers, comments } = toHandle(p)
       if (answers.length)
@@ -308,7 +308,7 @@ const NPX = ['npx', '@bigmistqke/workpad']
 
 /** The pong a channel pushes into its session for `workpad agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `workpad: pong. Answers on your workpad pads will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <pad>\` makes a pad yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
+  `workpad: pong. Answers on your workpad pads will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --pad <pad>\` makes a pad yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] | (() => readonly WpEvent[])) =>
@@ -317,10 +317,10 @@ export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] |
 /**
  * An answer a channel brings from an ssh remote's page (its page named as here, `mini:rg/develop/
  * workpad-dev`, src/remote-relay.ts): as answerLine, with the commands that reach it, each with
- * `--page`, since the event is in that remote's log, not this project's.
+ * `--pad`, since the event is in that remote's log, not this project's.
  */
 export const remoteLine = (e: WpEvent) =>
-  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --page ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --page ${e.page} …\`, or \`workpad handled ${e.id} --page ${e.page}\`)`
+  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --pad ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --pad ${e.page} …\`, or \`workpad handled ${e.id} --pad ${e.page}\`)`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):

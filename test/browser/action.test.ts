@@ -103,12 +103,12 @@ test(
     assert.equal(page.url(), proj.url('dash'), 'the form is not submitted as a page would be')
 
     // a listen gets them as answers, with data and where they were pressed; --type takes one action's
-    const only = lines(proj.cli('listen', '--wait', '--page', 'dash', '--type', 'redeploy'))
+    const only = lines(proj.cli('listen', '--wait', '--pad', 'dash', '--type', 'redeploy'))
     assert.deepEqual(
       only.map(e => e.type),
       ['redeploy'],
     )
-    const listened = proj.run(['listen', '--wait', '--page', 'dash'])
+    const listened = proj.run(['listen', '--wait', '--pad', 'dash'])
     const got = lines(listened.stdout)
     assert.deepEqual(
       got.filter(e => e.type === 'investigate').map(e => [e.data.call, e.at.item]),

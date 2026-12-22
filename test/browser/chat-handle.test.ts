@@ -65,7 +65,7 @@ test("unread: the agent's message waits until marked read", { timeout: 60000 }, 
   const { proj, page } = await setUp(t)
   await page.evaluate(() => (window as unknown as W).wpApi.chat('note-1', { source: 'probe' }).send('hi'))
   const reply = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'note-1', text: 'hello' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'note-1', text: 'hello' })),
   )
   const unread = () => page.evaluate(() => (window as unknown as W).wpApi.chat('note-1').unread().map(m => m.id))
   await becomes(unread, [reply.id])

@@ -304,7 +304,7 @@ export async function doctor(ctx: CommandContext) {
           mark: 'skip',
           text: pages.length
             ? `it follows ${pages.length} pad${pages.length > 1 ? 's' : ''}, those this session is subscribed to: ${pages.join(', ')}`
-            : 'it follows no pad: only those this session made (workpad new) or listened on by name (listen --page) are its own',
+            : 'it follows no pad: only those this session made (workpad new) or listened on by name (listen --pad) are its own',
         })
       }
     }

@@ -14,9 +14,9 @@ export default async function (c: Ctx): Promise<number | void> {
   const { thread } = await import('../thread.ts') // loaded here: see the imports
   // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
   const eventId = positionals[0]
-  if (!eventId) throw new Error('usage: workpad thread <event id> [--page <remote pad>]')
+  if (!eventId) throw new Error('usage: workpad thread <event id> [--pad <remote pad>]')
   const proj = needProject()
-  // an answer on a remote's page (`--page mini:rg/develop/workpad-dev`): read there, through the shared server
+  // an answer on a remote's page (`--pad mini:rg/develop/workpad-dev`): read there, through the shared server
   if (isRemotePage(pageOpt)) {
     await projectConfig(proj)
     const there = (await remoteCall(proj, `thread?page=${encodeURIComponent(pageOpt)}`)) as {

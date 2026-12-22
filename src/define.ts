@@ -654,7 +654,7 @@ export interface PageStatus {
   file: string
   /**
    * who hears the page, in the order they came to: subscribed to it (`workpad new`, `show`, `check`,
-   * `workpad listen --page`), or given a role that hears it (src/roles.ts)
+   * `workpad listen --pad`), or given a role that hears it (src/roles.ts)
    */
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
@@ -1125,7 +1125,7 @@ export interface Listener {
 
 /**
  * An agent that follows a page (/api/wp/followers): it hears the page's answers, by a subscription
- * (`workpad new`, `show`, `listen --page`) or its role, whether or not it listens there now.
+ * (`workpad new`, `show`, `listen --pad`) or its role, whether or not it listens there now.
  */
 export interface Follower {
   /** the agent's id (`--agent`, `WORKPAD_AGENT`, a plugin's session) */

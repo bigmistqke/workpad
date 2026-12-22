@@ -14,10 +14,10 @@ import { becomes, browser, project, scrollList, steady, still, until, type Proje
 const SHOTS = process.env.WORKPAD_SHOTS
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 /** The agent's messages `texts` in `chat`, in one go (cliAll). */
 const sayAll = (proj: Project, page: string, chat: string, texts: string[]) =>
-  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
 const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 const shoot = async (page: Page, name: string) => {

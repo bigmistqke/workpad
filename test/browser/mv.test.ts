@@ -52,7 +52,7 @@ test(
     })
     said(proj, 'scratch/notes')
     // an agent listens on the old id, from before the move
-    const listen = proj.spawnWith({ WORKPAD_AGENT: 'lead' }, 'listen', '--page', 'scratch/notes')
+    const listen = proj.spawnWith({ WORKPAD_AGENT: 'lead' }, 'listen', '--pad', 'scratch/notes')
     await until('the listen had the backlog', () => listen.output().includes('because it ships') || null, START)
     // the tab open on the page as it moves
     await page.goto(proj.url('scratch/notes') + '#chat:talk')

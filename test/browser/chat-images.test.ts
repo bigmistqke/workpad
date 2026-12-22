@@ -93,7 +93,7 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   await page.keyboard.press('Escape')
 
   // the agent is handed the text with the picture's path on disk
-  const listened = JSON.parse(proj.cli('listen', '--wait', '--page', 'p').trim().split('\n')[0]!)
+  const listened = JSON.parse(proj.cli('listen', '--wait', '--pad', 'p').trim().split('\n')[0]!)
   const images = /\n\nimages: (.+)$/.exec(listened.data.text)
   assert.ok(images, `an images line in ${JSON.stringify(listened.data.text)}`)
   assert.ok(path.isAbsolute(images[1]!) && images[1]!.endsWith(`/.workpad/assets/chat/${file}`))
@@ -131,7 +131,7 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   // an agent's message naming a picture on disk: kept, and shown the same
   fs.writeFileSync(path.join(proj.dir, 'shot.png'), Buffer.from(PNG, 'base64'))
   const reply = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'here: ![](shot.png)' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'here: ![](shot.png)' })),
   )
   const named = /^here: !\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)$/.exec(reply.data.text)?.[1]
   assert.ok(named && ![file, ...dropped].includes(named), `a picture of its own in ${reply.data.text}`)

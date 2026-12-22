@@ -18,10 +18,10 @@ test('listen --unfollowed in a project of its own: its pages no one follows; --w
     ((await (await fetch(proj.url(`api/wp/listeners?page=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
       ? true
       : null
-  assert.equal(proj.run(['listen', '--unfollowed', '--page', 'p']).status, 1, 'no --page with it')
+  assert.equal(proj.run(['listen', '--unfollowed', '--pad', 'p']).status, 1, 'no --pad with it')
 
   // its session listens on o: only p is taken
-  const own = proj.spawn('listen', '--page', 'o', '--agent', 'owner')
+  const own = proj.spawn('listen', '--pad', 'o', '--agent', 'owner')
   t.after(() => own.kill())
   await until('the owner listens', () => listening('o', 'owner'), START)
   answer('a1')
@@ -80,7 +80,7 @@ test(
       assert.equal(first.status, 0, first.stderr)
       assert.equal(
         first.stderr,
-        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --page .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
+        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --pad .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
       )
       assert.equal(subscribed(page, 'a1'), 1)
       const status = (await (await fetch(proj.url(`api/wp/status?page=${page}`))).json()) as { subscribers: string[] }[]
@@ -91,7 +91,7 @@ test(
       assert.equal(subscribed(page, 'a1'), 1)
 
       // the answer that waited comes in the next batch, once
-      const got = proj.run(['listen', '--wait', '--page', page, '--timeout', '3'], { env })
+      const got = proj.run(['listen', '--wait', '--pad', page, '--timeout', '3'], { env })
       assert.equal(got.status, 0, got.stderr)
       const lines = got.stdout
         .trim()
@@ -103,7 +103,7 @@ test(
         [[`${via}1`, false]],
       )
       proj.run(['handled', `${via}1`], { env })
-      assert.equal(proj.run(['listen', '--wait', '--page', page, '--timeout', '2'], { env }).status, 2, 'nothing left')
+      assert.equal(proj.run(['listen', '--wait', '--pad', page, '--timeout', '2'], { env }).status, 2, 'nothing left')
     }
     // a check of every page follows none of them
     assert.equal(proj.run(['check'], { env: { WORKPAD_AGENT: 'a2' } }).status, 0)
@@ -123,7 +123,7 @@ test(
     // the reader answered yesterday; the owner received it
     for (const id of ['old1', 'old2'])
       fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'shared', type: 'q', action: 'Go', data: {} }) + '\n')
-    assert.equal(proj.run(['listen', '--wait', '--page', 'shared', '--timeout', '3'], { env: owner }).status, 0)
+    assert.equal(proj.run(['listen', '--wait', '--pad', 'shared', '--timeout', '3'], { env: owner }).status, 0)
 
     // two more agents each add a form to it and check it
     for (const agent of ['b', 'c']) {

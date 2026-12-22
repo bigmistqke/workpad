@@ -32,8 +32,12 @@ after(async () => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-// the remote's own `workpad`, for what the relay runs there over ssh (an older remote's reply)
-fs.writeFileSync(path.join(ssh.dir, 'bin', 'workpad'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)} "$@"\n`)
+// the remote's own `workpad`, for what the relay runs there over ssh (an older remote's reply): an
+// older workpad takes `--page` where this one takes `--pad`, so the stand-in reads it as that
+fs.writeFileSync(
+  path.join(ssh.dir, 'bin', 'workpad'),
+  `#!/bin/sh\nfor a; do shift; [ "$a" = --page ] && a=--pad; set -- "$@" "$a"; done\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)} "$@"\n`,
+)
 fs.chmodSync(path.join(ssh.dir, 'bin', 'workpad'), 0o755)
 const sshEnv: NodeJS.ProcessEnv = { ...ssh.env, SHELL: '/bin/sh', WORKPAD_TIMERS: 'tunnelRetry=50' }
 delete sshEnv.CLAUDE_CODE_SESSION_ID
@@ -361,7 +365,7 @@ test('a remote without a token: its stream followed without one, and a reply goe
   await l.close()
   await until('its stream closed', () => oldStreams.length === before)
 
-  const r = await cli('s-old', 'append', '--page', 'old:plan', '--type', 'note', '--data', '{"text":"over ssh"}')
+  const r = await cli('s-old', 'append', '--pad', 'old:plan', '--type', 'note', '--data', '{"text":"over ssh"}')
   assert.equal(r.status, 0, r.stderr)
   const id = /^appended (\S+)$/m.exec(r.stdout)![1]
   const written = logOf(oldDir).find(x => x.id === id)!
@@ -384,13 +388,13 @@ test("a session follows a remote's page on its channel, and replies, handles and
   assert.match((await cli('s1', 'agent', 'ping', code)).stdout, /^confirmed/)
 
   // a listen on a remote's page without the channel is refused; with it, it is the session's
-  const wait = await cli('s1', 'listen', '--wait', '--page', 'mini:develop/workpad-dev')
+  const wait = await cli('s1', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev')
   assert.equal(wait.status, 1)
   assert.match(wait.stderr, /followed through the session's channel/)
-  const unknown = await cli('s1', 'listen', '--channel', '--page', 'mini:nowhere/page')
+  const unknown = await cli('s1', 'listen', '--channel', '--pad', 'mini:nowhere/page')
   assert.equal(unknown.status, 1)
   assert.match(unknown.stderr, /no project of mini is at \/nowhere\/page/)
-  const taken = await cli('s1', 'listen', '--channel', '--page', 'mini:develop/workpad-dev')
+  const taken = await cli('s1', 'listen', '--channel', '--pad', 'mini:develop/workpad-dev')
   assert.equal(taken.status, 0, taken.stderr)
   assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(pad workpad-dev of mini: develop, relayed by the shared server\)/)
   assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 's1' && e.page === 'mini:develop/workpad-dev'))
@@ -402,10 +406,10 @@ test("a session follows a remote's page on its channel, and replies, handles and
   const got = await until('pushed', () => ch.pushed().find(m => m.meta.id === asked.id))
   assert.equal(got.meta.page, 'mini:develop/workpad-dev')
   assert.equal(got.meta.type, 'chat:message')
-  assert.match(got.content, /^mini:develop\/workpad-dev: chat talk: "hello from the mini" \(id \S+; on a remote's pad: `workpad thread \S+ --page mini:develop\/workpad-dev`/)
+  assert.match(got.content, /^mini:develop\/workpad-dev: chat talk: "hello from the mini" \(id \S+; on a remote's pad: `workpad thread \S+ --pad mini:develop\/workpad-dev`/)
 
   // its reply, as itself, through the relay with the mini's token
-  const reply = await cli('s1', 'append', '--page', 'mini:develop/workpad-dev', '--type', 'chat:message', '--data', '{"chat":"talk","text":"a reply from the laptop"}')
+  const reply = await cli('s1', 'append', '--pad', 'mini:develop/workpad-dev', '--type', 'chat:message', '--data', '{"chat":"talk","text":"a reply from the laptop"}')
   assert.equal(reply.status, 0, reply.stderr)
   const replyId = /^appended (\S+)$/m.exec(reply.stdout)![1]
   const written = logOf(miniDir).find(e => e.id === replyId)!
@@ -424,10 +428,10 @@ test("a session follows a remote's page on its channel, and replies, handles and
   // a form's answer: pushed, then handled there; its thread read there
   const answer = await onMini('pick', { x: 'A' }, 'Send')
   await until('the answer pushed', () => ch.pushed().find(m => m.meta.id === answer.id))
-  const thread = await cli('s1', 'thread', answer.id, '--page', 'mini:develop/workpad-dev')
+  const thread = await cli('s1', 'thread', answer.id, '--pad', 'mini:develop/workpad-dev')
   assert.equal(thread.status, 0, thread.stderr)
   assert.match(thread.stdout, /pick/)
-  const handled = await cli('s1', 'handled', answer.id, '--page', 'mini:develop/workpad-dev')
+  const handled = await cli('s1', 'handled', answer.id, '--pad', 'mini:develop/workpad-dev')
   assert.equal(handled.status, 0, handled.stderr)
   assert.equal(handled.stdout.trim(), `handled ${answer.id}`)
   assert.ok(logOf(miniDir).some(e => e.type === 'workpad:handled' && e.by === 's1' && JSON.stringify(e.data).includes(answer.id)))

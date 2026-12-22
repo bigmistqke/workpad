@@ -22,7 +22,7 @@ function seed(proj: Project, events: (Record<string, unknown> & { minutesAgo: nu
 
 /** An agent's message in a chat, as the command line appends it. */
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+  proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
 
 /** The rows as the reader sees them (in the board's state view by default): page, chat label, last line, unread. */
 const rows = (page: Page, where = '[data-board=state] ') =>

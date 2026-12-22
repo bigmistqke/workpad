@@ -197,7 +197,7 @@ test(
     assert.equal(nudges().length, 1, 'once, not again within the 15 minutes')
     assert.equal(nudges()[0]!.data.to, 'agent-probe')
     // handed out like an answer to the agent's listen, which ends with it
-    const got = proj.cliWith(as, 'listen', '--wait', '--page', 'goldens')
+    const got = proj.cliWith(as, 'listen', '--wait', '--pad', 'goldens')
     assert.match(got, /task:stale/)
     assert.match(got, /build has had no update for/)
     // `workpad status` lists what runs

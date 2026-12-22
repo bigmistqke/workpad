@@ -10,7 +10,7 @@ const filler = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}.`).join('\n\
 const PAGE = `# Bare\n\nAbove.\n\n:::chat{name=talk bare}\n:::\n\n${filler}\n`
 
 const say = (proj: Project, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })))
 const readIds = (proj: Project) =>
   new Set(proj.events().filter(e => e.type === 'workpad:flag' && e.data?.flag === 'seen').flatMap(e => (e.data?.ids ?? []) as string[]))
 

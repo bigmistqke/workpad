@@ -95,7 +95,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
   await becomes(async () => (await dot())[0], false)
 
-  const wait = proj.spawn('listen', '--wait', '--page', 'q')
+  const wait = proj.spawn('listen', '--wait', '--pad', 'q')
   await until(
     'the wait listens',
     async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
@@ -182,7 +182,7 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -199,7 +199,7 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
     true,
   )
   // the page asks only the one question
-  assert.match(proj.cli('status', '--page', 'q'), /nobody listens for pick\n/)
+  assert.match(proj.cli('status', '--pad', 'q'), /nobody listens for pick\n/)
   assert.deepEqual(errors, [], 'no console errors')
 })
 
@@ -221,7 +221,7 @@ test(
     )
     await becomes(() => page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
-    const wait = proj.spawn('listen', '--wait', '--page', 'q')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
     await page.keyboard.press('Enter')
     const got = JSON.parse(await until('the wait got the message', () => wait.output(), START))
@@ -230,7 +230,7 @@ test(
 
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -247,7 +247,7 @@ test(
     // a message is markdown
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -264,7 +264,7 @@ test(
       () => proj.events().some(e => e.type === 'workpad:flag' && e.data.ids.includes(noted.id)) || null,
     )
     // a chat block asks nothing: the page has no open question
-    assert.match(proj.cli('status', '--page', 'q'), /nothing open/)
+    assert.match(proj.cli('status', '--pad', 'q'), /nothing open/)
     assert.deepEqual(errors, [], 'no console errors')
   },
 )
@@ -280,7 +280,7 @@ test('a message taller than the window is read once it fills the window', { time
   await page.waitForSelector('[data-chat=notes] .wp-chat textarea')
   const code = Array.from({ length: 40 }, (_, i) => `const line${i} = ${i}`).join('\n')
   const text = ['A long answer.', ...Array.from({ length: 3 }, () => '```ts\n' + code + '\n```')].join('\n\n')
-  proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'notes', text }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'notes', text }))
   const message = page.locator('[data-chat=notes] [data-wp-message]')
   await message.waitFor()
   await page.waitForSelector('[data-chat=notes] [data-wp-message] pre')
@@ -407,13 +407,13 @@ test(
     )
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
-    const first = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
+    const first = proj.spawn('listen', '--wait', '--pad', 'q', '--type', 'ask')
     const old = JSON.parse(await until('the first wait got the old answer', () => first.output(), START))
     assert.equal(old.data.why, 'nobody hears this')
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
-    const wait = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
     await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'heard')

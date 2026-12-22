@@ -19,7 +19,7 @@
  *
  * Without a role: an agent whose channel is confirmed hears every page (the one-agent-one-workpad
  * case); one whose channel isn't hears the pages it subscribed to (made, showed, checked, listened
- * on). Besides its role, an agent hears what it subscribed to by name (`listen --page`, `listen
+ * on). Besides its role, an agent hears what it subscribed to by name (`listen --pad`, `listen
  * --channel`); the pages it made, showed or checked only when its role hears `own`.
  *
  * Every page, from the moment it came to hear it: the board outlives sessions, and what earlier
@@ -28,7 +28,7 @@
  * after it was given the role, at its confirm for no role (Hearing.fresh): its channel pushes
  * nothing from before, and the turn-end check counts only what it was handed there. What was
  * waiting is said once instead, when it confirms (`workpad agent ping`), with how to take a page
- * up: `listen --page`, `listen --channel` (with or without a page), making, showing or checking it,
+ * up: `listen --pad`, `listen --channel` (with or without a page), making, showing or checking it,
  * or a role entry naming it (a folder, a page) make the page its own, and then what waits there
  * comes too. Nothing is lost: it stays on the page, in its counts and in `workpad status`.
  */

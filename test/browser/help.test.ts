@@ -28,7 +28,7 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
     if (name === 'help') continue
     assert.match(await help(name, '--help'), new RegExp(`^usage: workpad ${name}\\b`), name)
   }
-  assert.match(await help('listen', '--page', 'p', '-h'), /^usage: workpad listen/)
+  assert.match(await help('listen', '--pad', 'p', '-h'), /^usage: workpad listen/)
   assert.ok(!proj.events().some(e => e.type === 'workpad:handled'), 'nothing received: the answer still waits')
 
   // a plugin's command, and all of a plugin's commands

@@ -88,7 +88,7 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
   const before = (await page.evaluate(probe(reply), reply)) as Probe
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'f',
     '--type',
     'chat:message',
@@ -133,7 +133,7 @@ test(
     const before = (await page.evaluate(probe(selector), selector)) as Probe
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'f',
       '--type',
       'chat:message',

@@ -76,7 +76,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (me) await followPage(proj, base, made.id)
   else
     console.error(
-      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers are not received; \`workpad listen --wait --page ${relFile(made.file)}\` brings them`,
+      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers are not received; \`workpad listen --wait --pad ${relFile(made.file)}\` brings them`,
     )
   return
 }

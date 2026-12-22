@@ -20,7 +20,7 @@ export interface CommandHelp {
   details?: string | (() => Promise<string>)
 }
 
-const FILTERS = `  --page <pad|file>   only that pad and the pads below it
+const FILTERS = `  --pad <pad|file>     only that pad and the pads below it
   --type <type>        only events of that type (a form's name, chat:message, comments:new…)`
 
 /** What `set` and `remove` say of the answers of a form or chat they take off a pad. */
@@ -72,7 +72,7 @@ brings its answers. The reader's open tabs on other pads show a toast for it, wh
 
   agent: {
     usage:
-      '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]] [--role <role> [--set <name>=<value>…]]]',
+      '[name <name> | name --clear | list | unsubscribe <agent> [--pad <p>…] | ping [<code> | --wait [--timeout <s>]] [--role <role> [--set <name>=<value>…]]]',
     summary: 'who you are on the pads: your id and name; name yourself, see who else is around, check a channel reaches you',
     details: `Your id is --agent, else WORKPAD_AGENT, else the session an agent plugin names (claude(),
 opencode()). Alone, it says your id and your name.
@@ -83,7 +83,7 @@ opencode()). Alone, it says your id and your name.
   list                 everyone on this project: their name and id, their role and what it hears, what
                        each is subscribed to, what each listens on now; subscribed and not listening
                        is said
-  unsubscribe <agent>  take an agent (its id or name) off the pads named with --page, else off all
+  unsubscribe <agent>  take an agent (its id or name) off the pads named with --pad, else off all
                        of them and its role: one that is gone (a relay that stopped) stays a
                        subscriber otherwise
   ping [<code>]        does what a plugin pushes reach you? It pings your channel, which pushes a pong
@@ -106,7 +106,7 @@ opencode()). Alone, it says your id and your name.
                        confirmed channel hears every pad from the confirm on: what earlier
                        sessions left waiting isn't brought to you, nor yours at your turn's end;
                        the confirm lists it by pad, with the command that takes a pad up
-                       (\`workpad listen --channel --page <pad>\`): then it comes to you too
+                       (\`workpad listen --channel --pad <pad>\`): then it comes to you too
   --set <name>=<value> with --role: a value its {name}s take (--set job=42); also WORKPAD_SET,
                        pairs separated by spaces or commas`,
   },
@@ -342,7 +342,7 @@ left as it was (exit 1).`,
       "Without arguments, the menu: how pads are written, and each block's line under what an agent wants to do (ask, show, arrange, mark). With a topic's name, how to work with workpad beyond writing a pad (`workpad docs listen`; the menu lists the topics). With a block's name, the docs of the plugin that brings it (`workpad docs tabs`); a plugin's name works too. With `--all`, every topic and every plugin's docs.",
   },
   events: {
-    usage: '[--page <p>] [--type <t>] [--since <time|id>] [--last <n>] [--follow]',
+    usage: '[--pad <p>] [--type <t>] [--since <time|id>] [--last <n>] [--follow]',
     summary: 'print recorded events as ndjson; marks nothing received',
     details: `${FILTERS}
   --since <time|id>    only those after an ISO time or an event id
@@ -350,11 +350,11 @@ left as it was (exit 1).`,
   --follow             then print each new one as it comes`,
   },
   listen: {
-    usage: '[--page <p>… | --unfollowed] [--type <t>] [--wait [--timeout <s>] | --channel] [--agent <who>]',
+    usage: '[--pad <p>… | --unfollowed] [--type <t>] [--wait [--timeout <s>] | --channel] [--agent <who>]',
     summary:
       "print what you haven't handled on the pads (the reader's answers, other agents' messages) and each as it comes; --wait stops at the first, --channel hands over to your channel",
     details: `${FILTERS}
-  --page again         several pads in one listen: it listens on each, and takes what comes on any
+  --pad again          several pads in one listen: it listens on each, and takes what comes on any
   --wait               stop once it printed: all there are, or with none, the first to come
   --timeout <seconds>  with --wait: exit 2 when nothing came
   --channel            make the pads yours and exit: your session's channel brings their answers
@@ -364,7 +364,7 @@ left as it was (exit 1).`,
 It prints, one line each, everything on the pad you haven't handled, also from before it started,
 then each new one as it comes, and runs on: run it in the background. To get the next answer and
 your turn back, --wait. In a session whose channel is confirmed (workpad agent ping), --channel
-makes the pads yours (without --page, every pad, also those made later) and exits: the channel
+makes the pads yours (without --pad, every pad, also those made later) and exits: the channel
 brings the reader's answers waiting there and what comes; other agents' messages from before that
 someone already received are skipped, and it says how many (listen --wait hands them out). Each
 counts as received by you. One you
@@ -374,7 +374,7 @@ comment only by the reply. Then it lists what is left:
 answers to handle, chats waiting for your reply, questions still open.
 
 Any number listen on a pad, and each hears everything there but its own events: agents can talk
-to each other in the same chats. Without --page it listens on every pad (in a project of the
+to each other in the same chats. Without --pad it listens on every pad (in a project of the
 machine's root, every pad of the root).
 
 --unfollowed is for a coordinator, so no pad swallows an answer: it listens on every pad no live
@@ -387,13 +387,13 @@ follower goes, as do new pads. What it hands out counts as received by you. With
 confirmed channel takes these pads on (none becomes yours) and it exits.
 
 A pad of an ssh remote of the machine config is named by the remote, a colon and its path on that
-server: \`--channel --page mini:rg/develop/workpad-dev\` (pad workpad-dev of the project the mini
+server: \`--channel --pad mini:rg/develop/workpad-dev\` (pad workpad-dev of the project the mini
 serves at /rg/develop, \`mini: develop\` on the overview). The shared server relays what comes there
 from then on to your channel, the pad named so; reply there with append, handled and thread, each
-with that --page. Only with --channel, in a project the shared server serves.`,
+with that --pad. Only with --channel, in a project the shared server serves.`,
   },
   append: {
-    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]',
+    usage: '--pad <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]',
     summary: "add an event to a pad's log, as the agent (a reply, a chat message)",
     details: `  --data <json>          its data, as JSON on the command line: for short data without markdown
   --file <file|->        its data, as JSON from a file, or - for standard input
@@ -407,35 +407,35 @@ with that --page. Only with --channel, in a project the shared server serves.`,
                          channel hands it out, and it is no reply ("quiet": true in its data).
                          Not with --settles: a reply that decides a question is news
 
-  workpad append --page plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+  workpad append --pad plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
   It's **done**: see [the logger question](#form:logger).
   EOF
 
 It prints the new event's id (\`appended <id>\`): what \`workpad edit\` and a message's "replaces"
-take; with --settles, then \`settled <forms>\`. The pad must exist: --page names it as \`workpad get\`
+take; with --settles, then \`settled <forms>\`. The pad must exist: --pad names it as \`workpad get\`
 does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothing (exit 1).
 A chat message or a comment's reply is checked as \`workpad new\` checks a pad, rendered as it will
 show: one with problems (a diagram that doesn't parse, a link to a place that isn't there) prints
 them and appends nothing (exit 1). Without a server running, one is started to render it.
-On a remote's pad (\`--page mini:rg/develop/workpad-dev\`, see listen) it is appended there, as you,
+On a remote's pad (\`--pad mini:rg/develop/workpad-dev\`, see listen) it is appended there, as you,
 through the shared server; not with --settles.`,
   },
   handled: {
-    usage: '<event id> [<event id>…] [--page <remote pad>]',
+    usage: '<event id> [<event id>…] [--pad <remote pad>]',
     summary:
       'you are done with these answers: handled, so no listen hands them out again and nothing reminds you of them',
     details:
-      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it. An answer on a remote's pad: --page names it (`--page mini:rg/develop/workpad-dev`, see listen), and it is handled there, through the shared server.",
+      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), and it is handled there, through the shared server.",
   },
   thread: {
-    usage: '<event id> [--page <remote pad>]',
+    usage: '<event id> [--pad <remote pad>]',
     summary:
       'an answer or chat message with its question: the form as written, the chosen options marked, its answers and its chat',
     details:
-      "For acting on an answer you were handed (a listen, the channel) without piecing the question together from the pad and the log. Reads the pad and the log: no server needed. An answer on a remote's pad: --page names it (`--page mini:rg/develop/workpad-dev`, see listen), read there through the shared server.",
+      "For acting on an answer you were handed (a listen, the channel) without piecing the question together from the pad and the log. Reads the pad and the log: no server needed. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), read there through the shared server.",
   },
   status: {
-    usage: '[--page <p>]',
+    usage: '[--pad <p>]',
     summary:
       'per pad: questions without an answer, answers not received or not handled, chats waiting for a reply, who listens',
   },

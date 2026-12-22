@@ -28,7 +28,7 @@ Not the last block, so the page's chat keeps its glimpse.
 `
 
 const say = (proj: Project, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const shown = (page: Page, selector: string) => page.locator(selector).first().isVisible()
 // the form's question: its body, in its fold (its chat, after the fold, stays)
@@ -280,7 +280,7 @@ test('a #fragment into a folded window opens it, by the browser, and it stays op
     await proj.close()
   })
   const said = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: 'Wombats here.' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: 'Wombats here.' })),
   )
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))

@@ -111,7 +111,7 @@ test('the confirm says what waits from before, by page, with the command that ta
   assert.equal(lines.length, 2, 'only x: y has nothing waiting')
   assert.equal(
     lines[1],
-    `- x "Plan X": 1 open form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --page x\`; latest: \`workpad thread ${comment.id}\``,
+    `- x "Plan X": 1 open form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --pad x\`; latest: \`workpad thread ${comment.id}\``,
   )
   // nothing waiting: nothing said
   const empty = board()
@@ -129,17 +129,17 @@ test('an answer on that page after the confirm reaches the new session', async (
   assert.deepEqual((await pushed(log)).map(e => e.id), [answer.id])
 })
 
-test('taking the page up hands out what waited there: listen --page, or the channel catching up without agents’ talk', async () => {
+test('taking the page up hands out what waited there: listen --pad, or the channel catching up without agents’ talk', async () => {
   const { log } = board()
   const { message, comment } = sessionALeft(log)
   // A said something in x's chat before it left, which no one received
   const talk = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
   const role = confirm(log)
-  // `workpad listen --page x` hands out from the whole log, as any listen does
+  // `workpad listen --pad x` hands out from the whole log, as any listen does
   const listened: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => listened.push(e.id), { follow: false, mark: false, agent: 'B', forAgent: handedOut })
   assert.deepEqual(listened, [message.id, comment.id, talk.id])
-  // the page is B's now (listen --channel --page x): the channel catches up with the past, once
+  // the page is B's now (listen --channel --pad x): the channel catches up with the past, once
   appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   const heard = hearing(readEvents(log))
   assert.equal(heard.fresh('B', 'x'), null)
@@ -273,19 +273,19 @@ test('the turn-end check proposes in order what can work: confirm a possible cha
   sessionALeft(log)
   confirm(log)
   const reason = async (channel?: ChannelState) => (await stopReminder(ctx, 'A', new Set(), channel))!.reason
-  const listen = 'workpad listen --wait --page'
+  const listen = 'workpad listen --wait --pad'
   // a channel that is set up and not confirmed: confirm it, and nothing else yet
   const possible = await reason({ kind: 'possible' })
   assert.match(possible, /set up but not confirmed: run `workpad agent ping --wait`/)
   assert.doesNotMatch(possible, new RegExp(listen))
   // none can work: how to get one first, the listen after it, for a session that stays without
   const none = await reason({ kind: 'none', how: 'run `workpad claude install`' })
-  assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --page/)
+  assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --pad/)
   assert.doesNotMatch(none, /agent ping/)
   // a confirmed channel brings the answers: a page it doesn't hear is taken on, never waited on
   const confirmed = await reason({ kind: 'confirmed' })
-  assert.match(confirmed, /workpad listen --channel --page .*\(it exits at once\)/)
+  assert.match(confirmed, /workpad listen --channel --pad .*\(it exits at once\)/)
   assert.doesNotMatch(confirmed, /agent ping|listen --wait/)
   // a harness that can't tell: as before
-  assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --page/)
+  assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --pad/)
 })

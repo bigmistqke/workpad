@@ -48,7 +48,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
 
   // only the other form counts: the tab title, status
   await until('one counted', async () => (await page.title()).startsWith('(!1) ') || null)
-  const status = proj.cli('status', '--page', 'p')
+  const status = proj.cli('status', '--pad', 'p')
   assert.match(status, /logger/)
   assert.ok(!status.includes('start-history'), status)
   // the API says where it stands: parked

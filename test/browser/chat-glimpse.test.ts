@@ -7,10 +7,10 @@ import assert from 'node:assert/strict'
 import { becomes, browser, folded, project, scrollList, steady, still, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 /** The agent's messages `texts` in `chat`, in one go (cliAll). */
 const sayAll = (proj: Awaited<ReturnType<typeof project>>, chat: string, texts: string[]) =>
-  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
 const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 test(

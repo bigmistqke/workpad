@@ -763,7 +763,7 @@ export function createContext(base: Base) {
       ? `your channel brings what the reader sends there${waiting ? `, the ${answers} first` : ''}`
       : listening?.some(l => l.agent === agent && !l.unfollowed)
         ? `your listen there brings what the reader sends${waiting ? `, the ${answers} first` : ''}`
-        : `nothing of yours listens on it here: \`workpad listen --wait --page ${relFile(fileOf(proj, page))}\` brings ${waiting ? `the ${answers}, then ` : ''}what the reader sends`
+        : `nothing of yours listens on it here: \`workpad listen --wait --pad ${relFile(fileOf(proj, page))}\` brings ${waiting ? `the ${answers}, then ` : ''}what the reader sends`
     console.error(`you follow ${page}${already ? '' : ' now'}; ${how}`)
   }
 

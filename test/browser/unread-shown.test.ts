@@ -14,7 +14,7 @@ test('append refuses a chat message or a comment without its text, and nothing i
   const proj = await project({ pages: { p: PAGE } })
   t.after(() => proj.close())
   const append = (type: string, data?: string) =>
-    proj.run(['append', '--page', 'p', '--type', type, ...(data === undefined ? [] : ['--data', data])])
+    proj.run(['append', '--pad', 'p', '--type', type, ...(data === undefined ? [] : ['--data', data])])
 
   for (const [type, data, missing] of [
     ['chat:message', '{}', /chat and text are missing/],
@@ -89,7 +89,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
 
   // a whole message, out of view: unread, counted, and the toast goes to it
   const sent = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
   )
   await toast.waitFor({ state: 'visible' })
   await becomes(() => toast.getAttribute('aria-label'), 'unread: 1')

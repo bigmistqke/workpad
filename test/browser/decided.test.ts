@@ -44,7 +44,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   })
   await page.setViewportSize({ width: 900, height: 800 })
   await page.goto(proj.url('d'))
-  const wait = proj.spawn('listen', '--page', 'd')
+  const wait = proj.spawn('listen', '--pad', 'd')
   await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=logger]')
   await page.check('input[value=pino]')
@@ -178,7 +178,7 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
   await page.goto(proj.url('c'))
   await page.waitForSelector('form[name=logger][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 'c', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--agent', 'claude', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'c', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--agent', 'claude', '--settles', '--text-file', '-'],
     { input: 'Neither for now: keep **console** until the service has a log sink.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -241,7 +241,7 @@ test('decided: checkboxes and an other option, every picked answer marked and th
     await proj.close()
   })
   await page.goto(proj.url('k'))
-  const wait = proj.spawn('listen', '--page', 'k')
+  const wait = proj.spawn('listen', '--pad', 'k')
   await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=k'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=tools]')
   await page.check('input[value=eslint]')
@@ -287,7 +287,7 @@ test('decided: the bar says one word, a long answer stays out of it, the questio
   await page.goto(proj.url('c'))
   await page.waitForSelector('form[name=owner][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 'c', '--type', 'chat:message', '--data', '{"chat":"owner"}', '--agent', 'claude', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'c', '--type', 'chat:message', '--data', '{"chat":"owner"}', '--agent', 'claude', '--settles', '--text-file', '-'],
     { input: 'Decided: the server owns the messages.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -318,7 +318,7 @@ test('decided: an answer an agent received says ✓ received, and ✓ handled on
     await proj.close()
   })
   await page.goto(proj.url('d'))
-  proj.spawn('listen', '--page', 'd')
+  proj.spawn('listen', '--pad', 'd')
   await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=logger]')
   await page.check('input[value=pino]')

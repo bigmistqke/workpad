@@ -24,7 +24,7 @@ const shoot = async (page: Page, name: string, clip?: string) => {
 }
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 /** The docked chat, or none. */
 const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')?.dataset.chat ?? '')
@@ -187,7 +187,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   await until('pending', async () => ((await state()) === '"● not received"' || null))
 
   // an agent takes it: folded, its bar, the answer, a bar for each chat
-  const wait = proj.spawn('listen', '--page', 'w')
+  const wait = proj.spawn('listen', '--pad', 'w')
   await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null, START)
   await proj.handle('logger')
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
@@ -249,7 +249,7 @@ test('form window: --settles from a chat written in a form settles that form', {
   await page.goto(proj.url('s'))
   await page.waitForSelector('form[name=logger][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 's', '--type', 'chat:message', '--data', '{"chat":"logger/pick"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 's', '--type', 'chat:message', '--data', '{"chat":"logger/pick"}', '--settles', '--text-file', '-'],
     { input: 'pino, then.\n' },
   )
   assert.equal(out.status, 0, out.stderr)

@@ -515,7 +515,7 @@ export const RECEIVED = 'workpad:received'
 /**
  * The type of the event that subscribes an identity to a page (its `by`): `workpad new` for the
  * page it makes, and `show` and `check` for the page they name (data `{ own: true }`: the pages a
- * role's `own` hears, roles.ts); `workpad listen --page` for the pages it listens on (and `listen
+ * role's `own` hears, roles.ts); `workpad listen --pad` for the pages it listens on (and `listen
  * --channel` without a page for every page, on the page `''`; a subscription covers the pages below
  * it), when it is someone (`--agent`, `WORKPAD_AGENT`, a plugin's session). A subscription outlasts
  * the command: what is left on the page is the subscriber's to see to (the turn-end check), and a
@@ -888,7 +888,7 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
       `${unreceived.length} answer${unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(unreceived.map(e => e.type))].join(', ')})`,
     )
   if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
-  if (lines.length) lines.push(`→ workpad listen --wait --page ${file}`)
+  if (lines.length) lines.push(`→ workpad listen --wait --pad ${file}`)
   // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again. The
   // reader's messages only by a reply: a chat's are its waiting chats below, a comment's said here
   const { answers, comments } = toHandle(p)
@@ -935,7 +935,7 @@ export function replyTo(e: WpEvent): string | null {
   if (!fromReader(e)) return null
   const chat = replyChat(e)
   if (!chat) return null
-  const append = `workpad append --page ${e.page} --type ${CHAT_MESSAGE} --data '${JSON.stringify({ chat })}' --text-file -`
+  const append = `workpad append --pad ${e.page} --type ${CHAT_MESSAGE} --data '${JSON.stringify({ chat })}' --text-file -`
   if (e.type === CHAT_MESSAGE) return `a chat message wants a reply in its chat: ${append}`
   // the core calls such an event a comment: the reader's remark, with a thread (its chat) of its own
   return `a comment wants a reply in its thread: ${append}`

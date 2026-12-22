@@ -140,7 +140,7 @@ export default function terminal(): Plugin {
       '': {
         description:
           "print a link that opens the terminal drawer in this browser (it gives the browser the project's token); with --new, open a tab with the shell; with a program after --, run it in a new tab",
-        args: '[page]',
+        args: '[pad]',
         options: {
           new: { type: 'boolean?', description: 'open a new tab with the shell' },
         },
@@ -156,7 +156,7 @@ export default function terminal(): Plugin {
       open: {
         description:
           "show a pad in the browser tab whose drawer the reader used last (from a program in a terminal tab: that tab's drawer)",
-        args: '<page|file>',
+        args: '<pad|file>',
         async run(ctx) {
           if (!ctx.positionals[0]) throw new Error('usage: workpad terminal open <pad|file>')
           // a program in a tab knows its tab; anything else gets the drawer the reader used last

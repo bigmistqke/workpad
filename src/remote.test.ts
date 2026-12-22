@@ -78,7 +78,7 @@ test('a command runs on the remote board, with its output and exit code; its arg
   const data = { text: `it's "quoted", $HOME and a\nsecond line` }
   const appended = run([
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',
@@ -95,7 +95,7 @@ test('standard input passes through to the remote command', () => {
   // a process of its own: its standard input is the remote's as it is
   const r = spawnSync(
     process.execPath,
-    [CLI, '-C', 'mini:proj', 'append', '--page', 'plan', '--type', 'note', '--file', '-'],
+    [CLI, '-C', 'mini:proj', 'append', '--pad', 'plan', '--type', 'note', '--file', '-'],
     { cwd: here, env, input: '{"from":"stdin"}', encoding: 'utf8' },
   )
   assert.equal(r.status, 0, r.stderr)
@@ -104,7 +104,7 @@ test('standard input passes through to the remote command', () => {
 
 test('a file of this machine named with --file goes to the remote as its standard input', () => {
   fs.writeFileSync(path.join(here, 'data.json'), '{"from":"a local file"}')
-  const r = run(['-C', 'mini:proj', 'append', '--page', 'plan', '--type', 'note', '--file', 'data.json'])
+  const r = run(['-C', 'mini:proj', 'append', '--pad', 'plan', '--type', 'note', '--file', 'data.json'])
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(lastEvent().data, { from: 'a local file' })
   // one standard input: not two files, nor a file and -
@@ -113,7 +113,7 @@ test('a file of this machine named with --file goes to the remote as its standar
     '-C',
     'mini:proj',
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',
@@ -127,7 +127,7 @@ test('a file of this machine named with --file goes to the remote as its standar
     '-C',
     'mini:proj',
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',

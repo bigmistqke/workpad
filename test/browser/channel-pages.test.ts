@@ -23,14 +23,14 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   // the ping says what the channel covers: none of the pages yet, and which wait elsewhere
   const before = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(before, /You hear what your role solo hears: own: 0 pads now\./)
-  assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --page <pad>`/)
+  assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --pad <pad>`/)
   // the past on their page: another session's message, which a third one received; one no one
   // received; and the reader's answer, still waiting
-  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
-  proj.run(['listen', '--wait', '--page', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
-  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"unread"}'], {
+  proj.run(['listen', '--wait', '--pad', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"unread"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
   const old = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'old')!
@@ -39,7 +39,7 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   const handed = proj.run(['listen', '--channel'], { env })
   assert.equal(handed.status, 0, handed.stderr)
   assert.match(handed.stdout, /every pad, also those made later/)
-  assert.match(handed.stdout, /2 earlier messages from other agents not brought \(on theirs\): `workpad thread <id>` or `workpad events --page <pad>` reads them/)
+  assert.match(handed.stdout, /2 earlier messages from other agents not brought \(on theirs\): `workpad thread <id>` or `workpad events --pad <pad>` reads them/)
   // the reader's answer comes; other agents' messages from before don't, received by someone or not
   // the catch-up hands the page's past out in the log's order, at once: the two messages before b0
   // would have come before it
@@ -100,7 +100,7 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
 
   // its session comes back and listens: the page drops out, and the answer is its alone
   assert.equal(proj.run(['handled', 'b0'], { env }).status, 0)
-  const back = proj.spawn('listen', '--wait', '--page', 'theirs', '--agent', 's2')
+  const back = proj.spawn('listen', '--wait', '--pad', 'theirs', '--agent', 's2')
   // a process started: it may take START to listen
   await until('only s2 listens on theirs', async () => {
     const l = (await listeners(proj, 'theirs')) as unknown as { agent: string }[]

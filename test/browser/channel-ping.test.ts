@@ -89,7 +89,7 @@ test(
     await until(
       'the channel serves the new session',
       () => {
-        const r = proj.run(['listen', '--channel', '--page', 'mine'], { env })
+        const r = proj.run(['listen', '--channel', '--pad', 'mine'], { env })
         return r.status === 0 ? r : null
       },
       15000,

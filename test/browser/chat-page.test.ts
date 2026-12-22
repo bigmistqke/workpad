@@ -19,7 +19,7 @@ test(
     await page.goto(proj.url('p'))
     await page.waitForSelector('[data-chat=talk] textarea')
     const say = (text: string) =>
-      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+      proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
     say(
       'Which way?\n\n:::form{name=way}\n:radio[Plain links]{name=cross value=plain} :radio[Full URL]{name=cross value=url}\n:::\n\n:::details[Why ask?]\nBecause.\n:::',
     )
@@ -85,7 +85,7 @@ test(
     })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'p',
       '--type',
       'chat:message',
@@ -116,7 +116,7 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
     await b.close()
     await proj.close()
   })
-  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'before' }))
+  proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'before' }))
   await page.goto(proj.url('p'))
   await page.waitForSelector('[data-chat=talk] .wp-chat-message[data-from=agent] .wp-chat-bubble[data-md]')
   await page.fill('[data-chat=talk] textarea', 'mine')
@@ -146,7 +146,7 @@ test('a form in a message under a form closes once that form is decided: no long
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'p',
     '--type',
     'chat:message',
@@ -165,7 +165,7 @@ test('a form in a message under a form closes once that form is decided: no long
   proj.cli('handled', 'o1')
   await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wp-settled') || null))
   await becomes(() => inner.evaluate(f => f.hasAttribute('data-wp-open')), false, 'not counted as unanswered')
-  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
+  assert.doesNotMatch(proj.cli('status', '--pad', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])
 })
 

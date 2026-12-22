@@ -28,7 +28,7 @@
  * pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
  * back. The hooks follow it there (index.ts).
  *
- * A page of an ssh remote the session follows (`workpad listen --channel --page mini:rg/develop/
+ * A page of an ssh remote the session follows (`workpad listen --channel --pad mini:rg/develop/
  * workpad-dev`, a subscription in this board's log) comes through the shared server: the channel holds
  * one line there for all of them (holdRemote), which relays their events (src/remote-relay.ts), each
  * pushed as remoteLine says it, with the commands that answer there.
@@ -144,7 +144,7 @@ export async function channel(ctx: CommandContext) {
       )
       .catch(err => problem('taking the unfollowed pads failed', String(err)))
   }
-  // The pages of ssh remotes the session follows (`workpad listen --channel --page mini:rg/develop/
+  // The pages of ssh remotes the session follows (`workpad listen --channel --pad mini:rg/develop/
   // workpad-dev`, a subscription in this board's log): one line to the shared server for all of
   // them, which relays their events (src/remote-relay.ts); made again when they change
   let remote: { key: string; line: { close(): void } } | null = null

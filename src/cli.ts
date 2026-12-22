@@ -29,7 +29,7 @@ const parse = (args: string[]) =>
     allowPositionals: true,
     options: {
       // more than once for listen only: several pages at a time
-      page: { type: 'string', multiple: true },
+      pad: { type: 'string', multiple: true },
       type: { type: 'string' },
       data: { type: 'string' },
       timeout: { type: 'string' },
@@ -241,13 +241,13 @@ export async function run(args: string[], io: Io): Promise<number> {
     delete process.env.WORKPAD_PROJECT
     const project = projectAt(start.dir)
 
-    /** Every --page given; only listen takes more than one. */
-    const pagesGiven: string[] = (opts.page as string[] | undefined) ?? []
+    /** Every --pad given; only listen takes more than one. */
+    const pagesGiven: string[] = (opts.pad as string[] | undefined) ?? []
     if (pagesGiven.length > 1 && cmd !== 'listen') {
-      console.error(`workpad: ${cmd} takes --page once; only listen takes several`)
+      console.error(`workpad: ${cmd} takes --pad once; only listen takes several`)
       exit(1)
     }
-    /** The one --page of a command that takes one. */
+    /** The one --pad of a command that takes one. */
     const pageOpt: string | undefined = pagesGiven[0]
 
     const base: Base = {

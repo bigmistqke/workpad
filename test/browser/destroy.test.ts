@@ -36,7 +36,7 @@ test(
     await until('the watch had both answers', () => (watch.output().match(/\n/g) ?? []).length === 2 || null, START)
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'temp',
       '--type',
       'chat:message',

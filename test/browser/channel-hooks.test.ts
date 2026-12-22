@@ -87,7 +87,7 @@ test(
     const ch = await channel(proj, 's1')
     await pingpong(proj, ch, 's1')
     await until('the channel listens', async () => ((await listeners(proj, 'follow-ups')).length === 1 ? true : null))
-    const listen = proj.spawnWith(env, 'listen', '--wait', '--page', file)
+    const listen = proj.spawnWith(env, 'listen', '--wait', '--pad', file)
     t.after(() => listen.kill())
     await until('the listen listens too', async () => ((await listeners(proj, 'follow-ups')).length === 2 ? true : null), START)
     const [status] = await (await fetch(proj.url('api/wp/status?page=follow-ups'))).json()

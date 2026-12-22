@@ -59,7 +59,7 @@ test(
     await page.setViewportSize({ width: 900, height: 900 })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'c',
       '--type',
       'chat:message',
@@ -91,7 +91,7 @@ test(
     await page.setViewportSize({ width: 900, height: 900 })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'c',
       '--type',
       'chat:message',
@@ -130,7 +130,7 @@ test('a table in a chat message keeps its words whole and its spacing', { timeou
     '| terminal | a drawer at the bottom | its own `<aside id=wp-terminal>`, found again with `getElementById` |',
     '| comments | buttons and a layer over the page | appended to `<body>` |',
   ].join('\n')
-  proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: table }))
+  proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: table }))
   await page.goto(proj.url('c'))
   await until('the table', () =>
     page
@@ -168,7 +168,7 @@ test(
     await page.setViewportSize({ width: 700, height: 900 })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'c',
       '--type',
       'chat:message',
@@ -227,7 +227,7 @@ test(
       '',
       'After.',
     ].join('\n')
-    proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+    proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
     await page.goto(proj.url('c'))
     await until('the message', () =>
       page

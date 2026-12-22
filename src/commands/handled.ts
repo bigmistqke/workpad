@@ -9,8 +9,8 @@ export default async function (c: Ctx): Promise<number | void> {
 
   // the agent acted on these answers: they are handled, and no wait hands them out again
   const proj = needProject()
-  if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…] [--page <remote pad>]')
-  // answers on a remote's page (`--page mini:rg/develop/workpad-dev`): handled there, as this
+  if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…] [--pad <remote pad>]')
+  // answers on a remote's page (`--pad mini:rg/develop/workpad-dev`): handled there, as this
   // agent, through the shared server
   if (isRemotePage(pageOpt)) {
     const answer = (await remoteCall(proj, 'handled', {

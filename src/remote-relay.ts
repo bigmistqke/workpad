@@ -277,6 +277,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     const sent = await call(r, '/api/wp/append', { page: r.page, ...body })
     const error = (sent.body as { error?: string } | null)?.error ?? ''
     if (sent.status !== 404 || !/no route/.test(error)) return sent
+    // an older workpad's flag: --page
     return overSsh(r, ['append', '--page', r.page, '--type', body.type, '--file', '-', '--agent', body.agent], JSON.stringify(body.data))
   }
 

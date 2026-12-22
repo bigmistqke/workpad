@@ -15,7 +15,7 @@ test('a chat drawn again shows its messages rendered, never their raw text', { t
     await proj.close()
   })
   const say = (text: string) =>
-    proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'pick', text })))
+    proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'pick', text })))
   say('A **bold** claim.\n\n:::iframe\n<p>sketch</p>\n:::')
   say('Second `code` message.')
   await page.goto(proj.url('p'))

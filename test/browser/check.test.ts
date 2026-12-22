@@ -30,7 +30,7 @@ test('check: a chat nothing on the page shows any more, until it is back or prun
   const proj = await project({ pages: { q: `# Q\n\n${FORM}\n:::chat{name=notes}\n:::\n` } })
   t.after(() => proj.close())
   const say = (chat: string, text: string) =>
-    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+    proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
   say('pick', 'one')
   say('pick', 'two')
   say('notes', 'one')

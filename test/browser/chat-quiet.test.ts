@@ -10,7 +10,7 @@ const PAGE = `# P\n\n${Array.from({ length: 80 }, (_, i) => `Paragraph ${i}.`).j
 
 const append = (proj: Awaited<ReturnType<typeof project>>, text: string, ...flags: string[]) =>
   proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }), ...flags),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }), ...flags),
   )
 
 test('a quiet message shows in its chat, but is not unread: no badge, no toast, not counted', { timeout: 60000 }, async t => {

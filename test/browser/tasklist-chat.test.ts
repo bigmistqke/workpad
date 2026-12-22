@@ -99,7 +99,7 @@ async function unfold(chat: Locator) {
 
 test("tasklist chat: docked, it starts folded to its bar, the unread count on it; unfolded, read and kept so until the next docking", { timeout: 60000 }, async t => {
   const { proj, page, errors } = await withTasklist(t)
-  proj.cli('append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: 'Will do.' }))
+  proj.cli('append', '--pad', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: 'Will do.' }))
   const id = proj.events().find(e => e.type === 'chat:message' && e.data?.text === 'Will do.')!.id
   const read = () => proj.events().some(e => e.type === 'workpad:flag' && (e.data.ids as string[]).includes(id))
   await page.goto(proj.url('goldens'))
@@ -225,7 +225,7 @@ async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void })
     setup.push(['task', 'tick', 'goldens', 'faster', `Step ${i} of the work`, '--reflection', reflection])
   }
   for (let i = 1; i <= 12; i++)
-    setup.push(['append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: `Line ${i} from the agent, long enough to take a row of its own.` })])
+    setup.push(['append', '--pad', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: `Line ${i} from the agent, long enough to take a row of its own.` })])
   proj.cliAll(setup)
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('goldens'))

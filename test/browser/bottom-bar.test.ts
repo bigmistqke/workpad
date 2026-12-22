@@ -25,7 +25,7 @@ const shoot = async (page: Page, name: string) => {
 }
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const filler = (n: number) => 'A paragraph of the page, as you read it.\n\n'.repeat(n)
 
@@ -140,7 +140,7 @@ test(
     await page.goto(proj.url('w'))
     await page.locator('form[name=strategy] .wp-chat-message').first().waitFor()
     // one settled with nothing unread
-    const wait = proj.spawn('listen', '--page', 'w')
+    const wait = proj.spawn('listen', '--pad', 'w')
     t.after(() => void wait.kill())
     // a process started: it may take START to listen
     await until(
@@ -319,7 +319,7 @@ test(
     say(proj, 'w', 'serif', 'Serif reads calmer in the bars.')
     await page.goto(proj.url('w'))
     await page.locator('form[name=serif] .wp-chat-message').first().waitFor()
-    const wait = proj.spawn('listen', '--page', 'w')
+    const wait = proj.spawn('listen', '--pad', 'w')
     t.after(() => void wait.kill())
     // a process started: it may take START to listen
     await until(

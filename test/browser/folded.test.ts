@@ -24,7 +24,7 @@ const shoot = async (page: Page, name: string, clip?: string) => {
 }
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 /** The docked chat, or none. */
 const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')?.dataset.chat ?? '')
@@ -48,7 +48,7 @@ test(
     say(proj, 'f', 'go', 'Does it need the new font first?')
     say(proj, 'f', 'go', 'yes, the font and the density fix ship together')
     await page.goto(proj.url('f'))
-    const wait = proj.spawn('listen', '--page', 'f')
+    const wait = proj.spawn('listen', '--pad', 'f')
     await until(
       'a watch listens',
       async () => (await (await fetch(proj.url('api/wp/listeners?page=f'))).json()).length === 1 || null,
@@ -217,7 +217,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   await until('open', () => page.locator('form[data-wp-open]').count().then(n => n === 2 || null))
   // the agent settles it with its reply
   const out = proj.run(
-    ['append', '--page', 's', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 's', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
     { input: 'Pino, for **its speed**; console + jq stays for scripts.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -273,7 +273,7 @@ test('folded: an answer sent with a button and several choices: the button is th
     await proj.close()
   })
   await page.goto(proj.url('m'))
-  const wait = proj.spawn('listen', '--wait', '--page', 'm')
+  const wait = proj.spawn('listen', '--wait', '--pad', 'm')
   await until(
     'a wait listens',
     async () => (await (await fetch(proj.url('api/wp/listeners?page=m'))).json()).length === 1 || null,
@@ -308,7 +308,7 @@ test("folded: a chat being written in doesn't fold when its form is decided; it 
   await box.click()
   await page.keyboard.type('one more thing')
   // the agent picks the answer up: the form doesn't fold from under the box
-  const wait = proj.spawn('listen', '--wait', '--page', 'w')
+  const wait = proj.spawn('listen', '--wait', '--pad', 'w')
   await proj.handle('ask')
   await until('handled', () => page.locator('form[name=ask][data-wp-handled]').count().then(n => n === 1 || null))
   await still()
@@ -344,7 +344,7 @@ test('folded: in a timeline, the box sits in its step, the dot no longer filled'
   const accent = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent'))
   await page.waitForSelector('form[name=pick][data-wp-open]')
   const open = await dot()
-  const wait = proj.spawn('listen', '--wait', '--page', 't')
+  const wait = proj.spawn('listen', '--wait', '--pad', 't')
   await page.check('input[value=pino]')
   await page.click('form[name=pick] button.wp-primary')
   await proj.handle('pick')
@@ -388,7 +388,7 @@ test('folded: the message that settled a form shows whole as markdown after the 
   await until('open', () => page.locator('form[data-wp-open]').count().then(n => n === 1 || null))
   const long = Array.from({ length: 12 }, (_, i) => `- item ${i}`).join('\n')
   const out = proj.run(
-    ['append', '--page', 's', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 's', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
     { input: `Use **pino** with \`child()\` loggers:\n\n${long}\n` },
   )
   assert.equal(out.status, 0, out.stderr)

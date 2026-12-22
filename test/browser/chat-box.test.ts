@@ -15,7 +15,7 @@ A line above the chat.
 `
 
 const say = (proj: Project, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 test('a chat in a box takes its part, its messages scrolling in it', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: PAGE } })

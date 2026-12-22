@@ -10,7 +10,7 @@ test('a listen beside the channel on the same page: both hear the answer', { tim
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = pageOf(proj, 's1', 'mine')
-  const listen = proj.spawn('listen', '--wait', '--page', file, '--agent', 'other')
+  const listen = proj.spawn('listen', '--wait', '--pad', file, '--agent', 'other')
   await until('the listen listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null), START)
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')
@@ -57,7 +57,7 @@ test(
     const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
     const envs: Record<string, string>[] = [{ CLAUDE_CODE_SESSION_ID: 's1', WORKPAD_AGENT: 'coord' }, { CLAUDE_CODE_SESSION_ID: 's1' }]
     for (const env of envs) {
-      const r = proj.run(['listen', '--wait', '--page', file, '--timeout', '5'], { env })
+      const r = proj.run(['listen', '--wait', '--pad', file, '--timeout', '5'], { env })
       assert.equal(r.status, 0, r.stderr)
       const got = r.stdout
         .trim()
@@ -85,7 +85,7 @@ test(
       pushed(ch).some(m => m.meta.id === 'a1') && pushed(ch).some(m => m.meta.id === theirs.id) ? true : null,
     15000)
     // the agent replies in the answer's chat: that handles it
-    proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
+    proj.run(['append', '--pad', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
     const [status] = await (await fetch(proj.url('api/wp/status?page=mine'))).json()
     assert.deepEqual(status.forAgent.filter((i: { state?: string }) => i.state === 'unhandled'), [], 'the reply handled it')
 
@@ -165,7 +165,7 @@ test("the channel pushes the reader's settle and reopen from a form's chat, as r
   await until('both received', () =>
     ['settle1', 'reopen1'].every(id => proj.events().some(e => e.type === 'workpad:received' && e.data.event === id)) || null,
   )
-  assert.doesNotMatch(proj.cli('status', '--page', 'mine'), /no agent received/)
+  assert.doesNotMatch(proj.cli('status', '--pad', 'mine'), /no agent received/)
 })
 
 test(
@@ -203,6 +203,6 @@ test(
     )
     await until('the note pushed', () => pushed(ch).find(m => m.meta.id === 'n1'))
     await until('received', () => proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'n1') || null)
-    assert.doesNotMatch(proj.cli('status', '--page', 'mine'), /no agent received/)
+    assert.doesNotMatch(proj.cli('status', '--pad', 'mine'), /no agent received/)
   },
 )

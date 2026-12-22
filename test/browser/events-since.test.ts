@@ -46,7 +46,7 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const hello = proj.logged(
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -73,7 +73,7 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   await until('the message loaded', () => loads.find(l => l.events.some(e => e.id === mine.id)))
   const as = { WORKPAD_AGENT: 'helper-1', CLAUDE_CODE_SESSION_ID: '' }
   proj.cliWith(as, 'agent', 'name', 'Helper')
-  const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
+  const wait = proj.spawnWith(as, 'listen', '--wait', '--pad', 'q')
   await until('the wait got it', () => wait.output(), START)
   await until('the chat says who received it', async () => (await line.textContent()) === 'received by Helper' || null)
   // the loads are noted as their bodies are read, which can come after the page showed what they brought

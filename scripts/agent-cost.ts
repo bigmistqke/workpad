@@ -105,7 +105,7 @@ async function main() {
   const json = args.includes('--json')
   const id = args.find(a => !a.startsWith('-'))
   if (!id && !session) {
-    console.error('usage: node scripts/agent-cost.ts <agent id> [--session <id>] [--project <dir>] [--json] [--task <page> <id>]')
+    console.error('usage: node scripts/agent-cost.ts <agent id> [--session <id>] [--project <dir>] [--json] [--task <pad> <id>]')
     process.exit(1)
   }
   const root = path.join(os.homedir(), '.claude', 'projects')

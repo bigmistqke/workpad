@@ -17,7 +17,7 @@ const PAGE = `# P\n\n${filler}\n\n:::chat{name=talk height=auto}\n:::\n\n${fille
 /** The agent's messages, each [chat, text], in one go (cliAll), on `page`. */
 const sayAll = (proj: Project, messages: [chat: string, text: string][], page = 'p') =>
   proj.loggedAll(
-    proj.cliAll(messages.map(([chat, text]) => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])),
+    proj.cliAll(messages.map(([chat, text]) => ['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])),
   )
 
 const list = (win: Locator) => win.locator(':scope > .wp-chat-home > .wp-chat > .wp-chat-messages')
