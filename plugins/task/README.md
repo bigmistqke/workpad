@@ -111,11 +111,13 @@ can show each of its task lists in its Tasks section so:
 `workpad check` names a `::task` without an id, or with an id that isn't
 one. It shows task lists of the project's own log only.
 
-A plugin's block places task lists itself as it places any block: its
-context's `markdown` renders the block and returns its HTML.
+A plugin's block places task lists itself with `ctx.task(page, id)`,
+which this plugin adds to every block's context: it returns the HTML the
+`::task{id=… page=…}` block renders. `page` left out (`ctx.task(id)`) or
+null is the block's own page.
 
 ```ts
-html: async ctx => (await Promise.all(ids.map(id => ctx.markdown(`::task{id="${id}" page="${page}"}`)))).join('')
+html: async ctx => (await Promise.all(ids.map(id => ctx.task(page, id)))).join('')
 ```
 
 `workpad task tick <page> <id> "<title>" --reflection -` ticks a step, found

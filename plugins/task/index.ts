@@ -25,6 +25,7 @@ import {
   type Command,
   type CommandContext,
   type DirectiveContext,
+  type ServerContext,
   type Plugin,
 } from '@bigmistqke/workpad'
 import { appendEvent, chatNew, handle, handledIds, read } from '@bigmistqke/workpad/log'
@@ -120,6 +121,29 @@ const end = (state: 'done' | 'failed'): Command => ({
 })
 
 /**
+ * `ctx.task(page, id)` in any plugin's block (Plugin.context): the HTML the `::task` block renders
+ * for task list `id` on `page`. `page` null, undefined or left out (`ctx.task(id)`) is the block's own page.
+ */
+declare module '@bigmistqke/workpad' {
+  interface DirectiveContext {
+    task(id: string): Promise<string>
+    task(page: string | null | undefined, id: string): Promise<string>
+  }
+  interface FenceContext {
+    task(id: string): Promise<string>
+    task(page: string | null | undefined, id: string): Promise<string>
+  }
+}
+
+const quote = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+/** Plugin.context's `task`: the `::task` block for `id` on `page` (the block's own when left out), rendered by the block's context. */
+function taskHtml(ctx: ServerContext, ...args: [string] | [string | null | undefined, string]): Promise<string> {
+  const [page, id] = args.length === 1 ? [null, args[0]] : args
+  return ctx.markdown(`::task{id="${quote(id ?? '')}"${page ? ` page="${quote(page)}"` : ''}}`)
+}
+
+/**
  * `::task{id=<id> page=<page>}`: task list `id`'s window in the page, the one its card docks, live
  * (block.ts); `page` the page it was planned on, by default the block's own. An island: the server
  * renders nothing of it, the browser draws it from the log.
@@ -146,6 +170,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     // its window has no ↖ (window.ts)
     style: 'style.css',
     blocks: { task: taskBlock },
+    context: { task: taskHtml },
     // its chat is drawn only in its window, which a page shows docked (`?dock=task:<id>`)
     chats: {
       view: chat => {
