@@ -146,8 +146,8 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
     assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="servers" popovertarget="wp-filter-servers">Servers: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
     const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
     assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-filter-count">([^<]*)/.exec(row!)![1]]), [
-      ['', 'root', '1 page'],
-      ['data-state="up"', 'mini', '1 page'],
+      ['', 'root', '1 pad'],
+      ['data-state="up"', 'mini', '1 pad'],
     ])
     // the name a label's chip of its colour; the root an empty slot where an ssh remote has its dot
     assert.match(rows[1]![1]!, new RegExp(`<span class="wp-label" style="--wp-label-hue:${labelHue('mini')}">mini</span`))

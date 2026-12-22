@@ -129,7 +129,7 @@ export function parseMove(
   const [first, ...rest] = args
   if (first === undefined) throw new Error('say how far: `<n>/<total> "<note>"` or `"<note>"`')
   if (first === 'done' || first === 'failed')
-    throw new Error(`\`workpad task ${first} <page> <id> "<note>"\` ends a task list; \`task log\` logs it`)
+    throw new Error(`\`workpad task ${first} <pad> <id> "<note>"\` ends a task list; \`task log\` logs it`)
   let n: number | null = null
   let total: number | null = null
   let state: TaskState = 'running'

@@ -96,7 +96,7 @@ function target(
   ctx: CommandContext,
   usage: string,
   words = true,
-  noPage = (page: string, _id: string) => `no page ${page}`,
+  noPage = (page: string, _id: string) => `no pad ${page}`,
 ): { page: string; id: string; rest: string[] } {
   const [name, id, ...rest] = ctx.positionals
   if (!name || !id || (words && !rest.length)) throw new Error(`usage: ${usage}`)
@@ -108,14 +108,14 @@ function target(
 
 /** How a task list gets the page it needs: `workpad new`, then the task list on it. */
 const MAKE_PAGE = (id: string) =>
-  `a task list needs a page to show on: make one with \`workpad new <topic>\`, then \`workpad task new <topic> ${id} --file -\``
+  `a task list needs a pad to show on: make one with \`workpad new <topic>\`, then \`workpad task new <topic> ${id} --file -\``
 
 /** `task done` and `task failed`: the task list ended, with a note. */
 const end = (state: 'done' | 'failed'): Command => ({
-  description: `end a task list as ${state}, with a note. Appends an event; the page is left as it is`,
-  args: '<page|file> <id> ["<note>"]',
+  description: `end a task list as ${state}, with a note. Appends an event; the pad is left as it is`,
+  args: '<pad|file> <id> ["<note>"]',
   async run(ctx) {
-    const { page, id, rest } = target(ctx, `workpad task ${state} <page> <id> "<note>"`, false)
+    const { page, id, rest } = target(ctx, `workpad task ${state} <pad> <id> "<note>"`, false)
     await move(ctx, page, id, ended(state, rest))
   },
 })
@@ -185,7 +185,7 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
       [PLAN]: {
         description:
-          "a task list's steps planned (`workpad task new`): `{ id, title, description?, steps }`, `steps` an array of titles. The latest of its page and id is its plan",
+          "a task list's steps planned (`workpad task new`): `{ id, title, description?, steps }`, `steps` an array of titles. The latest of its pad and id is its plan",
       },
       [TICK]: {
         description:
@@ -221,7 +221,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           'GET /*': route(
             {
               description:
-                'a task list as it is read, `/api/task/<page>/<id>`: its title, description and steps, each ticked one with its time and reflection, as text',
+                'a task list as it is read, `/api/task/<pad>/<id>`: its title, description and steps, each ticked one with its time and reflection, as text',
             },
             async req => {
               const { taskOf, textOf } = await plans()
@@ -243,8 +243,8 @@ export default function task(options: TaskOptions = {}): Plugin {
     commands: {
       log: {
         description:
-          'log a line on a task list on a page, named by an id of your choosing. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the page is left as it is',
-        args: '<page|file> <id> [<n>/<total>] "<note>"',
+          'log a line on a task list on a pad, named by an id of your choosing. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the pad is left as it is',
+        args: '<pad|file> <id> [<n>/<total>] "<note>"',
         options: {
           eta: {
             type: 'string?',
@@ -255,7 +255,7 @@ export default function task(options: TaskOptions = {}): Plugin {
         },
         async run(ctx) {
           const { planOf } = await plans()
-          const { page, id, rest } = target(ctx, 'workpad task log <page> <id> [<n>/<total>] "<note>" [--eta 20m]')
+          const { page, id, rest } = target(ctx, 'workpad task log <pad> <id> [<n>/<total>] "<note>" [--eta 20m]')
           if (!planOf(read(ctx.eventsFile).events, page, id)) throw noPlan(page, id)
           // the count is its ticked steps: a count given is left out
           if (parseCount(rest[0]!)) {
@@ -277,8 +277,8 @@ export default function task(options: TaskOptions = {}): Plugin {
       failed: end('failed'),
       new: {
         description:
-          "plan a task list's steps on a page: JSON, `{ title, description?, steps }`: `title` one line, `description` text, `steps` an array of titles, each one line; a step's state comes from `task tick`, not the plan. Markdown is refused. Appends a `task:plan` event; checked against the steps ticked so far, and nothing is appended on a problem",
-        args: '<page|file> <id>',
+          "plan a task list's steps on a pad: JSON, `{ title, description?, steps }`: `title` one line, `description` text, `steps` an array of titles, each one line; a step's state comes from `task tick`, not the plan. Markdown is refused. Appends a `task:plan` event; checked against the steps ticked so far, and nothing is appended on a problem",
+        args: '<pad|file> <id>',
         options: {
           file: {
             type: 'string',
@@ -293,12 +293,12 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(MAKE_PAGE(isTaskId(id) ? id : '<id>'))
           }
           if (ctx.options.file === undefined || ctx.positionals.length !== 2)
-            throw new Error('usage: workpad task new <page> <id> --file <file|->')
+            throw new Error('usage: workpad task new <pad> <id> --file <file|->')
           const { page, id } = target(
             ctx,
-            'workpad task new <page> <id> --file <file|->',
+            'workpad task new <pad> <id> --file <file|->',
             false,
-            (page, id) => `no page ${page}; ${MAKE_PAGE(id)}`,
+            (page, id) => `no pad ${page}; ${MAKE_PAGE(id)}`,
           )
           const { planOf, replanProblems, stepsFromJson, taskOf } = await plans()
           const input = readInput(ctx.options.file as string, 'file')
@@ -342,7 +342,7 @@ export default function task(options: TaskOptions = {}): Plugin {
       tick: {
         description:
           'tick a step of a task list by its title, with its reflection (**Happened:**, **Why different:** when it went otherwise than planned, **Next:**): appends a `task:tick` event, moves the task list, and prints the steps still open',
-        args: '<page|file> <id> <title>',
+        args: '<pad|file> <id> <title>',
         options: {
           reflection: {
             type: 'string?',
@@ -353,7 +353,7 @@ export default function task(options: TaskOptions = {}): Plugin {
         },
         async run(ctx) {
           const { missingParts, openLines, planOf, taskOf, titleKey } = await plans()
-          const usage = 'workpad task tick <page> <id> <title> --reflection <file|->'
+          const usage = 'workpad task tick <pad> <id> <title> --reflection <file|->'
           const { page, id, rest } = target(ctx, usage)
           const title = rest.join(' ').trim()
           if (!title) throw new Error(`usage: ${usage}`)
@@ -393,10 +393,10 @@ export default function task(options: TaskOptions = {}): Plugin {
       show: {
         description:
           'print a task list as it is read: its title and description, each ticked step `[x]` with its time and its reflection, the others `[ ]`',
-        args: '<page|file> <id>',
+        args: '<pad|file> <id>',
         async run(ctx) {
           const { taskOf, textOf } = await plans()
-          const { page, id } = target(ctx, 'workpad task show <page> <id>', false)
+          const { page, id } = target(ctx, 'workpad task show <pad> <id>', false)
           const steps = taskOf(read(ctx.eventsFile).events, page, id)
           if (!steps)
             throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)

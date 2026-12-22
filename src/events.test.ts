@@ -354,7 +354,7 @@ test('a channel hearing a page from its confirm on skips the backlog before it, 
   assert.deepEqual(caught.map(e => e.id), [old.id, waiting.id])
 })
 
-test('the pages no one follows: only the reader’s answers, and none another agent received', async () => {
+test('the pads no one follows: only the reader’s answers, and none another agent received', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
   appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'owner') // the page's agent talking

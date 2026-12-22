@@ -85,7 +85,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
       out = pages ? await pages.render(page, context()) : rawRender(page)
     } catch (err) {
       console.error('render:', err)
-      notices.push(`the page failed to render: ${(err as Error).message}`)
+      notices.push(`the pad failed to render: ${(err as Error).message}`)
       out = rawRender(page)
       rendered = false
     }
@@ -282,7 +282,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     if (!pages) return { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) }
     // the page's file, which relative files resolve from: never one outside the project
     const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`, project.dir)
-    if (!file) throw failure(`no page ${id}`, 400)
+    if (!file) throw failure(`no pad ${id}`, 400)
     const out = await Promise.all(
       texts.map(text => {
         // islands keyed by the text, so the same text asked again mounts the same way

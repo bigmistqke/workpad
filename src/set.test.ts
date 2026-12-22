@@ -118,7 +118,7 @@ test('a chat by name; a missing name lists what the page has', () => {
   assert.equal(out, PAGE.replace(':::chat{name=notes}\nTalk here.\n:::', ':::chat{name=notes}\nTalk on.\n:::'))
   assert.throws(
     () => findBlock(PAGE, 'form:whiteboard-docker-mr'),
-    /no block #form:whiteboard-docker-mr on the page; it has:\n {2}#plan {2}heading[\s\S]*#chat:notes {2}chat/,
+    /no block #form:whiteboard-docker-mr on the pad; it has:\n {2}#plan {2}heading[\s\S]*#chat:notes {2}chat/,
   )
 })
 
@@ -172,7 +172,7 @@ test('workpad set: a form, a section and a chat replaced from a file or stdin; a
     const before = fs.readFileSync(p.file, 'utf8')
     const missing = p.run(['set', 'plan', 'form:nope', '--file', decided])
     assert.equal(missing.status, 1)
-    assert.match(missing.stderr, /no block #form:nope on the page; it has:\n {2}#plan {2}heading/)
+    assert.match(missing.stderr, /no block #form:nope on the pad; it has:\n {2}#plan {2}heading/)
     assert.match(missing.stderr, /#chat:notes {2}chat/)
     assert.equal(fs.readFileSync(p.file, 'utf8'), before, 'nothing written')
 
@@ -235,7 +235,7 @@ test('add: after, before and into a block, at the end of the page, each with a b
 test('add refuses a taken anchor, a heading or leaf to go into, and markdown that does not stand alone', () => {
   assert.throws(
     () => addBlock(BOARD, ':::form{name=pick}\n:::\n\n## Notes'),
-    /the page has #form:pick, #notes already/,
+    /the pad has #form:pick, #notes already/,
   )
   assert.throws(() => addBlock(BOARD, 'x', { where: 'into', anchor: 'notes' }), /#notes is a heading/)
   assert.throws(
@@ -341,7 +341,7 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
 
     const taken = p.run(['add', 'plan', '--file', '-'], ':::form{name=pick}\n:::\n')
     assert.equal(taken.status, 1)
-    assert.match(taken.stderr, /the page has #form:pick already/)
+    assert.match(taken.stderr, /the pad has #form:pick already/)
     const both = p.run(['add', 'plan', '--after', 'notes', '--before', 'notes', '--file', '-'], 'x')
     assert.equal(both.status, 1)
     assert.match(both.stderr, /--after or --before, not both/)
@@ -413,7 +413,7 @@ test("workpad append --page: a page's path from the pages folder is that page; a
     assert.equal(JSON.parse(log).page, 'design/docking')
     const missing = p.run(['append', '--page', 'design/dockin', ...data])
     assert.equal(missing.status, 1)
-    assert.match(missing.stderr, /no page design\/dockin .*nearest: design\/docking/)
+    assert.match(missing.stderr, /no pad design\/dockin .*nearest: design\/docking/)
     assert.equal(fs.readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8'), log, 'nothing appended')
     // get and set read it the same way
     const got = p.run(['get', 'design/docking.md'])
@@ -560,7 +560,7 @@ test('workpad tick and remove on steps: ticked, unticked, a form refused, a tick
     assert.ok(!fs.readFileSync(p.file, 'utf8').includes('Baseline'))
 
     const help = p.run(['tick', '--help'])
-    assert.match(help.stdout, /tick <page\|file> <anchor> \[--untick\]/)
+    assert.match(help.stdout, /tick <pad\|file> <anchor> \[--untick\]/)
     assert.match(p.run(['help']).stdout, /\btick\b.*a step of a timeline/)
   } finally {
     await p.close()

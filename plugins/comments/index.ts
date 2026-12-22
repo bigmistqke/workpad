@@ -47,7 +47,7 @@ function archiveComments(events: WpEvent[]) {
       const closed = events.some(e => e.type === 'comments:resolve' && e.data.replyTo === c.id)
       const on = String(c.data.quote ?? c.data.at ?? '').trim()
       return [
-        `### On ${on ? `“${on.length > 80 ? on.slice(0, 80) + '…' : on}”` : 'the page'}${closed ? ' (closed)' : ''}`,
+        `### On ${on ? `“${on.length > 80 ? on.slice(0, 80) + '…' : on}”` : 'the pad'}${closed ? ' (closed)' : ''}`,
         `Its thread is the chat \`comment-${c.id}\`, under Chats.`,
       ].join('\n\n')
     }),

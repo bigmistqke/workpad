@@ -51,7 +51,7 @@ export async function build(
 ): Promise<BuildResult> {
   const cfg = await config()
   if (cfg.errors.length) throw new Error(`the config failed to load: ${(cfg.errors[0] as Error).message}`)
-  if (!cfg.pages) throw new Error('the config has no pages renderer')
+  if (!cfg.pages) throw new Error('the config has no renderer for pads')
   const pages = cfg.pages
   const defined = <T>(...xs: (T | undefined)[]) => xs.find(x => x !== undefined)
   const patterns = defined(options.pages, cfg.build.pages) ?? []
@@ -59,7 +59,7 @@ export async function build(
   const outDir = path.resolve(project.dir, defined(options.out, cfg.build.out) ?? 'site')
   if (!patterns.length)
     throw new Error(
-      "nothing to build: name the pages, as globs from the project's folder (workpad build 'docs/**/*.md'), or set build.pages in the config",
+      "nothing to build: name the pads, as globs from the project's folder (workpad build 'docs/**/*.md'), or set build.pages in the config",
     )
   const warnings: string[] = []
 
@@ -187,7 +187,7 @@ export async function build(
         const copy = copyBeside(candidate)
         if (copy) return relTo(copy)
         warnings.push(
-          `${path.relative(project.dir, file)} links to ${path.relative(project.dir, candidate)}, outside the built pages' folder`,
+          `${path.relative(project.dir, file)} links to ${path.relative(project.dir, candidate)}, outside the built pads' folder`,
         )
         return null
       }

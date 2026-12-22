@@ -24,7 +24,7 @@ export default async function (c: Ctx): Promise<number | void> {
     })
     for (const w of result.warnings) console.error(`workpad build: ${w}`)
     console.log(
-      `built ${result.pages.length} page${result.pages.length === 1 ? '' : 's'} into ${path.relative(process.cwd(), result.out) || '.'}`,
+      `built ${result.pages.length} pad${result.pages.length === 1 ? '' : 's'} into ${path.relative(process.cwd(), result.out) || '.'}`,
     )
   } finally {
     server.close()

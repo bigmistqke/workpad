@@ -97,10 +97,10 @@ test('selectBlocks: a type, attributes, and what a bare word means', () => {
   assert.equal(selectBlocks(FORMS, 'other').many, false)
   assert.throws(
     () => selectBlocks(FORMS, 'form[name=nope]'),
-    /no block on the page fits "form\[name=nope\]"[\s\S]*#form:other/,
+    /no block on the pad fits "form\[name=nope\]"[\s\S]*#form:other/,
   )
   assert.throws(() => selectBlocks(FORMS, 'form[name'), /can't read the selector/)
-  assert.throws(() => selectBlocks(FORMS, 'nope'), /no block #nope on the page/)
+  assert.throws(() => selectBlocks(FORMS, 'nope'), /no block #nope on the pad/)
   assert.deepEqual(selectBlocks(FORMS, 'form[parked]').blocks[0].attrs, { name: 'start-mr', parked: '' })
 })
 
@@ -246,7 +246,7 @@ test('remove over many blocks: one write, answers judged for the set, a dry run 
     assert.equal(fs.readFileSync(p.file, 'utf8'), FORMS.slice(0, FORMS.indexOf(':::chat')).replace(/\n+$/, '\n'))
     const none = await p.run(['remove', 'plan', 'form[name=nope]'])
     assert.equal(none.status, 1)
-    assert.match(none.stderr, /no block on the page fits/)
+    assert.match(none.stderr, /no block on the pad fits/)
   } finally {
     p.close()
   }

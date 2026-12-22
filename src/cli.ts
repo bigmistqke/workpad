@@ -85,7 +85,7 @@ export type Parsed = ReturnType<typeof parse>
 export function progressAsTask(args: string[]): string {
   const quote = (a: string) => (/^[\w./:@%+=,-]+$/.test(a) ? a : `"${a.replace(/(["\\$`])/g, '\\$1')}"`)
   const [page, id, first, ...rest] = args
-  if (!page || !id) return 'workpad task log <page> <id> [<n>/<total>] "<note>"'
+  if (!page || !id) return 'workpad task log <pad> <id> [<n>/<total>] "<note>"'
   const words =
     first === 'done' || first === 'failed'
       ? [first, page, id, ...rest]

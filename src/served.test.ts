@@ -62,7 +62,7 @@ test("a served file's answer: status lists it as not received, and thread shows 
   assert.match(status.stdout, /go/, `and its form:\n${status.stdout}`)
   const thread = await p.run(['thread', answer.id])
   assert.equal(thread.status, 0, thread.stderr)
-  assert.doesNotMatch(thread.stdout, /no longer on the page/, thread.stdout)
+  assert.doesNotMatch(thread.stdout, /no longer on the pad/, thread.stdout)
   assert.match(thread.stdout, /Yes/, `the form as written, its choice marked:\n${thread.stdout}`)
 })
 

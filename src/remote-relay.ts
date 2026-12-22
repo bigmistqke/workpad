@@ -90,7 +90,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
   /** The page a name of a remote's page is, on its server now: an error that says why not. */
   function resolve(name: string, remotes: Iterable<string>): Resolved {
     const r = remotePage(name, remotes)
-    if (!r) throw new Error(`${name} is no page of an ssh remote of the machine config`)
+    if (!r) throw new Error(`${name} is no pad of an ssh remote of the machine config`)
     const source = sourceOf(r.remote)
     if (!source) throw new Error(`${r.remote} is no ssh remote of the machine config`)
     const projects = source.projects()
@@ -102,7 +102,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
       if ((p.base === '' || at === p.base || at.startsWith(`${p.base}/`)) && (!best || p.base.length > best.base.length)) best = p
     if (!best) throw new Error(`no project of ${r.remote} is at /${r.path}: its projects are at ${projects.map(p => p.base || '/').join(', ')}`)
     const page = at.slice(best.base.length).replace(/^\/+/, '')
-    if (!page) throw new Error(`${name} is ${r.remote}'s project ${best.label}, not a page of it: ${name}/<page>`)
+    if (!page) throw new Error(`${name} is ${r.remote}'s project ${best.label}, not a pad of it: ${name}/<pad>`)
     return { remote: r.remote, source, project: best, page, name: `${r.remote}:${r.path}` }
   }
 

@@ -554,10 +554,10 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
     return `${d.state}: ${d.text}`
   }
   assert.equal(said(answer({ sending: true }), []), 'sending: sending…')
-  assert.equal(said(answer(), [all]), 'waiting: waiting for an agent to receive it')
+  assert.equal(said(answer(), [all]), 'waiting: not received yet')
   assert.equal(
     said(answer(), [other]),
-    'unfollowed: not received: no one follows this page — it waits until an agent listens',
+    'unfollowed: not received: no one follows this pad — it waits until an agent listens',
     'a listen for another form takes none of it',
   )
   // a page its agent follows: only that agent's listen brings it there
@@ -578,15 +578,15 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   assert.equal(said(answer({ received: true }), []), 'received: received')
   assert.equal(said(answer({ received: true, handled: true }), []), 'handled: handled')
   // waiting long enough: late, whoever listens
-  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER - 1), 'waiting: waiting for an agent to receive it')
+  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER - 1), 'waiting: not received yet')
   assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER), 'late: not received after 10 min')
   assert.equal(
     said(answer(), [], at + NOT_RECEIVED_AFTER),
-    'late: not received after 10 min, and no one follows this page',
+    'late: not received after 10 min, and no one follows this pad',
   )
   assert.equal(
     deliveryOf(answer(), [], at + 60_000, { after: 60_000 }).text,
-    'not received after 1 min, and no one follows this page',
+    'not received after 1 min, and no one follows this pad',
   )
   // received late is received
   assert.equal(said(answer({ received: true }), [], at + 2 * NOT_RECEIVED_AFTER), 'received: received')

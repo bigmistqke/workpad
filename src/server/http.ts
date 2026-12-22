@@ -165,7 +165,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
     if (moved) return { redirect: moved }
     if (!found)
       return {
-        notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This page loads as soon as it does'}.`,
+        notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This pad loads as soon as it does'}.`,
       }
     if ('raw' in found) return found
     // a folder is served at /dir/, so relative links resolve inside it
@@ -208,7 +208,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       const sandboxed = SANDBOX_PATH.exec(p)
       if (sandboxed) {
         const doc = keptDocument(sandboxed[1]!)
-        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its page.', 'text/plain')
+        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its pad.', 'text/plain')
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
@@ -327,7 +327,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
   /** Page `id` as stored; a failure (404) when there is none (Core.page). */
   async function pageById(id: string) {
     const r = await resolve(id, '/')
-    if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+    if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a pad', 404)
     return r.page
   }
 
@@ -335,7 +335,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
   async function renderById(id: string, source?: string) {
     if (source === undefined) {
       const r = await resolve(id, '/')
-      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a pad', 404)
       const { out, notices } = await rendering.render(r.page)
       return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
     }

@@ -52,13 +52,13 @@ export function pageIds(proj: Project): string[] {
  */
 export function existingPage(proj: Project, target: string): { id: string; file: string } {
   const id = pageNow(proj, target)
-  if (!id) throw new Error(`no page ${target}`)
+  if (!id) throw new Error(`no pad ${target}`)
   const file =
     id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
   if (fs.existsSync(file) && fs.statSync(file).isFile()) return { id, file }
   const near = closest(id, pageIds(proj)).filter(p => p !== id)
   throw new Error(
-    `no page ${target} (${relFile(file)})${near.length ? `; nearest: ${near.join(', ')}` : ''}. Pages are named from ${relFile(proj.pagesDir)}, without .md; \`workpad new\` makes one`,
+    `no pad ${target} (${relFile(file)})${near.length ? `; nearest: ${near.join(', ')}` : ''}. Pads are named from ${relFile(proj.pagesDir)}, without .md; \`workpad new\` makes one`,
   )
 }
 
@@ -80,7 +80,7 @@ export async function keepImages(proj: Project, data: Record<string, unknown>) {
 /** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pages/plan.md`. */
 export function fileOf(proj: Project, target: string): string {
   const id = pageId(proj, target)
-  if (!id) throw new Error(`no page ${target}`)
+  if (!id) throw new Error(`no pad ${target}`)
   return id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
 }
 

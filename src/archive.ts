@@ -72,7 +72,7 @@ export async function archived(options: {
       : `# ${page}\n\nIts file was gone when it was archived: what was answered on it is kept, its text is not.`,
     '---',
     `# Archived`,
-    `The page \`${page}\`, archived ${at.toISOString().slice(0, 16).replace('T', ' ')} (UTC), with what was answered on it.`,
+    `The pad \`${page}\`, archived ${at.toISOString().slice(0, 16).replace('T', ' ')} (UTC), with what was answered on it.`,
     ...(said.length ? said : ['Nothing was answered on it.']),
   ]
     .filter(Boolean)
@@ -88,7 +88,7 @@ export async function archived(options: {
 export function archiveFile(wp: string, page: string, at = new Date()) {
   const dir = path.join(wp, 'archive')
   const base = path.join(dir, `${page}-${at.toISOString().slice(0, 10)}`)
-  if (climbs(page) || !within(base, dir)) throw new Error(`${JSON.stringify(page)} is no page id: it would be archived outside ${dir}`)
+  if (climbs(page) || !within(base, dir)) throw new Error(`${JSON.stringify(page)} is no pad id: it would be archived outside ${dir}`)
   let file = `${base}.md`
   for (let n = 2; fs.existsSync(file); n++) file = `${base}-${n}.md`
   return file

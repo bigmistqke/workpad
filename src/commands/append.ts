@@ -28,13 +28,13 @@ export default async function (c: Ctx): Promise<number | void> {
   const proj = needProject()
   if (!pageOpt || !opts.type)
     throw new Error(
-      "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
+      "usage: workpad append --page <pad|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
     )
   // a remote's page (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
   // shared server with the remote's token (src/remote-relay.ts)
   if (isRemotePage(pageOpt)) {
     const data = (eventData() ?? {}) as Record<string, unknown>
-    if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's page. Nothing was appended.")
+    if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's pad. Nothing was appended.")
     if (opts.quiet) {
       if (opts.type !== 'chat:message') throw new Error('--quiet goes with a chat message (--type chat:message)')
       data.quiet = true
@@ -47,7 +47,7 @@ export default async function (c: Ctx): Promise<number | void> {
     const { me, session } = await whoAmIWithSession(proj)
     if (!me)
       throw new Error(
-        "who writes it? A remote's page takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session",
+        "who writes it? A remote's pad takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session",
       )
     const event = (await remoteCall(proj, 'append', { page: pageOpt, type: opts.type, data, agent: me, session })) as {
       id: string

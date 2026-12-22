@@ -12,7 +12,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // every block a selector fits, as written: to read a part of a page without its file, before
   // `set` replaces it
   const [target, name] = positionals
-  if (!target) throw new Error('usage: workpad get <page|file> [<anchor|selector>]')
+  if (!target) throw new Error('usage: workpad get <pad|file> [<anchor|selector>]')
   const { file } = existingPage(needProject(), target)
   const source = fs.readFileSync(file, 'utf8')
   io.stdout.write(name ? `${getBlocks(source, selectBlocks(source, name).blocks)}\n` : source)

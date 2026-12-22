@@ -17,7 +17,7 @@ export default async function (c: Ctx): Promise<number | void> {
     .replace(/\.md$/, '')
     .replace(/^\/+|\/+$/g, '')
   if (!name || name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_'))
-    throw new Error('usage: workpad new <name> [--file <file|->]   (a page name like plan or task/plan)')
+    throw new Error('usage: workpad new <name> [--file <file|->]   (a pad name like plan or task/plan)')
   const proj = needProject()
   // with --file, its content: checked as the page would render before anything is written, so a
   // page with problems is never on the board, and its name is not taken (as visudo)
@@ -76,7 +76,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (me) await followPage(proj, base, made.id)
   else
     console.error(
-      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers wait unreceived; \`workpad listen --wait --page ${relFile(made.file)}\` brings them`,
+      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers are not received; \`workpad listen --wait --page ${relFile(made.file)}\` brings them`,
     )
   return
 }

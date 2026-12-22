@@ -18,7 +18,7 @@ import { progressAsTask } from '../cli.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
-  const HELP = `workpad — markdown pages in the browser, what the reader does on them as events in an ndjson log
+  const HELP = `workpad — markdown pads in the browser, what the reader does on them as events in an ndjson log
 
 ${commandList()}
 
@@ -26,23 +26,23 @@ ${commandList()}
 \`workpad --version\` prints the version of workpad that runs.
 
 Every command works on the project of the current folder: the nearest folder upward with a
-.workpad/ folder (in a git worktree, its main checkout's, unless it has pages of its own).
+.workpad/ folder (in a git worktree, its main checkout's, unless it has pads of its own).
 \`workpad -C <folder> <command>\` runs as if started in that folder, as \`git -C\` does: another
-project's board, without cd. \`WORKPAD_PROJECT=<folder>\` does the same for scripts and spawned
+project, without cd. \`WORKPAD_PROJECT=<folder>\` does the same for scripts and spawned
 agents; -C wins over it. \`-C <host>:<path>\` (as scp names a folder: \`-C mini:~/rg/develop\`) runs the
-command on that machine's board, by its own workpad over ssh; a file named with --file or
+command on that machine's project, by its own workpad over ssh; a file named with --file or
 --text-file goes to it as standard input, and \`show\` and \`url\` print its URLs.
 A project needs no config: .workpad/config.ts only says what differs from
 the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
 A project the machine config's root includes (${machineDir()}/config.json) is served by the one shared
 server instead, under its path (/<folder>, the folder's own name), with an index of every project at /. A remote
 { "type": "ssh", "host": "mini", "localPort": 4779 } (the machine config's remotes) is another
-machine's board: the shared server keeps an ssh tunnel to it open at localhost:4779, and its overview
-lists that board's projects; a remote { "type": "local", "path": "<glob of folders>" } lists the
+machine's server (a remote): the shared server keeps an ssh tunnel to it open at localhost:4779, and its overview
+lists that remote's projects; a remote { "type": "local", "path": "<glob of folders>" } lists the
 servers of those folders the same way, with no tunnel. It is started
 outside the agents' sandboxes (\`workpad serve\` outside any project, or a login service), and
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
-A page appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
+A pad appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
 which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
 can add commands and routes of their own (\`workpad fetch <plugin>/<path>\`): \`workpad help\`
 in a project lists the commands, \`workpad docs <plugin>\` its routes.`

@@ -238,7 +238,7 @@ export function createContext(base: Base) {
             : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project"),
       )
     }
-    throw new Error('no server runs for this project; `workpad show <page>` starts it')
+    throw new Error('no server runs for this project; `workpad show <pad>` starts it')
   }
 
   /**
@@ -289,7 +289,7 @@ export function createContext(base: Base) {
     if (ticked && !opts['drop-answers']) {
       if (dry) return `; refused as it stands: it takes ${ticked} off, so it needs --drop-answers`
       throw new Error(
-        `this takes ${ticked} off ${page.id}: work done, kept on the page. Nothing was written. --drop-answers takes ${ticks.length === 1 ? 'it' : 'them'} off all the same; \`workpad tick --untick\` unticks one instead`,
+        `this takes ${ticked} off ${page.id}: work done, kept on the pad. Nothing was written. --drop-answers takes ${ticks.length === 1 ? 'it' : 'them'} off all the same; \`workpad tick --untick\` unticks one instead`,
       )
     }
     // a dry run writes and prunes nothing: it says what the log holds of what would go
@@ -302,7 +302,7 @@ export function createContext(base: Base) {
     }
     if (lost.length && !opts['drop-answers'] && !opts['keep-answers'])
       throw new Error(
-        `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the page no longer shows)`,
+        `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the pad no longer shows)`,
       )
     fs.writeFileSync(page.file, next)
     if (!lost.length) return ''
@@ -340,7 +340,7 @@ export function createContext(base: Base) {
   async function remoteCall(proj: Project, route: string, body?: unknown): Promise<any> {
     if (!isShared(proj))
       throw new Error(
-        "a remote's page is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
+        "a remote's pad is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
       )
     const origin = new URL(await needServer()).origin
     const res = await fetch(`${origin}/api/wp/remote/${route}`, {
@@ -392,7 +392,7 @@ export function createContext(base: Base) {
     const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
-    if (!res.ok) throw new Error(`no page ${id} at ${base}`)
+    if (!res.ok) throw new Error(`no pad ${id} at ${base}`)
     return anchorsOf(((await res.json()) as { html?: string }).html ?? '')
   }
 
@@ -475,7 +475,7 @@ export function createContext(base: Base) {
         if (repo ? !/\.(md|markdown)$/i.test(page) : path.extname(page) && !/\.md$/i.test(page)) continue
         if (!repo) page = page.replace(/\.md$/i, '')
         const has = await anchorsFor(page)
-        if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no page ${page}`)
+        if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no pad ${page}`)
         else if (!has.includes(anchor))
           out.push(`a link to \`${page}${hashOf(anchor)}\`, which ${page} doesn't have${nearest(anchor, has)}`)
       }
@@ -738,7 +738,7 @@ export function createContext(base: Base) {
       // a role that doesn't hear its own pages: the page is its own, and nothing of it reaches it
       const r = heard.role(agent)!
       console.error(
-        `you don't hear ${page}: your role ${r.role} hears ${heardText(heard.entries(agent) ?? [])}, not the pages you made, showed or checked`,
+        `you don't hear ${page}: your role ${r.role} hears ${heardText(heard.entries(agent) ?? [])}, not the pads you made, showed or checked`,
       )
       return
     }
@@ -803,7 +803,7 @@ export function createContext(base: Base) {
   async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
     const id = pageNow(proj, target)
     const p = ((await api(`/api/wp/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
-    if (!p) throw new Error(`no page ${id}`)
+    if (!p) throw new Error(`no pad ${id}`)
     return p
   }
 

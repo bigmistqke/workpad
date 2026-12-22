@@ -249,7 +249,7 @@ test('a page id with `..` in the log is not archived: nothing is written outside
   assert.deepEqual(gonePages(b), [])
   assert.equal(await archiveGone(b, '../../escaped', { plugins: [] }), null)
   // and the archive's file itself is never placed outside, whoever asks
-  assert.throws(() => archiveFile(b.wp, '../../escaped'), /no page id/)
+  assert.throws(() => archiveFile(b.wp, '../../escaped'), /no pad id/)
   assert.ok(!fs.readdirSync(b.dir).some(f => f.startsWith('escaped')))
   assert.ok(!fs.readdirSync(path.dirname(b.dir)).some(f => f.startsWith('escaped')))
 })

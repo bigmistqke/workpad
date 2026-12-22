@@ -83,7 +83,7 @@ export async function pluginParts(
       try {
         return (await h.slots?.(req)) ?? null
       } catch (err) {
-        failed(`plugin "${h.name}" failed on this page: ${(err as Error).message}`)
+        failed(`plugin "${h.name}" failed on this pad: ${(err as Error).message}`)
         return null
       }
     }),

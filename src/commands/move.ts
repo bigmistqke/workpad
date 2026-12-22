@@ -14,7 +14,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const place = placeOf()
   if (!target || !name || !place || positionals.length > 2)
     throw new Error(
-      'usage: workpad move <page|file> <anchor|form> (--after <anchor> | --before <anchor> | --into <anchor>)',
+      'usage: workpad move <pad|file> <anchor|form> (--after <anchor> | --before <anchor> | --into <anchor>)',
     )
   const proj = needProject()
   const page = existingPage(proj, target)

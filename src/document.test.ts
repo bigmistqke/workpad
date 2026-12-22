@@ -33,7 +33,7 @@ test("pluginParts: each plugin's markup and module; one that fails is told, one 
   )
   assert.equal(parts.head.map(String).join(''), '', 'the skipped plugin adds nothing')
   assert.deepEqual(parts.clients, [{ name: 'drawer', client: 'addr:/p/drawer.js' }])
-  assert.deepEqual(failed, ['plugin "broken" failed to start: no setup', 'plugin "throws" failed on this page: oops'])
+  assert.deepEqual(failed, ['plugin "broken" failed to start: no setup', 'plugin "throws" failed on this pad: oops'])
 })
 
 test('pageDocument: the render, the parts and a handoff saying how the page is put out', () => {

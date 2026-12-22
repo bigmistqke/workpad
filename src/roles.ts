@@ -59,8 +59,8 @@ function entryProblem(entry: unknown): string | null {
   if (typeof entry !== 'string' || !entry) return 'an entry is a non-empty string'
   if (entry === '*' || entry === 'own') return null
   if (/\s/.test(entry)) return `${JSON.stringify(entry)} has a space`
-  if (entry.includes('*')) return `${JSON.stringify(entry)}: '*' stands alone (every page); a folder ends in / (jobs/)`
-  if (entry.startsWith('/')) return `${JSON.stringify(entry)}: a page id has no leading / (jobs/, not /jobs/)`
+  if (entry.includes('*')) return `${JSON.stringify(entry)}: '*' stands alone (every pad); a folder ends in / (jobs/)`
+  if (entry.startsWith('/')) return `${JSON.stringify(entry)}: a pad id has no leading / (jobs/, not /jobs/)`
   for (const [, name] of entry.matchAll(PLACEHOLDER))
     if (!NAME.test(name!)) return `${JSON.stringify(entry)}: a {name} is letters, digits, - and _`
   if (/[{}]/.test(entry.replace(PLACEHOLDER, ''))) return `${JSON.stringify(entry)}: a { without its }`
@@ -83,7 +83,7 @@ export function checkRoles(roles: unknown, where: string | null): Roles {
     const hears = (role as { hears?: unknown }).hears
     const entries = typeof hears === 'string' ? [hears] : hears
     if (!Array.isArray(entries) || !entries.length)
-      throw new Error(`${at}: hears is '*', a page id, a folder ending in /, 'own', or a list of them`)
+      throw new Error(`${at}: hears is '*', a pad id, a folder ending in /, 'own', or a list of them`)
     for (const entry of entries) {
       const problem = entryProblem(entry)
       if (problem) throw new Error(`${at}: ${problem}`)
@@ -292,4 +292,4 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
 
 /** What an agent's role hears, in words: `every page`, or its entries joined. */
 export const heardText = (entries: readonly string[]): string =>
-  entries.includes('*') ? 'every page, also those made later' : entries.join(', ')
+  entries.includes('*') ? 'every pad, also those made later' : entries.join(', ')

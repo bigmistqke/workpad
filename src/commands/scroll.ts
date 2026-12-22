@@ -11,7 +11,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // show the reader a place on a page they have open: every tab with it scrolls there
   const [target, ...where] = positionals
   const to = where.join(' ').trim()
-  if (!target || !to) throw new Error('usage: workpad scroll <page|file> <heading, form name or text>')
+  if (!target || !to) throw new Error('usage: workpad scroll <pad|file> <heading, form name or text>')
   const proj = needProject()
   const id = pageNow(proj, target)
   const base = await needServer()
@@ -33,7 +33,7 @@ export default async function (c: Ctx): Promise<number | void> {
   )
   if (rendered && !named && !text.includes(to.replace(/\s+/g, ' ').toLowerCase())) {
     console.error(
-      `workpad: nothing on ${id} matches ${JSON.stringify(to)} (a heading's text, a form's name, or text on the page)`,
+      `workpad: nothing on ${id} matches ${JSON.stringify(to)} (a heading's text, a form's name, or text on the pad)`,
     )
     exit(1)
   }

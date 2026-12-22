@@ -63,7 +63,7 @@ export default async function (c: Ctx): Promise<number | void> {
       }
       subscribe(proj, found.name, agent, { channel: true })
       console.log(
-        `the channel brings the answers on ${found.name} (page ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --page ${found.name} …\`, \`workpad handled <id> --page ${found.name}\``,
+        `the channel brings the answers on ${found.name} (pad ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --page ${found.name} …\`, \`workpad handled <id> --page ${found.name}\``,
       )
     }
     if (remote.length && remote.length === pagesGiven.length) return
@@ -88,12 +88,12 @@ export default async function (c: Ctx): Promise<number | void> {
         !had.has(e.id) &&
         on(e.page),
     )
-    const where = pages.length ? pages.join(', ') : 'every page, also those made later'
+    const where = pages.length ? pages.join(', ') : 'every pad, also those made later'
     console.log(`the channel brings the answers on ${where}: your answers waiting there first, then each as it comes`)
     if (skipped.length) {
       const at = [...new Set(skipped.map(e => e.page))]
       console.log(
-        `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --page <page>\` reads them`,
+        `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --page <pad>\` reads them`,
       )
     }
   }
@@ -163,7 +163,7 @@ export default async function (c: Ctx): Promise<number | void> {
       appendEvent(proj.eventsFile, { page: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
     const entry = isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
     console.log(
-      `the channel brings the answers on the pages no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a page drops out while someone else follows it`,
+      `the channel brings the answers on the pads no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a pad drops out while someone else follows it`,
     )
   }
 
@@ -240,7 +240,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (opts.wait && opts.channel) throw new Error('listen takes --wait or --channel, not both')
   if (opts.timeout && !opts.wait) throw new Error('--timeout goes with --wait')
   if (opts.unfollowed) {
-    if (pagesGiven.length) throw new Error('--unfollowed takes the pages no one follows: no --page with it')
+    if (pagesGiven.length) throw new Error('--unfollowed takes the pads no one follows: no --page with it')
     if (opts.channel) await channelUnfollowed(proj, agent)
     else await unfollowedListen(proj, f.type ?? null, agent)
     return
@@ -251,7 +251,7 @@ export default async function (c: Ctx): Promise<number | void> {
   }
   if (pagesGiven.some(isRemotePage))
     throw new Error(
-      "a remote's page is followed through the session's channel: `workpad listen --channel --page <page>`",
+      "a remote's pad is followed through the session's channel: `workpad listen --channel --page <pad>`",
     )
   const entry = !f.page && isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
   if (entry) {
@@ -324,7 +324,7 @@ export default async function (c: Ctx): Promise<number | void> {
             )
           if (waitingOpen(p).length)
             console.error(
-              `workpad: still unanswered on ${p.page}: ${talkedMark(waitingOpen(p), talkedForms(log, p.page, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
+              `workpad: still open on ${p.page}: ${talkedMark(waitingOpen(p), talkedForms(log, p.page, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
             )
         }
       } catch {

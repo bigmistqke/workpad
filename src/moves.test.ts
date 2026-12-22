@@ -129,10 +129,10 @@ test('movePage: the file moves, one event is appended, the log is not rewritten;
   assert.deepEqual(JSON.parse(after.slice(before.length)).data, { from: 'scratch/notes' })
   assert.ok(read(proj.eventsFile).events.every(e => e.page === 'docs/notes'))
   // refused: onto a page, from no page, a repository file
-  assert.throws(() => movePage(proj, 'docs/notes', 'taken'), /there is a page taken already/)
-  assert.throws(() => movePage(proj, 'scratch/notes', 'x'), /there is no page scratch\/notes/)
+  assert.throws(() => movePage(proj, 'docs/notes', 'taken'), /there is a pad taken already/)
+  assert.throws(() => movePage(proj, 'scratch/notes', 'x'), /there is no pad scratch\/notes/)
   assert.throws(() => movePage(proj, '-/README.md', 'x'), /a file of the repository/)
-  assert.throws(() => movePage(proj, 'docs/notes', '../out'), /a page is named like/)
+  assert.throws(() => movePage(proj, 'docs/notes', '../out'), /a pad is named like/)
   assert.equal(movedLine('a', 'b', { comments: 0, chats: 0, answers: 0 }), 'moved a → b: nothing was said on it yet')
 })
 

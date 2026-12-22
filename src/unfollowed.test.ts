@@ -1,4 +1,4 @@
-// A listen on the pages no one follows (`/api/wp/listen?unfollowed`), at a project's server in-process:
+// A listen on the pads no one follows (`/api/wp/listen?unfollowed`), at a project's server in-process:
 // which pages it is told, as listeners come and go and pages are made.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'

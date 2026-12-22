@@ -15,7 +15,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // mistake); an answer after it opens one again (status.ts, SETTLE)
   const proj = needProject()
   const target = positionals[0]
-  if (!target) throw new Error('usage: workpad settle <page|file> <form>… | --all')
+  if (!target) throw new Error('usage: workpad settle <pad|file> <form>… | --all')
   const p = await pageStatus(proj, target)
   const named = positionals.slice(1)
   if (named.length && opts.all) throw new Error('settle takes forms or --all, not both')

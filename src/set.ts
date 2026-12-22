@@ -221,7 +221,7 @@ export function findBlock(source: string, name: string): SourceBlock {
   if (fits.length > 1)
     throw new Error(`${id} fits ${fits.length} blocks; name one by its anchor, with its #:\n${list(fits)}`)
   throw new Error(
-    `no block ${hashOf(id)} on the page${blocks.length ? `; it has:\n${list(blocks)}` : ', nor any other with a name'}`,
+    `no block ${hashOf(id)} on the pad${blocks.length ? `; it has:\n${list(blocks)}` : ', nor any other with a name'}`,
   )
 }
 
@@ -251,7 +251,7 @@ export function selectBlocks(source: string, text: string): Selection {
   const fits = blocks.filter(b => matches(sel!, b.kind, b.attrs))
   if (!fits.length) {
     const list = blocks.map(b => `  ${hashOf(b.id)}  ${b.kind}`).join('\n')
-    throw new Error(`no block on the page fits ${JSON.stringify(t)}${blocks.length ? `; it has:\n${list}` : ''}\n${SELECTOR_FORMS}`)
+    throw new Error(`no block on the pad fits ${JSON.stringify(t)}${blocks.length ? `; it has:\n${list}` : ''}\n${SELECTOR_FORMS}`)
   }
   return { blocks: fits, many: true, type: sel.type }
 }
@@ -447,7 +447,7 @@ function checkStands(old: string, next: string, offset: number, markdown: string
     if (!holds && now.get(b.id) !== old.slice(b.from, b.to)) fail(`${hashOf(b.id)} would end elsewhere`)
   }
   for (const b of blocksOf(markdown)) {
-    if (!now.has(b.id)) fail(`its ${hashOf(b.id)} would not be a block of the page`)
+    if (!now.has(b.id)) fail(`its ${hashOf(b.id)} would not be a block of the pad`)
     if (b.kind !== 'heading' && now.get(b.id) !== markdown.slice(b.from, b.to))
       fail(`its ${hashOf(b.id)} would end elsewhere`)
   }
@@ -467,7 +467,7 @@ export function addBlock(source: string, markdown: string, place?: Place): strin
   const taken = clashes(source, text)
   if (taken.length)
     throw new Error(
-      `the page has ${taken.map(hashOf).join(', ')} already: name ${taken.length === 1 ? 'it' : 'them'} otherwise (a form's name, a heading's words), or change the one there with \`workpad set\``,
+      `the pad has ${taken.map(hashOf).join(', ')} already: name ${taken.length === 1 ? 'it' : 'them'} otherwise (a form's name, a heading's words), or change the one there with \`workpad set\``,
     )
   const offset = offsetOf(source, place)
   const next = insertAt(source, offset, text, place)
@@ -581,7 +581,7 @@ function insertStep(source: string, target: SourceBlock, where: 'after' | 'befor
   const taken = [...new Set(items.map(stepSlug).filter(s => s && has.has(s)))]
   if (taken.length)
     throw new Error(
-      `the page has ${taken.map(s => hashOf(`step:${s}`)).join(', ')} already: title ${taken.length === 1 ? 'it' : 'them'} otherwise, or change the one there with \`workpad set\`. Nothing was written`,
+      `the pad has ${taken.map(s => hashOf(`step:${s}`)).join(', ')} already: title ${taken.length === 1 ? 'it' : 'them'} otherwise, or change the one there with \`workpad set\`. Nothing was written`,
     )
   const lines = reindent(text, from, prefix)
   // a blank line between the items when its list has them; in a quote, a line with its `>`

@@ -38,7 +38,7 @@ export default async function (c: Ctx): Promise<number | void> {
   /** What `workpad agent ping` says it did: pinged the session's channel, which moves here from `from`. */
   const pingedText = (from: string | null) =>
     from
-      ? `pinged this session’s channel, which moves to this board from the one of ${from}: that board's answers no longer come to you`
+      ? `pinged this session’s channel, which moves to this project from the one of ${from}: that project's answers no longer come to you`
       : 'pinged this session’s channel'
 
   // Who you are on the boards (your id: --agent, WORKPAD_AGENT, or the session a plugin names),
@@ -82,7 +82,7 @@ export default async function (c: Ctx): Promise<number | void> {
     for (const e of subscriptions(events))
       subscribed.set(e.by!, [
         ...(subscribed.get(e.by!) ?? []),
-        e.data?.unfollowed ? 'the pages no one follows (through its channel)' : e.page || 'every page',
+        e.data?.unfollowed ? 'the pads no one follows (through its channel)' : e.page || 'every pad',
       ])
     const listening = new Map<string, string[]>()
     const base = await running(proj)
@@ -90,10 +90,10 @@ export default async function (c: Ctx): Promise<number | void> {
       for (const l of (await (await fetch(`${base}/api/wp/listeners`)).json()) as Listener[])
         if (l.agent) {
           seen.add(l.agent)
-          listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.page || 'every page'])
+          listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.page || 'every pad'])
         }
     if (!seen.size) {
-      console.log('no agents on this board yet')
+      console.log('no agents in this project yet')
       return
     }
     for (const id of seen) {
@@ -103,7 +103,7 @@ export default async function (c: Ctx): Promise<number | void> {
       if (r)
         console.log(
           r.role === null
-            ? '  no role: hears every page, also those made later'
+            ? '  no role: hears every pad, also those made later'
             : `  role ${r.role}${
                 Object.keys(r.values).length
                   ? ` (${Object.entries(r.values)
@@ -116,32 +116,32 @@ export default async function (c: Ctx): Promise<number | void> {
       if (listening.has(id)) console.log(`  listening: ${[...new Set(listening.get(id))].join(', ')}`)
       // subscribed and not listening: gone, or between turns; one that is gone is taken off with unsubscribe
       else if (subscribed.has(id) && base)
-        console.log(`  not listening now (gone? \`workpad agent unsubscribe ${id}\` takes it off its pages)`)
+        console.log(`  not listening now (gone? \`workpad agent unsubscribe ${id}\` takes it off its pads)`)
     }
     return
   }
   if (sub === 'unsubscribe') {
     // An agent's subscriptions, taken off: one gone for good (a relay that stopped) stays a
     // subscriber of its pages otherwise. By its id or its name; the pages named, else all
-    if (!arg) throw new Error('usage: workpad agent unsubscribe <agent> [--page <page>…]')
+    if (!arg) throw new Error('usage: workpad agent unsubscribe <agent> [--page <pad>…]')
     const events = readEvents(proj.eventsFile)
     const byName = [...namesOf(events)].find(([, name]) => name === arg)?.[0]
     const agent = subscriptions(events).some(e => e.by === arg) ? arg : (byName ?? arg)
     const mine = subscriptions(events).filter(e => e.by === agent)
     const role = hearing(events).role(agent)
-    if (!mine.length && (pagesGiven.length || !role)) throw new Error(`${arg} is subscribed to no page here`)
+    if (!mine.length && (pagesGiven.length || !role)) throw new Error(`${arg} is subscribed to no pad here`)
     const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
     for (const page of pages)
       if (!mine.some(e => e.page === page))
         throw new Error(
-          `${arg} isn't subscribed to ${page}: its pages are ${mine.map(e => e.page || 'every page').join(', ')}`,
+          `${arg} isn't subscribed to ${page}: its pads are ${mine.map(e => e.page || 'every pad').join(', ')}`,
         )
     if (pages.length)
       for (const page of pages)
         appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent, page } }, 'cli', me)
     else appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent } }, 'cli', me)
-    const off = pages.length ? pages : [...new Set(mine.map(e => e.page || 'every page'))]
-    if (off.length) console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pages: ${off.join(', ')}`}`)
+    const off = pages.length ? pages : [...new Set(mine.map(e => e.page || 'every pad'))]
+    if (off.length) console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pads: ${off.join(', ')}`}`)
     // its role goes with all of them: it hears nothing more here until its next ping
     if (!pages.length && role) console.log(`${arg} has no role now${role.role ? ` (was ${role.role})` : ''}`)
     return
@@ -193,7 +193,7 @@ export default async function (c: Ctx): Promise<number | void> {
     if (!res.ok && code && me) {
       const channels = (await api('/api/wp/channels')) as { session: string; confirmed: boolean }[]
       if (channels.some(c => c.session === me && c.confirmed)) {
-        console.log('confirmed already: answers on your pages come to you, as the pong did.')
+        console.log('confirmed already: answers on your pads come to you, as the pong did.')
         return
       }
     }
@@ -216,9 +216,9 @@ export default async function (c: Ctx): Promise<number | void> {
         .filter(p => !p.subscribers.includes(who) && (waitingOpen(p).length || answersFor(p, 'unreceived').length))
         .map(p => p.page)
       const what = !r
-        ? 'the pages you made, showed, checked or listened on'
+        ? 'the pads you made, showed, checked or listened on'
         : r.role === null
-          ? 'every page, also those made later'
+          ? 'every pad, also those made later'
           : `what your role ${r.role}${
               Object.keys(r.values).length
                 ? ` (${Object.entries(r.values)
@@ -229,16 +229,16 @@ export default async function (c: Ctx): Promise<number | void> {
       // what earlier sessions left waiting on the pages it hears only from now on: said, not pushed
       const backlog = backlogText(pages, readEvents(proj.eventsFile), heard, who)
       return [
-        ` You hear ${what}: ${mine.length} page${mine.length === 1 ? '' : 's'} now${mine.length ? `: ${mine.join(', ')}` : ''}.`,
+        ` You hear ${what}: ${mine.length} pad${mine.length === 1 ? '' : 's'} now${mine.length ? `: ${mine.join(', ')}` : ''}.`,
         others.length
-          ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <page>\` takes one on.`
+          ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <pad>\` takes one on.`
           : '',
         backlog ? `\n${backlog}` : '',
       ].join('')
     }
-    if (code) console.log(`confirmed: answers on your pages come to you now, as the pong did.${await covers()}`)
+    if (code) console.log(`confirmed: answers on your pads come to you now, as the pong did.${await covers()}`)
     else if (body.confirmed)
-      console.log(`answers on your pages come to you already, through this session’s channel.${await covers()}`)
+      console.log(`answers on your pads come to you already, through this session’s channel.${await covers()}`)
     else if ((body.sent || body.awaited) && opts.wait) {
       // run in the background: it ends, and so wakes the agent, when the pong it pushed is confirmed,
       // or when none came in time: then nothing brings answers here, and the agent listens instead.
@@ -257,7 +257,7 @@ export default async function (c: Ctx): Promise<number | void> {
         await new Promise(r => setTimeout(r, poll))
         const channels = (await api('/api/wp/channels')) as { session: string | null; confirmed: boolean }[]
         if (channels.some(c => c.session === me && c.confirmed)) {
-          console.log(`confirmed: answers on your pages come to you now.${await covers()}`)
+          console.log(`confirmed: answers on your pads come to you now.${await covers()}`)
           exit(0)
         }
         const turns = lastTurnEnd(proj.wp, me!)

@@ -1339,7 +1339,7 @@ test("a project's own overview is a board of its pages, its rows without the pro
   )
   assert.doesNotMatch(html, /wp-board-project/)
   // nothing under it: the board takes the window's height
-  assert.doesNotMatch(html, /how to write pages/)
+  assert.doesNotMatch(html, /how to write pads/)
 })
 
 test("the overview's unread pill links the first unread message's own anchor: a chat's message, one in a comment's thread", async () => {
@@ -1374,7 +1374,7 @@ test('a project without pages keeps the plain overview', async () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
   const html = await (await fetch(`http://127.0.0.1:${(http_.address() as AddressInfo).port}/`)).text()
-  assert.match(html, /No pages yet/)
+  assert.match(html, /No pads yet/)
   assert.doesNotMatch(html, /class="wp-board[ "]/)
 })
 

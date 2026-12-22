@@ -42,7 +42,7 @@ test('thread: an answer with its form under its heading, the choice marked, and 
     ev('other', 'chat:message', { chat: 'elsewhere', text: 'not this' }),
   ]
   const out = thread('a1', events, PAGE)
-  assert.match(out, /^page decisions/)
+  assert.match(out, /^pad decisions/)
   assert.match(out, /form logger, under "Which logger":/)
   assert.match(out, /value=node\}   ← chosen/)
   assert.doesNotMatch(out, /value=own\}   ← chosen/)
@@ -54,7 +54,7 @@ test('thread: an answer with its form under its heading, the choice marked, and 
 test("thread: a chat message finds its form's thread; a form gone says so", () => {
   const events = [ev('m1', 'chat:message', { chat: 'logger', text: 'hm' }), ev('a1', 'logger', { where: 'own' })]
   assert.match(thread('m1', events, PAGE), /reader 2026-11-26 14:30 \(this one\):\n    hm/)
-  assert.match(thread('a1', events, '# Gone\n'), /form logger: no longer on the page/)
+  assert.match(thread('a1', events, '# Gone\n'), /form logger: no longer on the pad/)
   assert.throws(() => thread('nope', events, PAGE), /no event nope/)
 })
 

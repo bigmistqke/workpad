@@ -200,7 +200,7 @@ async function locate(options: ConnectOptions): Promise<Target> {
     const url = await projectServer(projectAt(dir)!)
     if (!url)
       throw new Error(
-        `no server serves ${dir}: \`workpad show <page>\` there starts its own, and the shared server is started outside the agents' sandboxes`,
+        `no server serves ${dir}: \`workpad show <pad>\` there starts its own, and the shared server is started outside the agents' sandboxes`,
       )
     return probe(url)
   }
@@ -343,7 +343,7 @@ export function client(
   function parse(ref: FormRef): { project?: string; page: string; name: string } {
     if (typeof ref !== 'string') return ref
     const hash = ref.lastIndexOf('#')
-    if (hash < 0) throw new Error(`a form is <page>#<name>: ${ref}`)
+    if (hash < 0) throw new Error(`a form is <pad>#<name>: ${ref}`)
     return { page: ref.slice(0, hash), name: ref.slice(hash + 1).replace(/^form:/, '') }
   }
 
@@ -429,7 +429,7 @@ export function client(
     listeners: ({ project, ...q } = {}) => each<Listener>('/api/wp/listeners', q, project),
     async anchors(page, { project } = {}) {
       const p = await projectOf(project)
-      if (!p) throw new Error('name the project the page is in')
+      if (!p) throw new Error('name the project the pad is in')
       // with the token: a file of the repository (`-/…`) is rendered only for it
       const token = tokenOf(p)
       return request<Anchor[]>(`${await at_(p, '/api/wp/anchors')}${query({ page })}`, {

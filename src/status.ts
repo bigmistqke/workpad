@@ -298,7 +298,7 @@ export function deliveryOf(
       ? { state: 'received', text: `received by ${e.receivedBy}`, by: e.receivedBy }
       : { state: 'received', text: 'received' }
   const nobody = !reaches(listeners, followers, e.type)
-  const why = notListening(followers, names) || 'no one follows this page'
+  const why = notListening(followers, names) || 'no one follows this pad'
   if (now - Date.parse(e.ts) >= after)
     return {
       state: 'late',
@@ -307,7 +307,7 @@ export function deliveryOf(
     }
   return nobody
     ? { state: 'unfollowed', text: `not received: ${why} — it waits until an agent listens` }
-    : { state: 'waiting', text: 'waiting for an agent to receive it' }
+    : { state: 'waiting', text: 'not received yet' }
 }
 
 /** What deliveryOf takes besides the event, who listens and the time. */

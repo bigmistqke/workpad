@@ -6,7 +6,7 @@ import type { Ctx } from './context.ts'
 export default async function (c: Ctx): Promise<number | void> {
   const { opts, positionals, project, ensureServer, checkAnchor, followPage } = c
 
-  if (!positionals[0]) throw new Error('usage: workpad show <page|file> [<anchor>] [--dock <window>]')
+  if (!positionals[0]) throw new Error('usage: workpad show <pad|file> [<anchor>] [--dock <window>]')
   const base = await ensureServer()
   const id = pageId(project, positionals[0])
   const anchor = positionals.slice(1).join(' ').trim()

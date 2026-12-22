@@ -251,7 +251,7 @@ function line(session: string, pages: string[], token = hereToken()) {
   return { got, close: () => (ctl.abort(), done) }
 }
 
-test("a remote's page is named by the remote and its path there", () => {
+test("a remote's pad is named by the remote and its path there", () => {
   assert.deepEqual(remotePage('mini:rg/develop/workpad-dev', ['mini']), { remote: 'mini', path: 'rg/develop/workpad-dev' })
   assert.equal(remotePage('other:rg/develop/workpad-dev', ['mini']), null)
   assert.equal(remotePage('plan', ['mini']), null)
@@ -302,7 +302,7 @@ test('the relay: one stream per remote project with its token, events of followe
   assert.deepEqual(page, { name: 'mini:develop/workpad-dev', page: 'workpad-dev', project: 'mini: develop', base: '/develop' })
   const missing = await fetch(`${hubAt}/api/wp/remote/page?page=mini:develop`, { headers: { 'x-workpad-token': hereToken() } })
   assert.equal(missing.status, 404)
-  assert.match(((await missing.json()) as { error: string }).error, /not a page of it/)
+  assert.match(((await missing.json()) as { error: string }).error, /not a pad of it/)
 
   const before = miniStreams.length
   const a = line('s-a', ['mini:develop/workpad-dev'])
@@ -392,7 +392,7 @@ test("a session follows a remote's page on its channel, and replies, handles and
   assert.match(unknown.stderr, /no project of mini is at \/nowhere\/page/)
   const taken = await cli('s1', 'listen', '--channel', '--page', 'mini:develop/workpad-dev')
   assert.equal(taken.status, 0, taken.stderr)
-  assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(page workpad-dev of mini: develop, relayed by the shared server\)/)
+  assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(pad workpad-dev of mini: develop, relayed by the shared server\)/)
   assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 's1' && e.page === 'mini:develop/workpad-dev'))
 
   // the reader's message on the mini reaches the session, named as the remote's page
@@ -402,7 +402,7 @@ test("a session follows a remote's page on its channel, and replies, handles and
   const got = await until('pushed', () => ch.pushed().find(m => m.meta.id === asked.id))
   assert.equal(got.meta.page, 'mini:develop/workpad-dev')
   assert.equal(got.meta.type, 'chat:message')
-  assert.match(got.content, /^mini:develop\/workpad-dev: chat talk: "hello from the mini" \(id \S+; on a remote's page: `workpad thread \S+ --page mini:develop\/workpad-dev`/)
+  assert.match(got.content, /^mini:develop\/workpad-dev: chat talk: "hello from the mini" \(id \S+; on a remote's pad: `workpad thread \S+ --page mini:develop\/workpad-dev`/)
 
   // its reply, as itself, through the relay with the mini's token
   const reply = await cli('s1', 'append', '--page', 'mini:develop/workpad-dev', '--type', 'chat:message', '--data', '{"chat":"talk","text":"a reply from the laptop"}')

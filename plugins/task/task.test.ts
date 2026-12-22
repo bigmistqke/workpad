@@ -353,7 +353,7 @@ test('task: the command appends an update, by the agent that runs it, and leaves
   })
   assert.match(out, /^goldens: /)
   assert.equal(fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8'), before)
-  await assert.rejects(runCommand(p, ['nowhere', 'probe', 'x']), /no page nowhere/)
+  await assert.rejects(runCommand(p, ['nowhere', 'probe', 'x']), /no pad nowhere/)
   await assert.rejects(runCommand(p, ['goldens', 'pro be', 'x']), /letters, digits/)
   await assert.rejects(runCommand(p, ['goldens', 'probe']), /usage/)
   // done and failed end it, a note optional
@@ -486,7 +486,7 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   assert.match(failed.stderr, /workpad task failed goldens disk "out of disk"/)
   assert.equal(fs.existsSync(p.file), false, 'nothing appended')
   assert.equal(progressAsTask(['goldens', 'probe', 'done']), 'workpad task done goldens probe')
-  assert.match(progressAsTask([]), /^workpad task log <page> <id>/)
+  assert.match(progressAsTask([]), /^workpad task log <pad> <id>/)
 })
 
 test('task block: an island with its id and page, by default the page it is on; a plugin block places one with ctx.task', async () => {

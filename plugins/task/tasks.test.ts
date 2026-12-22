@@ -281,8 +281,8 @@ test('task new: appends the plan as data; a problem exits 1 with nothing appende
     assert.equal(updates().length, 1, 'a re-plan: no second first update')
     await assert.rejects(run(p, cmd, ['goldens', 'faster'], {}), /usage/)
     // without a page: how to make one (block.test.ts)
-    await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /a task list needs a page to show on/)
-    await assert.rejects(run(p, cmd, ['nowhere', 'faster'], { file: '-' }), /no page nowhere/)
+    await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /a task list needs a pad to show on/)
+    await assert.rejects(run(p, cmd, ['nowhere', 'faster'], { file: '-' }), /no pad nowhere/)
   }
 })
 

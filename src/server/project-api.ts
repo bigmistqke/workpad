@@ -167,7 +167,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
   /** POST /api/wp/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
   function moveWrite(body: Record<string, unknown>, by: string | null) {
     const { from, to } = body
-    if (typeof from !== 'string' || typeof to !== 'string') throw failure('from and to: the page and the id it moves to', 400)
+    if (typeof from !== 'string' || typeof to !== 'string') throw failure('from and to: the pad and the id it moves to', 400)
     let moved: ReturnType<typeof movePage>
     try {
       moved = movePage(project, from, to, by)
@@ -183,7 +183,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
    * archive` and `destroy` do it (remove.ts). The page as it is now, when it moved.
    */
   async function removeWrite(how: Removal, body: Record<string, unknown>) {
-    if (typeof body.page !== 'string' || !body.page) throw failure('page: the page to remove', 400)
+    if (typeof body.page !== 'string' || !body.page) throw failure('page: the pad to remove', 400)
     // its refusals carry their status (400, 404), as a failure does
     return removePage(project, nowId(body.page), how, async () => (await config()).plugins)
   }
@@ -194,9 +194,9 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
 
   /** POST /api/wp/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
   async function formWrite(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null) {
-    if (typeof body.page !== 'string') throw failure('page: the page the forms are on', 400)
+    if (typeof body.page !== 'string') throw failure('page: the pad the forms are on', 400)
     const p = (await rendering.status(body.page)).find(x => x.page === body.page)
-    if (!p) throw failure(`no page ${body.page}`, 404)
+    if (!p) throw failure(`no pad ${body.page}`, 404)
     const forms = formsIn_(body)
     try {
       if (action === 'settle') {
@@ -231,12 +231,12 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
   /** POST /api/wp/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
   function pageWrite(body: Record<string, unknown>, by: string | null) {
     const { page: id, markdown } = body
-    if (typeof markdown !== 'string') throw failure('markdown: the page as text', 400)
+    if (typeof markdown !== 'string') throw failure('markdown: the pad as text', 400)
     const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
     const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
       ? inside(project.pagesDir, `${name}.md`, project.dir)
       : null
-    if (!file) throw failure('page: a page name like plan or task/plan', 400)
+    if (!file) throw failure('page: a pad name like plan or task/plan', 400)
     const created = !fs.existsSync(file)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, markdown)
@@ -317,14 +317,14 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     const { page, type, session } = body
     if (!by) throw failure('agent: who writes it', 400)
     if (typeof page !== 'string' || !page || isRepoId(page) || page.startsWith('_/'))
-      throw failure('page: a page id', 400)
+      throw failure('page: a pad id', 400)
     if (typeof type !== 'string' || !type) throw failure('event type required', 400)
     const data = (typeof body.data === 'object' && body.data !== null && !Array.isArray(body.data) ? body.data : {}) as Record<
       string,
       unknown
     >
     const id = nowId(page)
-    if (!fs.existsSync(path.join(project.pagesDir, `${id}.md`))) throw failure(`no page ${page}`, 404)
+    if (!fs.existsSync(path.join(project.pagesDir, `${id}.md`))) throw failure(`no pad ${page}`, 404)
     const refused = refusal(type, data, (await config()).requires)
     if (refused) throw failure(refused, 400)
     return appendEvent(project.eventsFile, { page: id, type, data }, 'cli', by, typeof session === 'string' ? session : null)

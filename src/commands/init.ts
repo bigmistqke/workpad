@@ -20,7 +20,7 @@ export default async function (c: Ctx): Promise<number | void> {
       if (worktree?.root === dir && !fs.existsSync(path.join(wp, 'pages'))) {
         fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
         console.log(
-          `project: ${wp}\n  a board of its own now, not ${worktree.main}'s: its pages go in ${path.join(wp, 'pages')}`,
+          `project: ${wp}\n  a project of its own now, not ${worktree.main}'s: its pads go in ${path.join(wp, 'pages')}`,
         )
         return
       }
@@ -44,11 +44,11 @@ export default async function (c: Ctx): Promise<number | void> {
       )
     fs.writeFileSync(
       path.join(wp, '.gitignore'),
-      `# pages are working documents; remove this line to keep them in git
+      `# pads are working documents; remove this line to keep them in git
   pages/
-  # pages that did their job, kept with their answers by \`workpad archive\`
+  # pads that did their job, kept with their answers by \`workpad archive\`
   archive/
-  # events from the pages (and which ones an agent received), and the running server's port and output
+  # events from the pads (and which ones an agent received), and the running server's port and output
   events.ndjson
   server.json
   server.log
@@ -58,7 +58,7 @@ export default async function (c: Ctx): Promise<number | void> {
   `,
     )
     console.log(`project: ${wp}
-  pages:     ${path.join(wp, 'pages')} (gitignored); \`workpad show <page>\` starts the server
+  pads:      ${path.join(wp, 'pages')} (gitignored); \`workpad show <pad>\` starts the server
   config:    ${configFileIn(wp) ?? `none: the defaults (markdown with the built-in plugins); add ${path.join(wp, 'config.ts')} to change them`}`)
   }
 

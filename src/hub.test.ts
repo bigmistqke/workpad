@@ -112,7 +112,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     // by state: the page with a question waiting first, the rest changed just now
     const states = columns(board('state'))
     assert.equal(states.length, 3)
-    assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 page<`))
+    assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 pad<`))
     assert.match(
       states[0]!,
       /href="\/develop\/plan"[\s\S]*href="\/develop\/plan#form:pick" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
@@ -141,7 +141,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     for (const view of ['state', 'project'])
       assert.match(
         board(view),
-        /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pages[\s\S]*1 project<[\s\S]*bare/,
+        /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pads[\s\S]*1 project<[\s\S]*bare/,
       )
     // the version, and whether it is boxed
     assert.match(
@@ -452,7 +452,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
     server.close()
   })
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  assert.equal((await fetch(`${at}/plain/plan`)).status, 200, 'its pages are served')
+  assert.equal((await fetch(`${at}/plain/plan`)).status, 200, 'its pads are served')
   // a project's files are shown with its token alone
   const withToken = (dir: string) => ({ 'x-workpad-token': fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim() })
   await fetch(`${at}/own/plan`)

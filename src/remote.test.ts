@@ -73,7 +73,7 @@ test('a command runs on the remote board, with its output and exit code; its arg
   assert.equal(ok.stdout, '# Plan\n')
   const missing = run(['-C', 'mini:~/proj', 'get', 'nope'])
   assert.equal(missing.status, 1)
-  assert.match(missing.stderr, /no page nope/)
+  assert.match(missing.stderr, /no pad nope/)
   // a -C after the command too, and quotes, spaces and $ in an argument reach it unchanged
   const data = { text: `it's "quoted", $HOME and a\nsecond line` }
   const appended = run([

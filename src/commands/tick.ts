@@ -11,7 +11,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // a step's box ticked (`[x]`), or with --untick turned back (`[ ]`): the page's markdown and
   // nothing else, no event. Never a form's choice, which is the reader's
   const [target, name] = positionals
-  if (!target || !name || positionals.length > 2) throw new Error('usage: workpad tick <page|file> <anchor> [--untick]')
+  if (!target || !name || positionals.length > 2) throw new Error('usage: workpad tick <pad|file> <anchor> [--untick]')
   const page = existingPage(needProject(), target)
   const source = fs.readFileSync(page.file, 'utf8')
   const done = tickStep(source, name, !opts.untick)

@@ -34,7 +34,7 @@ export default async function (c: Ctx): Promise<number | void> {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
     if (!res.ok) {
-      console.log(`${id}\n  no such page`)
+      console.log(`${id}\n  no such pad`)
       found++
       continue
     }
@@ -49,7 +49,7 @@ export default async function (c: Ctx): Promise<number | void> {
     const { proj: of, id } = pageIn(p)
     await followPage(of, of.dir === proj.dir ? base : await serverOf(of), id)
   }
-  if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pages`}`)
+  if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pads`}`)
   else exit(1)
   return
 }
