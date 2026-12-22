@@ -554,7 +554,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
 /**
  * A card's running task lists: one or two a line each (taskLine), the latest to move first. From
  * SHARED_FROM on they are said together, as the page's corner card says them (plugins/task/client.ts,
- * state.ts together): a fold whose summary is a bar of all their steps across the row, how many
+ * state.ts together): a fold whose summary is a bar of all their steps across the row, a segment per task list (taskSegment), how many
  * (`6 task lists`) with the steps done of all, and the one that moved last with when; unfolded, a
  * line each (taskRow). The fold is keyed by its page (data-wp-fold), so a live update keeps it open
  * or closed as the reader left it.
@@ -563,16 +563,24 @@ function taskLines(c: Card<BoardProject>) {
   const tasks = [...(c.page.tasks ?? [])].sort((a, b) => b.ts.localeCompare(a.ts))
   if (tasks.length < SHARED_FROM) return tasks.map(p => taskLine(p, c.page.url))
   const { text, done, total, newest } = together(tasks)
-  const width = total ? `${Math.round((done / total) * 1000) / 10}%` : '0%'
   const stale = tasks.every(p => p.stale)
   return html`<details class="wp-board-tasks" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}"${stale ? html` data-stale` : ''}>
       <summary class="wp-board-tasks-summary" aria-expanded="false" title="${`${text}: running`}"
-        ><span class="wp-board-task-bar"><span style="width:${width}"></span></span
+        ><span class="wp-board-tasks-bar">${tasks.map(taskSegment)}</span
         ><span class="wp-board-task-head"><span class="wp-board-task-title">${text}</span>${total ? chip(countText(done, total)) : ''}</span
         ><span class="wp-board-task-line"><span class="wp-board-task-text">newest: ${newest.title || newest.id}</span><span class="wp-board-task-when">${time(Date.parse(newest.ts))}</span></span
       ></summary>
       <span class="wp-board-tasks-rows">${tasks.map(p => taskRow(p, c.page.url))}</span>
     </details>`
+}
+
+/**
+ * A task list's part of its card's summary bar (taskLines): as wide as its steps are many among all
+ * of theirs (one step's room without a count), filled as far as it is, dimmed when stale.
+ */
+function taskSegment(p: NonNullable<IndexPage['tasks']>[number]) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<span class="wp-board-tasks-segment" style="flex-grow:${String(p.total || 1)}"${p.stale ? html` data-stale` : ''}><span style="width:${width}"></span></span>`
 }
 
 /**

@@ -448,10 +448,16 @@ test(
         card.evaluate(li => {
           const s = getComputedStyle(li)
           const content = li.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
-          return Math.round(li.querySelector('summary > .wp-board-task-bar')!.getBoundingClientRect().width - content)
+          return Math.round(li.querySelector('summary > .wp-board-tasks-bar')!.getBoundingClientRect().width - content)
         }),
       0,
     )
+    // a segment of it per task list, the newest first: without a count, one step's room and empty
+    const segments = () =>
+      line.locator('.wp-board-tasks-segment').evaluateAll(els =>
+        els.map(e => [getComputedStyle(e).flexGrow, (e.firstElementChild as HTMLElement).style.width]),
+      )
+    await becomes(segments, [['1', '0%'], ['1', '0%'], ['1', '0%']])
     // the pad's fold chevron, at the end of the line, turned as the fold is
     const chevron = () =>
       line.evaluate(el => {
@@ -475,6 +481,8 @@ test(
       'agent-lint',
     )
     await becomes(() => line.locator('.wp-chip').innerText(), '1 / 4')
+    // its segment as wide as its 4 steps, a quarter filled
+    await becomes(segments, [['4', '25%'], ['1', '0%'], ['1', '0%']])
     await becomes(() => line.locator('.wp-board-task-text').innerText(), 'newest: lint')
     await becomes(() => fold.evaluate(d => (d as HTMLDetailsElement).open), true)
     await becomes(() => line.getAttribute('aria-expanded'), 'true')
