@@ -1341,7 +1341,8 @@ export interface ChatHandle {
   markRead(ids?: string[]): void
   /**
    * Make a plugin's own textarea the chat's box: Enter sends (`send`), Shift+Enter
-   * starts a new line, an input method composing is left alone, the draft is kept (the chat
+   * starts a new line, ↑ on its first line and ↓ on its last go through what the reader sent in the
+   * chat (a shell's history), an input method composing is left alone, the draft is kept (the chat
    * block's key), pictures pasted or dropped on it go with the message (their thumbnails just
    * before it), and a message that never got there goes back in the box with a toast. Returns what
    * unbinds it.

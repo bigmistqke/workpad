@@ -26,12 +26,18 @@ What changed for you in each release: as the person reading pages, and as the ag
   `.workpad/.gitignore` and remove the leading spaces.
 - **`workpad show` says why the server it started refused,** instead of waiting 15 s and pointing at
   `server.log`.
+- **The Claude Code Stop hook no longer holds a turn:** a recorded turn end doesn't reload the
+  server's config any more, and the hook starts one `ps` instead of four and asks the server only
+  what its reminder needs (about 2 s → 0.3 s per turn with every core busy).
 - **A server whose certificate Node rejects is no longer called stuck:** the message names the
   certificate error and how to make Node trust it (`NODE_EXTRA_CA_CERTS`, or
   `NODE_OPTIONS=--use-system-ca`).
 
 ### For readers
 
+- **Keys in a chat:** in its box, ↑ and ↓ go through what you sent in that chat (a half-typed
+  message is kept); Escape folds the chat you're in, keeping what you typed; unfolding a chat from
+  its bar puts the caret in its box.
 - **Labels ▾ has a No label row,** for pads without a label: with one label in use you can now see
   only its pads. The address calls it `(none)`, which a pad can no longer use as a label, and the
   Label view's column of pads without one is named No label too.

@@ -7,7 +7,8 @@
  *
  * An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar, the summary of
  * a <details> (.wp-fold): the browser folds what it holds and opens it for Find-in-page and a link's
- * #fragment. The chevron, the bar's empty part or its title folds and unfolds it; a parked form
+ * #fragment. The chevron, the bar's empty part or its title folds and unfolds it, and Esc in a
+ * chat folds it; a parked form
  * (data-wp-parked) starts folded. The bar's other controls keep their meaning, as does a bar with a
  * fold already: a docked chat's (plugins/dock), a chat opened under a finished question (waiting.ts
  * folds it back). A decided question (data-wp-decided) folds to its card (waiting.ts) instead, but
@@ -190,8 +191,13 @@ export function trackWindows(api: Api) {
       e.preventDefault()
       const win = windowOf(bar.parentElement!)
       if (!foldsHere(win)) return
-      setFolded(win, !isFolded(win))
+      const unfolding = isFolded(win)
+      setFolded(win, !unfolding)
       applyFolds()
+      // a chat the reader unfolds: the caret in its box, to type at once (not one that unfolds by
+      // itself, for a search or a link: that is the `toggle` and `wp-reveal` below)
+      if (unfolding && win.matches('.wp-chat-window'))
+        win.querySelector<HTMLElement>('.wp-chat-input textarea')?.focus({ preventScroll: true })
     },
     { capture: true },
   )
@@ -260,9 +266,26 @@ export function trackWindows(api: Api) {
   })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && maximized != null) {
+      // taken: a chat in it stays as it is (below)
+      e.preventDefault()
       maximized = null
       apply()
     }
+  })
+  // Esc in a chat (its box, its bar, its messages) folds it to its bar, as it closes a popover
+  // elsewhere; the focus to its bar, where Enter unfolds it again. Last, on the window: what takes
+  // Esc on the page (☰, a popover, a window filling the view, a thread's popover, the lightbox) says
+  // so (preventDefault) and keeps it. A docked chat stays docked and whole, its bar the dock's
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
+    // a popover open (a docked window is one, which Esc leaves be) or a dialog: theirs
+    if (document.querySelector(':popover-open:not([data-wp-docked]), dialog[open]')) return
+    const win = (e.target as Element).closest?.('.wp-chat-window') ?? null
+    if (!foldsHere(win) || isFolded(win)) return
+    e.preventDefault()
+    setFolded(win, true)
+    applyFolds()
+    foldOf(win)?.querySelector<HTMLElement>(':scope > summary')?.focus({ preventScroll: true })
   })
   api.onRendered(apply)
   api.onRendered(applyFolds)

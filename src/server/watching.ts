@@ -13,6 +13,7 @@ import { FROM_SOURCE, PACKAGE_DIR } from '../package.ts'
 import { RUNTIME } from '../document.ts'
 import { inside, within } from '../site.ts'
 import { watchGone } from '../gone.ts'
+import { TURNS_DIR } from '../turns.ts'
 import { fileFilter, type FileFilter } from '../files.ts'
 import type { ServerContext } from './context.ts'
 
@@ -144,10 +145,13 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         else deps.servedFileChanged(path.join(project.dir, f))
         return
       }
-      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages gone (gone.ts)
+      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages
+      // gone (gone.ts); the turn ends a hook records after every turn (turns.ts), which reloading
+      // the config for would re-read every page
       if (
         OWN_FILES.has(inner) ||
         inner.startsWith('assets/') ||
+        inner.split('/')[0] === TURNS_DIR ||
         inner.startsWith('archive/.gone') ||
         pluginDirs.has(inner.split('/')[0]!)
       )
@@ -401,7 +405,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
   async function onSourceChange(file: string) {
     if (within(file, project.pagesDir)) return
     if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs, 'assets'].some(name => within(file, path.join(project.wp, name)))) return
+    if ([...pluginDirs, 'assets', TURNS_DIR].some(name => within(file, path.join(project.wp, name)))) return
     deps.forgetMessages()
     if (file.endsWith('.css')) return tell({ type: 'style' })
     if (file.endsWith('.md')) return tell({ type: 'change' })

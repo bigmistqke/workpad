@@ -747,6 +747,8 @@ const mount: PluginMount = (el: HTMLElement, handle: PadHandle, core: Api) => {
   })
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
+    // taken, so nothing else does it too (a chat folding, src/client/page/window.ts)
+    if (!composer.hidden || openThread) e.preventDefault()
     if (!composer.hidden) {
       composer.hidden = true
       pending = null

@@ -12,7 +12,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { AgentAnswer, AgentItem, CommandContext, Hearing, PadStatus, WpEvent } from './define.ts'
 import { contextLine, repliedInChat, replyChat } from './chat-hooks.ts'
-import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle, waitingOpen } from './status.ts'
+import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, subscriptions, toHandle, waitingOpen } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running, span } from '../plugins/task/state.ts'
@@ -162,14 +162,20 @@ export function backlogText(pages: PadStatus[], events: WpEvent[], heard: Pick<H
 export async function stopReminder(
   ctx: CommandContext,
   session: string | null,
-  /**
-   * answers the session's channel sent that haven't reached it yet: Claude Code holds a channel's
-   * message while a turn runs, and gives it to the agent once the turn ends, which starts a turn of
-   * its own. Holding this one up for them would send it on about an answer it is about to get.
-   */
-  inFlight: Set<string> = new Set(),
-  /** what the plugin can tell of the session's channel (ChannelState) */
-  channel?: ChannelState,
+  {
+    inFlight = () => new Set(),
+    channel,
+  }: {
+    /**
+     * answers the session's channel sent that haven't reached it yet, out of the log: Claude Code
+     * holds a channel's message while a turn runs, and gives it to the agent once the turn ends,
+     * which starts a turn of its own. Holding this one up for them would send it on about an answer
+     * it is about to get.
+     */
+    inFlight?: (log: WpEvent[]) => Set<string>
+    /** what the plugin can tell of the session's channel (ChannelState), asked only when a reminder needs it */
+    channel?: () => Promise<ChannelState>
+  } = {},
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
   const log = read(ctx.eventsFile).events
@@ -181,15 +187,20 @@ export async function stopReminder(
   // on a page it hears only through '*', what it was handed or came after it came to hear it:
   // not what earlier sessions left waiting there (waitingFor)
   const heard = await ctx.hearing()
+  // a session with no role and no subscription hears no page: no need to ask the server for one
+  // (this runs after every turn, often under load)
+  const hearsAny =
+    heard.entries(session) !== null || subscriptions(log).some(s => s.by === session && !s.data?.unfollowed)
   const had = receivedBy(log, session)
-  const mine = (await ctx.status())
+  const arriving = inFlight(log)
+  const mine = (hearsAny ? await ctx.status() : [])
     .filter(p => p.subscribers.includes(session))
     .map(p => waitingFor(p, log, heard, session, had).mine)
     // what is on its way to the session is no reason to hold the turn up (see `inFlight`): an answer
     // it was handed, or a chat whose last message from the reader is
     .map(p =>
-      inFlight.size
-        ? { ...p, forAgent: p.forAgent.filter(i => !(inFlight.has(i.id) && (i.kind === 'reply' || i.state === 'unhandled'))) }
+      arriving.size
+        ? { ...p, forAgent: p.forAgent.filter(i => !(arriving.has(i.id) && (i.kind === 'reply' || i.state === 'unhandled'))) }
         : p,
     )
   const loose = mine.filter(p => p.unheard.length || p.forAgent.length)
@@ -211,12 +222,14 @@ export async function stopReminder(
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
   const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'not-received').length)
+  // the channel only says how to wait, so it is asked only when there is something to wait for
+  const state = toWait.length && channel ? await channel() : undefined
   const reason = loose
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
         todo.push(waitAdvice(
-            channel,
+            state,
             `run \`workpad listen --wait --pad ${relFile(p.file)}\` in the background`,
             `its channel doesn't bring this pad's answers yet: run \`workpad listen --channel --pad ${relFile(p.file)}\` (it exits at once)`,
           ))
@@ -234,7 +247,7 @@ export async function stopReminder(
     .concat(
       toWait.length > 1
         ? [`Before ending your turn, ${waitAdvice(
-            channel,
+            state,
             `run one listen for these pads in the background: \`${waitOn(toWait)}\``,
             `its channel doesn't bring these pads' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
           )}.`]

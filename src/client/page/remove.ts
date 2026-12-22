@@ -161,7 +161,10 @@ function makeMenu(): HTMLElement {
   addEventListener('scroll', hide, true)
   addEventListener('blur', hide)
   m.addEventListener('keydown', e => {
-    if (e.key === 'Escape') return hide()
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      return hide()
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
     const items = [...m.querySelectorAll('button')]
