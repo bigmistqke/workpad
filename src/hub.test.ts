@@ -67,9 +67,9 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(notes.status, 200)
   assert.match(await notes.text(), /Notes/)
   // the project's own API, under its path
-  const status = (await (await fetch(`${base}/develop/api/wp/status`)).json()) as { page: string; open: string[] }[]
+  const status = (await (await fetch(`${base}/develop/api/wp/status`)).json()) as { pad: string; open: string[] }[]
   assert.deepEqual(
-    status.map(s => [s.page, s.open]),
+    status.map(s => [s.pad, s.open]),
     [['plan', ['pick']]],
   )
   // its overview is at its folder
@@ -180,9 +180,9 @@ test('a held question waits for no one: not open in the index, its page not in t
       JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
     )
   const plan = async () =>
-    ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
+    ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pads: { pad: string; open: string[] }[] }[])
       .find(p => p.base === '/develop')!
-      .pages.find(p => p.page === 'plan')!
+      .pads.find(p => p.pad === 'plan')!
   const waiting = async () =>
     /<h2 class="wp-window-title">Waiting for you<\/h2>[\s\S]*?href="\/develop\/plan"/.test(
       /data-board="state" data-wp-items>([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
@@ -209,13 +209,13 @@ test("the shared server's own endpoints are at /api/wp/…: the old paths answer
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
   const projects = (await (await fetch(`${base}/api/wp/index?entry=root`)).json()) as {
     label: string
-    pages: { url: string; open: string[] }[]
+    pads: { url: string; open: string[] }[]
   }[]
   assert.deepEqual(
     projects.map(p => p.label),
     ['develop', 'cmux'],
   )
-  assert.deepEqual(projects[0]!.pages, [{ ...projects[0]!.pages[0]!, url: '/develop/plan', open: ['pick'] }])
+  assert.deepEqual(projects[0]!.pads, [{ ...projects[0]!.pads[0]!, url: '/develop/plan', open: ['pick'] }])
   assert.deepEqual(await (await fetch(`${base}/api/wp/index?entry=other`)).json(), [])
   // the project's crumb names it as the entry does
   const crumbs = /<nav class="wp-nav"[^>]*>\s*<span>([\s\S]*?)<\/span>/.exec(

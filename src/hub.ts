@@ -31,10 +31,10 @@
  *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
  *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
  *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
- *                      (remote-relay.ts); `event: problem` for a page that can't be found now
- *   /api/wp/remote/pad?pad=<remote page>     where a remote's page is: { name, page, project, base }
- *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's page, its handled marks
- *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { events, source }
+ *                      (remote-relay.ts); `event: problem` ({ pad, error }) for a pad that can't be found now
+ *   /api/wp/remote/pad?pad=<remote page>     where a remote's pad is: { name, pad, project, base }
+ *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's pad ({ pad, type, data, agent }), its handled marks ({ pad, ids, agent })
+ *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { name, pad, events, source }
  *                      The remote routes take a token of a project this server serves, from a
  *                      command (no Origin): they write as an agent, with the remote's token
  *
@@ -355,7 +355,7 @@ export function createHub({
   const indexOf = (s: Served): Promise<IndexProject> =>
     projectIndex(
       {
-        entry: s.entry,
+        server: s.entry,
         group: s.group,
         name: s.name,
         label: [s.group, s.name].filter(Boolean).join(' › '),
@@ -416,7 +416,7 @@ export function createHub({
         return sendJson(
           res,
           200,
-          (await index()).filter(x => !entry || x.entry === entry),
+          (await index()).filter(x => !entry || x.server === entry),
         )
       }
       if (!solo && p === '/api/wp/shutdown' && req.method === 'POST') {
@@ -549,7 +549,7 @@ export function createHub({
           telling = false
           const projects = [...ul.pages]
             .filter(([, pages]) => pages.length)
-            .map(([s, pages]) => ({ dir: s.dir, base: s.base, pages }))
+            .map(([s, pages]) => ({ dir: s.dir, base: s.base, pads: pages }))
           stream.send('pads', { projects })
         })
       },
@@ -662,19 +662,19 @@ export function createHub({
         pages,
         relayed,
         e => stream.send('event', e),
-        (page, error) => stream.send('problem', { page, error }),
+        (page, error) => stream.send('problem', { pad: page, error }),
       )
       return
     }
     if (what === 'pad' && req.method === 'GET') {
       const r = find(url.searchParams.get('pad'))
       if (!r) return
-      return sendJson(res, 200, { name: r.name, page: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
+      return sendJson(res, 200, { name: r.name, pad: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
     }
     if (what === 'thread' && req.method === 'GET') {
       const r = find(url.searchParams.get('pad'))
       if (!r) return
-      return sendJson(res, 200, { name: r.name, page: r.page, ...(await relay.thread(r)) })
+      return sendJson(res, 200, { name: r.name, pad: r.page, ...(await relay.thread(r)) })
     }
     if ((what === 'append' || what === 'handled') && req.method === 'POST') {
       let body: Record<string, unknown>
@@ -683,7 +683,7 @@ export function createHub({
       } catch (err) {
         return sendJson(res, 400, { error: (err as Error).message })
       }
-      const r = find(body.page)
+      const r = find(body.pad)
       if (!r) return
       const agent = typeof body.agent === 'string' && body.agent ? body.agent : null
       if (what === 'handled') {

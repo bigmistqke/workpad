@@ -312,7 +312,7 @@ async function runCommand(
       eventsFile: p.file,
       dataDir: path.join(p.wp, 'task'),
       agent,
-      page: (s: string) => s,
+      pad: (s: string) => s,
     } as unknown as CommandContext)
   } finally {
     console.log = log

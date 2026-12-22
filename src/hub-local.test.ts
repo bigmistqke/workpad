@@ -23,15 +23,15 @@ after(() => {
 })
 
 const plan = (dir: string, title: string): IndexProject => ({
-  entry: 'wt',
+  server: 'wt',
   group: 'worktrees',
   name: '',
   label: 'worktrees',
   dir,
   base: '',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title,
       badges: '',
       labels: [],
@@ -121,13 +121,13 @@ test("each running server's projects are listed under the remote and its folder,
   const all = await until(index, x => x.length === 2)
   assert.deepEqual(all.map(p => p.base), ['/dev/cmux', '/dev/reveal'])
   const [p] = all
-  assert.equal(p!.entry, 'dev')
+  assert.equal(p!.server, 'dev')
   assert.equal(p!.label, 'dev: cmux')
   assert.equal(p!.url, `http://localhost:${cmux.port}/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${cmux.port}/plan`)
-  assert.equal(p!.pages[0]!.title, 'Plan of cmux')
+  assert.equal(p!.pads[0]!.url, `http://localhost:${cmux.port}/plan`)
+  assert.equal(p!.pads[0]!.title, 'Plan of cmux')
   assert.equal(p!.unreachable, undefined)
-  assert.equal(all[1]!.pages[0]!.url, `http://localhost:${reveal.port}/plan`)
+  assert.equal(all[1]!.pads[0]!.url, `http://localhost:${reveal.port}/plan`)
   assert.deepEqual(
     ((await (await fetch(`${base}/api/wp/index?entry=dev`)).json()) as IndexProject[]).length,
     2,
@@ -154,7 +154,7 @@ test('a server that is not running is not listed, and is when it starts', async 
 
 test('its index is read again when its stream tells of an event', async () => {
   cmux.set('Plan of cmux, again')
-  await until(index, x => x.find(p => p.base === '/dev/cmux')?.pages[0]?.title === 'Plan of cmux, again')
+  await until(index, x => x.find(p => p.base === '/dev/cmux')?.pads[0]?.title === 'Plan of cmux, again')
 })
 
 test('a server that stops is dropped from the list', async () => {

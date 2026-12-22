@@ -34,7 +34,7 @@ export function createRegistry(): Registry {
     list: (page = null) =>
       [...listeners]
         .filter(l => page == null || covers(l, page))
-        .map(({ page, type, agent, unfollowed }) => ({ page, type, agent, ...(unfollowed && { unfollowed }) })),
+        .map(({ pad, type, agent, unfollowed }) => ({ pad, type, agent, ...(unfollowed && { unfollowed }) })),
     add(l) {
       listeners.add(l)
       changed()
@@ -49,8 +49,8 @@ export function createRegistry(): Registry {
     move(from, to) {
       let moved = false
       for (const l of listeners)
-        if (l.page === from) {
-          l.page = to
+        if (l.pad === from) {
+          l.pad = to
           moved = true
         }
       if (moved) changed()
@@ -73,7 +73,7 @@ export interface Snapshot {
 
 /** The listener a /api/wp/listen request asks for. */
 export const listenerOf = (q: URLSearchParams): Listener => ({
-  page: q.get('pad') || '',
+  pad: q.get('pad') || '',
   type: q.get('type') || null,
   agent: q.get('agent') || null,
   ...(q.has('unfollowed') && { unfollowed: true as const }),
@@ -94,7 +94,7 @@ export const follows = (l: Listener, page: string): boolean => !l.unfollowed && 
  * left out.
  */
 export interface Unfollowed {
-  projects: (Followed & { pages: string[] })[]
+  projects: (Followed & { pads: string[] })[]
 }
 
 /** What a held stream's `open` gets: write an event (`event`, its data as JSON, and its `id` if any). */

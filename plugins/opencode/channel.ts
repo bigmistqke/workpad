@@ -96,7 +96,7 @@ export async function channel(ctx: CommandContext) {
     const statuses = await ctx.status()
     // a page its agent no longer hears (its role changed, it was unsubscribed): let go
     for (const [page, f] of followed)
-      if (!statuses.some(p => p.page === page && p.subscribers.includes(f.agent))) {
+      if (!statuses.some(p => p.pad === page && p.subscribers.includes(f.agent))) {
         f.stop.abort()
         followed.delete(page)
       }
@@ -104,7 +104,7 @@ export async function channel(ctx: CommandContext) {
     // confirm on may have become its own
     let heard: Hearing | null = null
     for (const p of statuses) {
-      const page = p.page
+      const page = p.pad
       const f = followed.get(page)
       if (f && !f.fresh) continue
       const agent = f?.agent ?? p.subscribers.find(s => who.has(s))
@@ -128,7 +128,7 @@ export async function channel(ctx: CommandContext) {
         // heard from then on, and the agent's now: what was waiting before comes after all
         if (f.fresh && !fresh)
           void ctx
-            .handOut({ page, exact: true }, push, { mark: false, agent, aliases, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
+            .handOut({ pad: page, exact: true }, push, { mark: false, agent, aliases, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
             .catch(err => problem('handing out failed', { page, err: String(err) }))
         f.fresh = fresh
         continue
@@ -140,7 +140,7 @@ export async function channel(ctx: CommandContext) {
       // a page taken on through the channel: what is new, not the past someone already received;
       // one heard only through '*': what comes after the agent came to hear it
       void ctx
-        .handOut({ page, exact: true }, push, {
+        .handOut({ pad: page, exact: true }, push, {
           mark: false,
           agent,
           aliases,

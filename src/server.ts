@@ -33,7 +33,7 @@ import { createAuth } from './auth.ts'
 import type { FileFilter, FilesConfig } from './files.ts'
 import { build, type BuildResult } from './build.ts'
 import { servedSite } from './site.ts'
-import type { IndexChat, Listener, PageStatus, PagesSource, BuildConfig } from './define.ts'
+import type { IndexChat, Listener, PadStatus, PadsSource, BuildConfig } from './define.ts'
 import { API_LISTS, type ApiList } from './core.ts'
 import { changes, type ServerContext } from './server/context.ts'
 import { createPlugins } from './server/plugins.ts'
@@ -55,9 +55,9 @@ export interface WorkpadServer {
   /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a plugin route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** what is open on each page (or on `page` and below), as /api/wp/status gives it */
-  status(page?: string | null): Promise<PageStatus[]>
+  status(page?: string | null): Promise<PadStatus[]>
   /** the same, with the chats with messages on those pages, the latest active first (src/conversations.ts) */
-  conversations(page?: string | null): Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>
+  conversations(page?: string | null): Promise<{ statuses: PadStatus[]; chats: IndexChat[] }>
   /**
    * A list the API answers with (state.ts), as GET /api/wp/<what> gives it: `projects`, `pads`,
    * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
@@ -121,7 +121,7 @@ export interface ServerOptions {
   /** watch the project's files folder by folder, not recursively (default: by platform, WATCH_BY_FOLDER) */
   watchByFolder?: boolean
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
-  overview?: () => Promise<Pick<PagesSource, 'projects' | 'remotes' | 'note'>>
+  overview?: () => Promise<Pick<PadsSource, 'projects' | 'remotes' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
   /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */
@@ -194,7 +194,7 @@ export function createServer(
       async created(id) {
         const { pages: renderer } = await config()
         const { title } = rendering.questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
-        tell({ type: 'created', page: id, title })
+        tell({ type: 'created', pad: id, title })
         return { tabs: liveChanges.tabsNotOn(id) }
       },
       ping: body => listening.ping(body),
@@ -208,7 +208,7 @@ export function createServer(
       hold,
       stream: (q, send) => api.stream(q, send),
       // on a page that moved, as the page it is now
-      listen: l => listening.registry.add(l.page ? { ...l, page: api.nowId(l.page) } : l),
+      listen: l => listening.registry.add(l.pad ? { ...l, pad: api.nowId(l.pad) } : l),
       unfollowed: (l, onPages) => listening.unfollowed(l, onPages),
       channel: (id, session, confirmed, send) => listening.openChannel(id, session, confirmed, send),
     },
@@ -301,7 +301,7 @@ export function createServer(
       await config()
       return watching.filter()
     },
-    touch: () => tell({ type: 'change', page: '' }),
+    touch: () => tell({ type: 'change', pad: '' }),
     elsewhere: () => tell({ type: 'elsewhere' }),
     addListener: l => listening.registry.add(l),
     onListeners: fn => listening.registry.onChange(fn),

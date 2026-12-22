@@ -41,7 +41,7 @@ import { everyPage, listen } from '../listen.ts'
 import { line as taskLine, running as runningTasks } from '../../plugins/task/state.ts'
 import { readStdin } from '../stdin.ts'
 import { timer } from '../timers.ts'
-import type { CheckedPage, Listener, PageStatus, Plugin, WpEvent } from '../define.ts'
+import type { CheckedPad, Listener, PadStatus, Plugin, WpEvent } from '../define.ts'
 import {
   pageNow,
   running,
@@ -487,7 +487,7 @@ export function createContext(base: Base) {
      */
     const events = readEvents(proj.eventsFile)
     const { plugins, warnings } = await projectConfig(proj)
-    const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
+    const pluginProblems = async (page: CheckedPad): Promise<string[]> =>
       (
         await Promise.all(
           plugins.map(async p => {
@@ -579,7 +579,7 @@ export function createContext(base: Base) {
     const res = await fetch(`${base}/api/wp/blocks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page, texts: [text] }),
+      body: JSON.stringify({ pad: page, texts: [text] }),
     })
     if (!res.ok) throw new Error(`the server could not render the message: ${(await res.text()) || res.statusText}`)
     const out = (await res.json()) as { html?: string[]; problems?: string[][] }
@@ -755,8 +755,8 @@ export function createContext(base: Base) {
       get(`/api/wp/status?pad=${encodeURIComponent(page)}`),
       get('/api/wp/channels'),
       get(`/api/wp/listeners?pad=${encodeURIComponent(page)}`),
-    ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
-    const p = status?.find(s => s.page === page)
+    ])) as [PadStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
+    const p = status?.find(s => s.pad === page)
     const waiting = p ? answersFor(p).length : 0
     const answers = `${waiting} answer${waiting === 1 ? '' : 's'} waiting there`
     const how = channels?.some(c => c.session === agent && c.confirmed)
@@ -800,16 +800,16 @@ export function createContext(base: Base) {
   }
 
   /** The status of one page, as the server says it; an error when there is no such page. */
-  async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
+  async function pageStatus(proj: Project, target: string): Promise<PadStatus> {
     const id = pageNow(proj, target)
-    const p = ((await api(`/api/wp/status?pad=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
+    const p = ((await api(`/api/wp/status?pad=${encodeURIComponent(id)}`)) as PadStatus[]).find(s => s.pad === id)
     if (!p) throw new Error(`no pad ${id}`)
     return p
   }
 
   async function status() {
     const proj = needProject()
-    const [pages, me]: [PageStatus[], string | null] = await Promise.all([
+    const [pages, me]: [PadStatus[], string | null] = await Promise.all([
       api(`/api/wp/status${pageOpt ? `?pad=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
       whoAmI(proj),
     ])
@@ -818,10 +818,10 @@ export function createContext(base: Base) {
     const busy = pages.filter(p => answersFor(p, 'unreceived').length || waitingOpen(p).length)
     // the task lists running on the pages asked about (plugins/task), the latest moved first
     const now = Date.now()
-    const runs = runningTasks(events).filter(r => pages.some(p => p.page === r.page))
+    const runs = runningTasks(events).filter(r => pages.some(p => p.pad === r.page))
     if (!busy.length) console.log('nothing open: every question is answered, and every answer received')
     for (const p of busy) {
-      console.log(`${p.page} (${whose(p, me, names)})`)
+      console.log(`${p.pad} (${whose(p, me, names)})`)
       for (const l of statusLines(p, relFile(p.file))) console.log(`  ${l}`)
     }
     if (runs.length) {

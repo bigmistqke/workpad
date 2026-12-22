@@ -42,7 +42,7 @@ async function setup() {
         positionals,
         options,
         eventsFile: file,
-        page: (p: string) => p,
+        pad: (p: string) => p,
         server: async () => base,
       } as unknown as CommandContext)
     } finally {

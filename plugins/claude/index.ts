@@ -29,7 +29,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { CommandContext, Listener, PageStatus, Plugin } from '../../src/define.ts'
+import type { CommandContext, Listener, PadStatus, Plugin } from '../../src/define.ts'
 import { parseValues } from '../../src/roles.ts'
 import { identity, stopReminder, workpadCommand, type ChannelState } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
@@ -297,8 +297,8 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
     // the channel takes its pages on once told: give it a moment, as the reminder reads who listens
     const until = Date.now() + 3000
     while (Date.now() < until) {
-      const mine = ((await ctx.status()) as PageStatus[]).filter(p => p.subscribers.includes(agent)).map(p => p.page)
-      const held = new Set(((await get('/api/wp/listeners')) as Listener[]).filter(l => l.agent === agent).map(l => l.page))
+      const mine = ((await ctx.status()) as PadStatus[]).filter(p => p.subscribers.includes(agent)).map(p => p.pad)
+      const held = new Set(((await get('/api/wp/listeners')) as Listener[]).filter(l => l.agent === agent).map(l => l.pad))
       if (mine.every(p => held.has(p))) break
       await new Promise(r => setTimeout(r, 200))
     }

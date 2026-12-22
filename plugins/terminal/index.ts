@@ -150,7 +150,7 @@ export default function terminal(): Plugin {
             const body = (await call(ctx, 'POST', '/start', { program: ctx.rest })) as { session: string }
             console.error(`workpad: started in tab ${body.session}`)
           }
-          console.log(await ctx.authLink(`${ctx.pagePath(ctx.positionals[0])}?terminal=open`))
+          console.log(await ctx.authLink(`${ctx.padPath(ctx.positionals[0])}?terminal=open`))
         },
       },
       open: {
@@ -161,7 +161,7 @@ export default function terminal(): Plugin {
           if (!ctx.positionals[0]) throw new Error('usage: workpad terminal open <pad|file>')
           // a program in a tab knows its tab; anything else gets the drawer the reader used last
           const id = process.env.WORKPAD_TERMINAL || undefined
-          const path = ctx.pagePath(ctx.positionals[0])
+          const path = ctx.padPath(ctx.positionals[0])
           const { shown } = (await call(ctx, 'POST', '/open', { id, path })) as { shown: number }
           if (!shown)
             throw new Error(

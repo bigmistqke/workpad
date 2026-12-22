@@ -32,11 +32,11 @@ import type {
   AttentionItem,
   Follower,
   Listener,
-  PageStatus,
+  PadStatus,
   Plugin,
   PluginRoute,
   RouteContext,
-  StoredPage,
+  StoredPad,
   WpEvent,
 } from './define.ts'
 import { bodyText, route, failure } from './routes.ts'
@@ -67,7 +67,7 @@ export interface Core {
   /** what waits for the reader on page `id`, as its tabs are sent it */
   attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }>
   /** what is open on each page (or on `page` and below) */
-  status(page: string | null): Promise<PageStatus[]>
+  status(page: string | null): Promise<PadStatus[]>
   /** who listens on `page` (null: anywhere), each with the name its agent gave itself */
   listeners(page: string | null): Listener[]
   /** the agents that follow `page` (hear its answers), each with the name it gave itself */
@@ -85,7 +85,7 @@ export interface Core {
   /** readers' messages (comments, chat) written in markdown, as HTML */
   markdown(texts: string[]): Promise<{ html: string[]; styles: string[] }>
   /** page `id` as stored; a failure (404) when there is none */
-  page(id: string): Promise<StoredPage>
+  page(id: string): Promise<StoredPad>
   /**
    * Page `id` rendered, with its notices, its file's time and its frontmatter; a failure (404) when
    * there is none. With `source`: that source rendered as the page would be, before its file holds it.
@@ -312,13 +312,13 @@ export function workpadPlugin(core: Core): Plugin {
           (_, q, ctx) => core.render(readable(q.pad, ctx)),
         ),
         // a page's source rendered as page `page` would be, before its file holds it (`workpad new
-        // --file` checks it so): { page, source } → what GET /render answers
+        // --file` checks it so): { pad, source } → what GET /render answers
         'POST /render': open(
-          'a source rendered as pad `page` would be, before its file holds it: { page, source }',
+          'a source rendered as pad `pad` would be, before its file holds it: { pad, source }',
           async req => {
-            const { page: id, source } = await bodyOf(req)
+            const { pad: id, source } = await bodyOf(req)
             if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
-              throw failure('page and source required', 400)
+              throw failure('pad and source required', 400)
             return core.render(id, source)
           },
         ),
@@ -326,14 +326,14 @@ export function workpadPlugin(core: Core): Plugin {
           anchorsOf(String((await core.render(readable(q.pad, ctx))).html)),
         ),
         // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
-        // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
+        // on the page: { pad, texts } → { html, islands, styles, problems }, `problems` what is wrong
         // in each text, as a page's render says (a command checks markdown with it before it writes)
         'POST /blocks': open(
-          'markdown rendered with every block as on pad `page`: { page, texts } → { html, islands, styles, problems }',
+          'markdown rendered with every block as on pad `pad`: { pad, texts } → { html, islands, styles, problems }',
           async req => {
-            const { page: id, texts } = await bodyOf(req)
+            const { pad: id, texts } = await bodyOf(req)
             if (typeof id !== 'string' || !Array.isArray(texts))
-              throw failure('page: a pad id; texts: an array of strings', 400)
+              throw failure('pad: a pad id; texts: an array of strings', 400)
             return core.blocks(
               id,
               texts.map(t => String(t ?? '')),
@@ -355,19 +355,19 @@ export function workpadPlugin(core: Core): Plugin {
           core.append(await bodyOf(req)),
         ),
         // an agent shows the reader a place on a page: every tab with it open scrolls there
-        // ({ page, to }: a heading's text, a form's name or any text) → { tabs }
-        'POST /scroll': open('the tabs on pad `page` scroll to `to`: { page, to } → { tabs }', async req => {
-          const { page: id, to } = await bodyOf(req)
-          if (typeof id !== 'string' || typeof to !== 'string' || !to.trim()) throw failure('page and to required', 400)
+        // ({ pad, to }: a heading's text, a form's name or any text) → { tabs }
+        'POST /scroll': open('the tabs on pad `pad` scroll to `to`: { pad, to } → { tabs }', async req => {
+          const { pad: id, to } = await bodyOf(req)
+          if (typeof id !== 'string' || typeof to !== 'string' || !to.trim()) throw failure('pad and to required', 400)
           return core.scroll(id, to)
         }),
         // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
-        // message to the open tabs, not kept. { page } → { tabs }
+        // message to the open tabs, not kept. { pad } → { tabs }
         'POST /created': open(
-          'pad `page` was made: the tabs on other pads say so: { page } → { tabs }',
+          'pad `pad` was made: the tabs on other pads say so: { pad } → { tabs }',
           async req => {
-            const { page: id } = await bodyOf(req)
-            if (typeof id !== 'string' || !id || isRepoId(id)) throw failure('page required', 400)
+            const { pad: id } = await bodyOf(req)
+            if (typeof id !== 'string' || !id || isRepoId(id)) throw failure('pad required', 400)
             return core.created(id)
           },
         ),
@@ -384,7 +384,7 @@ export function workpadPlugin(core: Core): Plugin {
         ...Object.fromEntries(
           (['hold', 'release', 'settle'] as const).map(action => [
             `POST /forms/${action}`,
-            write(`${action} forms: { page, forms, reason?, all?, agent? }`, (body, by) =>
+            write(`${action} forms: { pad, forms, reason?, all?, agent? }`, (body, by) =>
               core.forms(action, body, by),
             ),
           ]),
@@ -398,7 +398,7 @@ export function workpadPlugin(core: Core): Plugin {
           "append an agent's event, as `workpad append` does: { page, type, data, agent, session? } → the event",
           (body, by) => core.agentAppend(body, by),
         ),
-        'POST /pad': write('write a pad: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
+        'POST /pad': write('write a pad: { pad, markdown, agent? } → { pad, file, url, created }', (body, by) =>
           core.writePage(body, by),
         ),
         // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
@@ -421,7 +421,7 @@ export function workpadPlugin(core: Core): Plugin {
                 params.has('unfollowed')
                   ? core.unfollowed(listener, pages =>
                       send('pads', {
-                        projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pages }] : [],
+                        projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pads: pages }] : [],
                       }),
                     )
                   : core.listen(listener),
@@ -451,10 +451,10 @@ export function workpadPlugin(core: Core): Plugin {
           core.move(body, by),
         ),
         // a page off the live pages, as `workpad archive` and `destroy` (the overview's ⋯ on a card)
-        'POST /archive': write('archive a pad, kept in .workpad/archive/: { page } → { page, how, file, archive, events }', body =>
+        'POST /archive': write('archive a pad, kept in .workpad/archive/: { pad } → { pad, how, file, archive, events }', body =>
           core.remove('archive', body),
         ),
-        'POST /destroy': write('destroy a pad and its events, nothing kept: { page } → { page, how, file, archive, events }', body =>
+        'POST /destroy': write('destroy a pad and its events, nothing kept: { pad } → { pad, how, file, archive, events }', body =>
           core.remove('destroy', body),
         ),
       },

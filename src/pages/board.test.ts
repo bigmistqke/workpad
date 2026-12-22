@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { IndexPage, IndexProject } from '../define.ts'
+import type { IndexPad, IndexProject } from '../define.ts'
 import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, serversOf, labelHue, labelsInUse, spreadHues, withoutPages } from './board.ts'
 
 const NOW = Date.parse('2026-11-30T16:40:00Z')
@@ -10,11 +10,11 @@ const MIN = 60_000
 function page(
   name: string,
   minutesAgo: number,
-  waits: Partial<Pick<IndexPage, 'open' | 'unread' | 'unreceived' | 'labels'>> = {},
+  waits: Partial<Pick<IndexPad, 'open' | 'unread' | 'unreceived' | 'labels'>> = {},
   updatedAgo = minutesAgo,
 ) {
   return {
-    page: name,
+    pad: name,
     title: name,
     badges: '',
     labels: [],
@@ -26,19 +26,19 @@ function page(
     unreceived: 0,
     first: { question: null, unreceived: null, unread: null, any: null },
     ...waits,
-  } satisfies IndexPage
+  } satisfies IndexPad
 }
 
-function project(label: string, pages: IndexPage[]): IndexProject {
+function project(label: string, pages: IndexPad[]): IndexProject {
   const sorted = pages.toSorted((a, b) => b.updated - a.updated)
   return {
-    entry: 'rg',
+    server: 'rg',
     group: label,
     name: '',
     label,
     dir: `/rg/${label}`,
     base: `/rg/${label}`,
-    pages: sorted,
+    pads: sorted,
     active: sorted[0]?.updated ?? 0,
     chats: [],
   }
@@ -61,24 +61,24 @@ const projects = [develop, quiet, bare, job, alsoBare]
 
 test('by state: what waits for the reader, what changed lately, the rest; each newest first', () => {
   const columns = byState(projects, NOW)
-  const names = (cards: { page: IndexPage; project: IndexProject }[]) => cards.map(c => `${c.project.label}/${c.page.page}`)
+  const names = (cards: { page: IndexPad; project: IndexProject }[]) => cards.map(c => `${c.project.label}/${c.page.pad}`)
   // an unanswered question or an unread message: waiting, however old; an answer nobody received waits for an agent: active
   assert.deepEqual(names(columns.waiting), ['develop/awaiting-you', 'jobs › retry/retry-requests'])
   assert.deepEqual(names(columns.active), ['develop/sessions', 'jobs › retry/retry-state', 'jobs › retry/handed-in'])
   assert.deepEqual(names(columns.quiet), ['jobs › tel-watch/tel-watch', 'develop/old'])
   assert.deepEqual(columns.waiting[0]!.waiting, { open: 2, unread: 4, unreceived: 0 })
-  assert.deepEqual(columns.active.find(c => c.page.page === 'handed-in')!.waiting, { open: 0, unread: 0, unreceived: 1 })
+  assert.deepEqual(columns.active.find(c => c.page.pad === 'handed-in')!.waiting, { open: 0, unread: 0, unreceived: 1 })
 })
 
 test('by state: active is changed within the threshold, quiet after it', () => {
   const edge = project('p', [page('at', ACTIVE_FOR / MIN), page('past', ACTIVE_FOR / MIN + 1)])
   const columns = byState([edge], NOW)
   assert.deepEqual(
-    columns.active.map(c => c.page.page),
+    columns.active.map(c => c.page.pad),
     ['at'],
   )
   assert.deepEqual(
-    columns.quiet.map(c => c.page.page),
+    columns.quiet.map(c => c.page.pad),
     ['past'],
   )
   // another threshold
@@ -92,12 +92,12 @@ test('by project: the projects with pages, newest first, with what waits on all 
     ['develop', 'jobs › retry', 'jobs › tel-watch'],
   )
   assert.deepEqual(
-    columns[0]!.cards.map(c => c.page.page),
+    columns[0]!.cards.map(c => c.page.pad),
     ['awaiting-you', 'sessions', 'old'],
   )
   // in a column, what waits for the reader first, however old, then the newest
   assert.deepEqual(
-    columns[1]!.cards.map(c => c.page.page),
+    columns[1]!.cards.map(c => c.page.pad),
     ['retry-requests', 'retry-state', 'handed-in'],
   )
   assert.deepEqual(columns[0]!.waiting, { open: 2, unread: 4, unreceived: 0 })
@@ -112,7 +112,7 @@ test('projects without pages are in neither layout, but folded apart by name', (
   )
   const columns = byState(projects, NOW)
   const all = [...columns.waiting, ...columns.active, ...columns.quiet]
-  assert.ok(all.every(c => c.project.pages.length))
+  assert.ok(all.every(c => c.project.pads.length))
   assert.equal(all.length, 7)
 })
 
@@ -121,11 +121,11 @@ test("a message or question on a page counts as its update, not only its file's 
   const p = project('p', [page('edited', 10), page('talked-on', 60 * 24, {}, 5)])
   const columns = byState([p], NOW)
   assert.deepEqual(
-    columns.active.map(c => c.page.page),
+    columns.active.map(c => c.page.pad),
     ['talked-on', 'edited'],
   )
   assert.deepEqual(
-    byProject([p])[0]!.cards.map(c => c.page.page),
+    byProject([p])[0]!.cards.map(c => c.page.pad),
     ['talked-on', 'edited'],
   )
 })
@@ -140,7 +140,7 @@ test('by label: a column per label, most pages first; a page with two in both; t
   const b = project('b', [page('store', 5, { labels: ['chat'], unread: 1 }), page('layout', 50, { labels: ['design'] })])
   const columns = byLabel([a, b])
   assert.deepEqual(
-    columns.map(c => [c.label, c.cards.map(x => x.page.page)]),
+    columns.map(c => [c.label, c.cards.map(x => x.page.pad)]),
     [
       ['design', ['chat-height', 'wide', 'layout']],
       // what waits for the reader first, as in every column
@@ -166,7 +166,7 @@ test("a label's hue comes from its name: the same word the same hue, words apart
 })
 
 test("the overview's entries: in the order their projects come, each counted, an ssh entry's state with it, even before it lists a project", () => {
-  const of = (entry: string, label: string): IndexProject => ({ ...project(label, []), entry })
+  const of = (entry: string, label: string): IndexProject => ({ ...project(label, []), server: entry })
   const up = { name: 'mini', url: 'http://localhost:4779', state: 'up' as const }
   const connecting = { name: 'ci', url: 'http://localhost:4780', state: 'connecting' as const }
   assert.deepEqual(entriesOf([of('gh', 'a'), of('mini', 'b'), of('gh', 'c')], [up, connecting]), [
@@ -179,8 +179,8 @@ test("the overview's entries: in the order their projects come, each counted, an
 
 test("the overview's servers: the root first, then each remote with its pages and state, even one that lists nothing yet", () => {
   const some = (n: number) => project('x', Array.from({ length: n }, (_, i) => page(`p${i}`, 5)))
-  const local = { ...some(2), entry: 'gh' }
-  const remote = { ...some(1), entry: 'mini', url: 'http://localhost:4779/' }
+  const local = { ...some(2), server: 'gh' }
+  const remote = { ...some(1), server: 'mini', url: 'http://localhost:4779/' }
   const up = { name: 'mini', url: 'http://localhost:4779', state: 'up' as const }
   const none = { name: 'dev', url: '', local: true as const, state: 'down' as const, error: 'no server running' }
   assert.deepEqual(serversOf([local, remote], [up, none]), [

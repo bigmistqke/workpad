@@ -21,7 +21,7 @@ export default defineConfig({
   ],
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config's root files)
-  build: { pages: ['docs/**/*.md'] },   // what `workpad build` makes (see Building a site)
+  build: { pads: ['docs/**/*.md'] },    // what `workpad build` makes (see Building a site)
   roles: {                       // what an agent given a role hears (see Roles)
     coordinator: { hears: '*' },
     worker: { hears: ['jobs/{job}/', 'own'] },

@@ -214,7 +214,7 @@ async function run(
       agent: 'agent-1',
       token: 't',
       server: async () => base,
-      page: (s: string) => s,
+      pad: (s: string) => s,
     } as unknown as CommandContext)
     return { out: out.join('\n'), err: err.join('\n'), exit: process.exitCode ?? 0 }
   } finally {

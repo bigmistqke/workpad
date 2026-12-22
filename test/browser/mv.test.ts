@@ -99,14 +99,14 @@ test(
     assert.equal(heard.page, 'docs/notes')
     listen.kill()
     // it stays subscribed: the page is its, under its new id
-    const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { page: string; subscribers: string[] }[]
-    assert.deepEqual(status.find(s => s.page === 'docs/notes')?.subscribers, ['lead'])
-    assert.ok(!status.some(s => s.page === 'scratch/notes'))
+    const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { pad: string; subscribers: string[] }[]
+    assert.deepEqual(status.find(s => s.pad === 'docs/notes')?.subscribers, ['lead'])
+    assert.ok(!status.some(s => s.pad === 'scratch/notes'))
 
     // the overview lists it once, under its new id, with its chat
-    const chats = (await (await fetch(proj.url('api/wp/chats'))).json()) as { page: string; chat: string }[]
+    const chats = (await (await fetch(proj.url('api/wp/chats'))).json()) as { pad: string; chat: string }[]
     assert.deepEqual(
-      chats.map(c => [c.page, c.chat]),
+      chats.map(c => [c.pad, c.chat]),
       [['docs/notes', 'talk']],
     )
     await page.goto(proj.url(''))
@@ -115,8 +115,8 @@ test(
       () => page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
-    const pages = (await (await fetch(proj.url('api/wp/pads'))).json()) as { page?: string; id?: string }[]
-    assert.deepEqual(pages.map(p => p.page ?? p.id).sort(), ['docs/notes', 'other'])
+    const pages = (await (await fetch(proj.url('api/wp/pads'))).json()) as { pad: string }[]
+    assert.deepEqual(pages.map(p => p.pad).sort(), ['docs/notes', 'other'])
 
     // a page made again at the old id is a new page: nothing of the moved one's, no redirect
     proj.page('scratch/notes', '# Notes again\n')

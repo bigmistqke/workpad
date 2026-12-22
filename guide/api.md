@@ -14,9 +14,9 @@ const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (
 //     connect('https://workpad.local/develop'), connect({ shared: true, agent: 'mini' })
 
 for (const form of await wp.forms({ state: 'open' }))
-  console.log(form.project, form.page, form.question, form.options.map(o => o.label), form.askedAt, form.url)
+  console.log(form.project, form.pad, form.question, form.options.map(o => o.label), form.askedAt, form.url)
 
-const merge = await wp.form({ project: '/jobs', page: 'awaiting-you', name: 'merge-2152' })
+const merge = await wp.form({ project: '/jobs', pad: 'awaiting-you', name: 'merge-2152' })
 await wp.hold(merge!, 'waits for !2145')     // and later: wp.release(merge!)
 
 for await (const e of wp.live({ kind: ['answer', 'chat'] }))
@@ -27,21 +27,21 @@ Connected to the shared server, the lists cover every project it serves,
 each item with its project's path (`project`: `/develop`; `''` on a
 project's own server); name one with `project` (its path, folder or name).
 A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
-`'page#name'` on one project.
+`'pad#name'` on one project.
 
 | call | what it gives or does |
 | --- | --- |
-| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `entry` |
-| `pads(scope?)` | each pad: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
-| `forms({ project?, pad?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `server` (which of the shared server's: `root` or a remote's name; null on a project's own server) |
+| `pads(scope?)` | each pad: `pad` (its id), `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
+| `forms({ project?, pad?, state?, name? })` | each question: `pad`, `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
-| `status(scope?)` | what `workpad status` reports, per pad (`PageStatus`) |
-| `chats({ project?, pad?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
+| `status(scope?)` | what `workpad status` reports, per pad (`PadStatus`) |
+| `chats({ project?, pad?, chat? })` | each chat's `pad`, `chat`, `messages`, and whether it is `awaitingReply` |
 | `events({ project?, pad?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
 | `live({ …the same, signal? })` | the events as they come, an async iterable; `since` replays what came after an event first |
 | `subscriptions(scope?)`, `agents({ project? })`, `listeners(scope?)` | who is subscribed where; each agent's `name`, `subscribed`, `listening`, `lastSeen`; who listens now |
-| `anchors(page, { project? })` | what a pad can be linked to |
-| `writePad(pad, markdown, { project? })` | write a pad whole; a pad made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
+| `anchors(pad, { project? })` | what a pad can be linked to |
+| `writePad(pad, markdown, { project? })` | write a pad whole, giving `{ pad, file, url, created }`; a pad made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
 | `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `workpad hold`, `release` and `settle` |
 | `handled(events, { project? })` | done with these answers, as `workpad handled` |
 
@@ -50,7 +50,7 @@ project's folder when the machine has it, else given, `connect({ token })`
 (one, or a function of the project). Who writes is `agent` (default
 `WORKPAD_AGENT`), the `by` of what is appended. A failed call throws a
 `WorkpadError` with the server's `status` and message. Every type is
-exported (`FormInfo`, `PageInfo`, `LiveEvent`, `FormState`, …).
+exported (`FormInfo`, `PadInfo`, `LiveEvent`, `FormState`, …).
 
 A command gets the same client as `ctx.wp`, connected to its project's
 server (started at its first call) and writing as whoever runs it:
@@ -60,7 +60,7 @@ commands: {
   '': {
     description: 'what waits for the reader here',
     async run(ctx) {
-      for (const f of await ctx.wp.forms({ state: 'open' })) console.log(`${f.page}#${f.name}: ${f.question}`)
+      for (const f of await ctx.wp.forms({ state: 'open' })) console.log(`${f.pad}#${f.name}: ${f.question}`)
     },
   },
 },
@@ -86,13 +86,13 @@ config's `origins` and `url`: a script that reaches it by another name
 | `GET /api/wp/subscriptions?pad=&agent=`, `GET /api/wp/agents` | subscriptions, agents |
 | `GET /api/wp/stream?pad=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
 | `GET /api/wp/status?pad=`, `GET /api/wp/events?pad=&type=&kind=&since=`, `GET /api/wp/listeners?pad=`, `GET /api/wp/anchors?pad=` | one project's |
-| `POST /api/wp/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
-| `POST /api/wp/forms/release` `{ page, forms, agent? }` | release them (token) |
-| `POST /api/wp/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
+| `POST /api/wp/forms/hold` `{ pad, forms, reason, agent? }` | hold forms (token) |
+| `POST /api/wp/forms/release` `{ pad, forms, agent? }` | release them (token) |
+| `POST /api/wp/forms/settle` `{ pad, forms \| all: true, agent? }` | settle them (token) |
 | `POST /api/wp/handled` `{ ids, agent? }` | mark answers handled (token) |
-| `POST /api/wp/pad` `{ page, markdown, agent? }` | write a pad (token) |
-| `POST /api/wp/archive` `{ page }` | archive a pad, as `workpad archive`: `{ page, how, file, archive, events }` (token) |
-| `POST /api/wp/destroy` `{ page }` | destroy a pad and its events, as `workpad destroy` (token) |
+| `POST /api/wp/pad` `{ pad, markdown, agent? }` | write a pad: `{ pad, file, url, created }` (token) |
+| `POST /api/wp/archive` `{ pad }` | archive a pad, as `workpad archive`: `{ pad, how, file, archive, events }` (token) |
+| `POST /api/wp/destroy` `{ pad }` | destroy a pad and its events, as `workpad destroy` (token) |
 
 The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,

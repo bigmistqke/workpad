@@ -267,7 +267,7 @@ export async function channel(ctx: CommandContext) {
       followedFor = { session, stop: new AbortController() }
     }
     const all = followedFor.stop.signal
-    const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
+    const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.pad)
     // a page it no longer hears (its role changed, it was unsubscribed): let go
     for (const [page, f] of followed)
       if (!pages.includes(page)) {
@@ -289,7 +289,7 @@ export async function channel(ctx: CommandContext) {
         // heard from then on, and the session's now: what was waiting before comes after all
         if (f.fresh && !fresh)
           void ctx
-            .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
+            .handOut({ pad: page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
             .catch(err => problem('handing out failed', { page, err: String(err) }))
         f.fresh = fresh
         continue
@@ -305,7 +305,7 @@ export async function channel(ctx: CommandContext) {
       // a page taken on through the channel: what is new, not the past someone already received;
       // one heard only through '*': what comes after the session came to hear it
       void ctx
-        .handOut({ page, exact: true }, push, {
+        .handOut({ pad: page, exact: true }, push, {
           agent: session,
           aliases: selves,
           ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),

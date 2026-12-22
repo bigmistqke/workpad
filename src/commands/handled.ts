@@ -14,7 +14,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // agent, through the shared server
   if (isRemotePage(pageOpt)) {
     const answer = (await remoteCall(proj, 'handled', {
-      page: pageOpt,
+      pad: pageOpt,
       ids: positionals,
       agent: await whoAmI(proj),
     })) as { already?: string[] }

@@ -1064,7 +1064,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   let unnamed = chat?.first ?? 1
   const inChat = chat ? { name: chat.name, next: () => unnamed++ } : null
   const base = {
-    page,
+    pad: page,
     file,
     dir: path.dirname(file),
     parseAttrs,

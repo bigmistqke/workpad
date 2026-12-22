@@ -10,7 +10,7 @@
  * (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
  * or a row of the list, opens the task list's window, docked (window.ts).
  */
-import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
+import type { PadHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
 
@@ -74,7 +74,7 @@ function toastOf(
   }
 }
 
-const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
+const mount: PluginMount = (root: HTMLElement, page: PadHandle, api) => {
   if (!page.live) return
   const staleAfter =
     Number(document.querySelector<HTMLMetaElement>('meta[name=wp-task]')?.dataset.staleAfter) || STALE_AFTER
@@ -286,7 +286,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
 
   function draw() {
     const now = Date.now()
-    const list = taskListsOn(api.events(), api.page)
+    const list = taskListsOn(api.events(), api.pad)
     drawnFrom = JSON.stringify(list)
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
@@ -315,17 +315,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   }
 
   draw()
-  windows.sync(taskListsOn(api.events(), api.page))
+  windows.sync(taskListsOn(api.events(), api.pad))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
   // answer, a message leave the toasts as they are); the open window when its task list's did
   api.events.on(events => {
-    const list = taskListsOn(events, api.page)
+    const list = taskListsOn(events, api.pad)
     if (JSON.stringify(list) !== drawnFrom) draw()
     windows.sync(list)
   })
   setInterval(() => draw(), 10_000)
   // the page's address changed by a link followed on the page (src/client/destination.ts): the window it docks
-  document.addEventListener('wp-view', () => windows.sync(taskListsOn(api.events(), api.page)))
+  document.addEventListener('wp-view', () => windows.sync(taskListsOn(api.events(), api.pad)))
 }
 
 export default mount

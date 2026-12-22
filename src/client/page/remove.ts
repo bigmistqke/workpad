@@ -82,7 +82,7 @@ async function act(d: HTMLDialogElement) {
     const res = await fetch(`${target.base}/api/wp/${target.how}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: target.page }),
+      body: JSON.stringify({ pad: target.page }),
     })
     if (!res.ok) {
       const said = ((await res.json().catch(() => null)) as { error?: string } | null)?.error

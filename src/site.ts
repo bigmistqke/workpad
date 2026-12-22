@@ -11,7 +11,7 @@ import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
 import { fileFilter, type FileFilter } from './files.ts'
-import type { PageSource, PagesSource, StoredPage, WpEvent } from './define.ts'
+import type { PadSource, PadsSource, StoredPad, WpEvent } from './define.ts'
 import { inside, isRepoId, realPath, within } from './paths.ts'
 
 export { inside, isRepoId, within }
@@ -50,15 +50,15 @@ export function labelsOf(frontmatter: Record<string, unknown>): string[] {
 }
 
 /** A markdown file as a page: its source, the body after its frontmatter, and the frontmatter parsed. */
-export function pageSource(id: string, file: string): PageSource {
+export function pageSource(id: string, file: string): PadSource {
   return pageOf(id, file, fs.readFileSync(file, 'utf8'), fs.statSync(file).mtimeMs)
 }
 
 /** A page from its source, whether or not its file holds it yet (`workpad new --file` checks it first). */
-export function pageOf(id: string, file: string, source: string, mtime: number | null): PageSource {
+export function pageOf(id: string, file: string, source: string, mtime: number | null): PadSource {
   const { data, error } = parseFrontmatter(source)
   return {
-    kind: 'page',
+    kind: 'pad',
     id,
     file,
     mtime,
@@ -85,14 +85,14 @@ export interface ServedSite {
    * A page id → the stored page, or { raw: file } (serve the bytes), or null (nothing there). A
    * folder of pages without an index lists its pages; a repository folder lists its entries.
    */
-  page(id: string): StoredPage | { raw: string } | null
+  page(id: string): StoredPad | { raw: string } | null
   /** The pages in a folder of the pages folder, newest first (what waits on each is the status's). */
-  pagesIn(dir: string): PagesSource['pages']
+  pagesIn(dir: string): PadsSource['pads']
   /**
    * The project's pages, as its status, its listens and the API's lists take them: the pages
    * folder's, and each markdown file it serves (`-/<path>`) that the log `events` names, newest first.
    */
-  pages(events: WpEvent[]): PagesSource['pages']
+  pages(events: WpEvent[]): PadsSource['pads']
   /** The address that serves a file or folder on disk, or null when nothing here serves it. */
   urlOf(file: string): string | null
   /** For links: the target if it exists (also with .md added), as its address. */
@@ -107,8 +107,8 @@ export function servedSite(
   project: Project,
   { base, files, filter = () => fileFilter() }: { base: string; files: () => boolean; filter?: () => FileFilter },
 ): ServedSite {
-  function pagesIn(dir: string): PagesSource['pages'] {
-    const out: PagesSource['pages'] = []
+  function pagesIn(dir: string): PadsSource['pads'] {
+    const out: PadsSource['pads'] = []
     // a pages folder linked in from outside the project holds no page (see `inPages`)
     const walk = (d: string) => {
       if (!fs.existsSync(d) || !inPages(path.relative(project.pagesDir, d))) return
@@ -146,8 +146,8 @@ export function servedSite(
     return [...rels].every(rel => !rel || (dir ? filter().mayHold(rel) : filter().shows(rel)))
   }
 
-  function page(id: string): StoredPage | { raw: string } | null {
-    if (!id) return { kind: 'pages', id: '', file: project.pagesDir, mtime: null, pages: pagesIn(project.pagesDir) }
+  function page(id: string): StoredPad | { raw: string } | null {
+    if (!id) return { kind: 'pads', id: '', file: project.pagesDir, mtime: null, pads: pagesIn(project.pagesDir) }
     if (isRepoId(id)) {
       const target = inside(project.dir, id.slice(2))
       if (!target || !fs.existsSync(target)) return null
@@ -183,7 +183,7 @@ export function servedSite(
       // a folder next to the page of its name (its screenshots, say) leaves the page its address;
       // the files in it are still served at theirs
       if (there(file)) return pageSource(id, file)
-      return { kind: 'pages', id, file: target, mtime: null, pages: pagesIn(target) }
+      return { kind: 'pads', id, file: target, mtime: null, pads: pagesIn(target) }
     }
     return there(file) ? pageSource(id, file) : null
   }
@@ -191,7 +191,7 @@ export function servedSite(
   // A served markdown file becomes a page once the log names it: rendered with a form or a chat on
   // it (their birth, chat-new.ts), or answered. One no one opened has nothing to report, and looking
   // for forms in every file of the repository would read all of them.
-  function pages(events: WpEvent[]): PagesSource['pages'] {
+  function pages(events: WpEvent[]): PadsSource['pads'] {
     const own = pagesIn(project.pagesDir)
     if (!files()) return own
     const named = new Set(events.flatMap(e => (isRepoId(e.page) && /\.(md|markdown)$/i.test(e.page) ? [e.page] : [])))

@@ -138,12 +138,12 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
       agent: me,
       // the API, at the project's server, started at its first call
       wp: client(async () => probe(await ensureServer()), { token: projectToken(project.wp), agent: me }),
-      page: page => pageId(project, page),
-      pagePath: page => `/${pageId(project, page ?? '')}`,
+      pad: page => pageId(project, page),
+      padPath: page => `/${pageId(project, page ?? '')}`,
       status: async page => api(`/api/wp/status${page ? `?pad=${encodeURIComponent(pageId(project, page))}` : ''}`),
       hearing: () => hearingIn(project),
       handOut: async (filter, onEvent, options) =>
-        handOut(project.eventsFile, { ...filter, page: filter.page ? pageId(project, filter.page) : null }, onEvent, {
+        handOut(project.eventsFile, { ...filter, page: filter.pad ? pageId(project, filter.pad) : null }, onEvent, {
           ...options,
           forAgent: await liveForAgent(project, options?.signal),
         }),

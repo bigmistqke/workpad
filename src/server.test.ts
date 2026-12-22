@@ -290,7 +290,7 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
     'open',
     'still open: it waits for the reader',
   )
-  assert.deepEqual((await status()).listeners, [{ page: 'q', type: 'pick', agent: 'lead' }])
+  assert.deepEqual((await status()).listeners, [{ pad: 'q', type: 'pick', agent: 'lead' }])
   // an open page is told that someone listens
   await until('the page heard of the listener', () => watch.seen.includes('listeners'))
   listen.stop()
@@ -306,7 +306,7 @@ test('any number listen on a page, the same identity too; each is held until it 
   const all = stream(`${base}/api/wp/listen`)
   await until('all four held', async () => (await listeners()).length === 4 || null)
   assert.deepEqual(
-    (await listeners()).map(l => `${l.page}:${l.agent}`).sort(),
+    (await listeners()).map(l => `${l.pad}:${l.agent}`).sort(),
     [':null', 'q:a', 'q:a', 'q:b'],
   )
   a.stop()
@@ -839,13 +839,13 @@ test("a plugin's route hears what the server hears (ctx.onChange), and its tabs 
   const scrolled = await fetch(`${base}/api/wp/scroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': token },
-    body: JSON.stringify({ page: 'q', to: 'Q' }),
+    body: JSON.stringify({ pad: 'q', to: 'Q' }),
   })
   assert.deepEqual(await scrolled.json(), { tabs: 1 }, 'the route follows q: one tab shows it')
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
-  const changes = (await heard) as { type: string; page?: string; pages?: string[] }[]
-  assert.ok(changes.some(c => c.type === 'events' && c.pages?.includes('q')), 'the scroll, an event of q')
-  assert.ok(changes.some(c => c.type === 'change' && c.page === 'q'), 'q changed')
+  const changes = (await heard) as { type: string; pad?: string; pads?: string[] }[]
+  assert.ok(changes.some(c => c.type === 'events' && c.pads?.includes('q')), 'the scroll, an event of q')
+  assert.ok(changes.some(c => c.type === 'change' && c.pad === 'q'), 'q changed')
 })
 
 test("a plugin's files go in .workpad/assets/<name>/, made once read, kept out of the repository", async () => {
@@ -1137,7 +1137,7 @@ test("blocks a plugin's client asks for: every block as on the page, islands nam
     fetch(`${base}/api/wp/blocks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page, texts }),
+      body: JSON.stringify({ pad: page, texts }),
     })
   const res = await ask('notes', ['::chat{name=note-1}', '::chat{name=note-2}'])
   const { html, islands } = (await res.json()) as { html: string[]; islands: Record<string, { block: string; props: any }> }
@@ -1320,7 +1320,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
   )
 
   // a build that skips a plugin leaves its composing out, quietly
-  const result = await server.build({ pages: ['.workpad/pages/c.md'], out: 'site', skip: ['outer'] })
+  const result = await server.build({ pads: ['.workpad/pages/c.md'], out: 'site', skip: ['outer'] })
   const built = fs.readFileSync(result.pages[0]!.to, 'utf8')
   assert.doesNotMatch(built, /class="outer"/)
   assert.doesNotMatch(built, /no plugin named "outer"/)

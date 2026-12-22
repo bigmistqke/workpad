@@ -53,7 +53,7 @@ test("a project's own server answers /api/wp/index with its one project", async 
   const [p, ...rest] = (await res.json()) as IndexProject[]
   assert.deepEqual(rest, [])
   assert.equal(p!.dir, dir)
-  assert.deepEqual(p!.pages.map(x => x.page), ['plan'])
+  assert.deepEqual(p!.pads.map(x => x.pad), ['plan'])
 })
 
 test('the hub lists it as dev: <folder>, its links at the server\'s own port, with what waits on it', async () => {
@@ -66,13 +66,13 @@ test('the hub lists it as dev: <folder>, its links at the server\'s own port, wi
   }
   assert.equal(all.length, 1)
   const [p] = all
-  assert.equal(p!.entry, 'dev')
+  assert.equal(p!.server, 'dev')
   assert.equal(p!.label, 'dev: solo')
   assert.equal(p!.base, '/dev/solo')
   assert.equal(p!.url, `http://localhost:${soloPort}/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${soloPort}/plan`)
-  assert.equal(p!.pages[0]!.title, 'The plan')
-  assert.ok(p!.pages[0]!.open.length > 0)
+  assert.equal(p!.pads[0]!.url, `http://localhost:${soloPort}/plan`)
+  assert.equal(p!.pads[0]!.title, 'The plan')
+  assert.ok(p!.pads[0]!.open.length > 0)
   const html = await (await fetch(`${base}/`)).text()
   assert.ok(html.includes(`href="http://localhost:${soloPort}/plan"`))
 })

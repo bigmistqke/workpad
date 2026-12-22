@@ -37,7 +37,7 @@ export default async function (c: Ctx): Promise<number | void> {
       const res = await fetch(`${base}/api/wp/render`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: id, source: content }),
+        body: JSON.stringify({ pad: id, source: content }),
       })
       if (!res.ok) throw new Error(`the server could not render ${id}: ${(await res.text()) || res.statusText}`)
       let found = printProblems(id, await check.problemsOf(id, (await res.json()) as RenderedForCheck))
@@ -68,7 +68,7 @@ export default async function (c: Ctx): Promise<number | void> {
     await fetch(`${base}/api/wp/created`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: made.id }),
+      body: JSON.stringify({ pad: made.id }),
     }).catch(() => {})
   // as show: its URL with --file (its path without, to write it), and the agent follows it, told
   // what brings the reader's answers, so a page with no forms yet is followed too

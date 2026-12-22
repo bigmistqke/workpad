@@ -51,7 +51,7 @@
  * handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
  * is the reader's, a message told by the same test as the reader's side (`isMessage`).
  */
-import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PadStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 import { CHAT_NEW, DOCUMENT, chatSources } from './chat-new.ts'
 import { repliedInChat, replyChat } from './chat-hooks.ts'
@@ -186,7 +186,7 @@ export const fromReader = (event: WpEvent): boolean => event.from !== 'cli'
 
 /** Does a listener's page filter cover `page`? An empty filter covers every page. */
 export const covers = (l: Listener, page: string): boolean =>
-  !l.page || page === l.page || page.startsWith(l.page + '/')
+  !l.pad || page === l.pad || page.startsWith(l.pad + '/')
 
 /** Is this the reader's event of `type` (READER_SETTLE, REOPEN) about question `name`? */
 const readerOn = (e: WpEvent, type: string, name: string): boolean =>
@@ -436,10 +436,10 @@ export function passedOver(name: string, messageId: string, events: WpEvent[]): 
 }
 
 /** The open questions that still wait for the reader: not those they passed over (`passed`). */
-export const waitingOpen = (p: Pick<PageStatus, 'open' | 'passed'>): string[] => p.open.filter(name => !p.passed.includes(name))
+export const waitingOpen = (p: Pick<PadStatus, 'open' | 'passed'>): string[] => p.open.filter(name => !p.passed.includes(name))
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
-export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): number => waitingOpen(p).length + p.unread.length
+export const awaiting = (p: Pick<PadStatus, 'open' | 'passed' | 'unread'>): number => waitingOpen(p).length + p.unread.length
 
 /**
  * Where the first of what waits for the reader is on a page, as the anchor a link goes to
@@ -451,7 +451,7 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): num
  * is `question`, else `unread`, else `unreceived`: where the page as a whole sends the reader.
  */
 export function firstAnchors(
-  p: Pick<PageStatus, 'open' | 'passed' | 'unread' | 'forAgent' | 'attention'>,
+  p: Pick<PadStatus, 'open' | 'passed' | 'unread' | 'forAgent' | 'attention'>,
 ): FirstAnchors {
   const open = waitingOpen(p)[0]
   const question = open ? `form:${open}` : null
@@ -655,9 +655,9 @@ export interface StatusPage {
   id: string
   file: string
   title: string
-  /** its title's badges as HTML, as the page draws them (PageStatus.badges); none without */
+  /** its title's badges as HTML, as the page draws them (PadStatus.badges); none without */
   badges?: string
-  /** its labels, from its frontmatter (PageStatus.labels); none without */
+  /** its labels, from its frontmatter (PadStatus.labels); none without */
   labels?: string[]
   asks: string[]
   /** the chats of the page, by name (its markdown's and those a plugin opened); when given, the chats with messages not among them are dangling */
@@ -703,7 +703,7 @@ export function messageAnchor(e: WpEvent, anchors?: ReadonlyMap<string, EventAnc
 }
 
 /**
- * What waits for the reader on a page, as one list (PageStatus.attention): its open questions
+ * What waits for the reader on a page, as one list (PadStatus.attention): its open questions
  * (`open`) asking to be answered, the agent's messages unread (`unread`) and its blocks changed since
  * the reader saw them (unseenVersions) asking to be seen. `events` are the page's; `mtime` when its
  * file was last written, for what has no time of its own: a question since it was opened again (an
@@ -746,7 +746,7 @@ function answerAnchor(e: WpEvent, anchors?: StatusInput['anchors']): string {
 }
 
 /**
- * What waits for an agent on a page, as one list (PageStatus.forAgent), the mirror of `attentionOf`:
+ * What waits for an agent on a page, as one list (PadStatus.forAgent), the mirror of `attentionOf`:
  * the reader's events of a type handed to an agent (`forAgent`) that no agent handled (`handled`),
  * each `unreceived` or, once an agent has it (`received`), `unhandled`; then the chats whose latest
  * message (isMessage, the reader's side's test) is the reader's, each by that message. `events`
@@ -784,18 +784,18 @@ export function forAgentOf(
   return [...answers, ...replies]
 }
 
-/** A page's answers waiting for an agent (PageStatus.forAgent), all, or those in `state`. */
-export const answersFor = (p: Pick<PageStatus, 'forAgent'>, state?: AgentAnswer['state']): AgentAnswer[] =>
+/** A page's answers waiting for an agent (PadStatus.forAgent), all, or those in `state`. */
+export const answersFor = (p: Pick<PadStatus, 'forAgent'>, state?: AgentAnswer['state']): AgentAnswer[] =>
   p.forAgent.filter((i): i is AgentAnswer => i.kind === 'answer' && (!state || i.state === state))
 
-/** The chats on a page waiting for an agent's reply (PageStatus.forAgent), by name. */
-export const chatsToReply = (p: Pick<PageStatus, 'forAgent'>): string[] =>
+/** The chats on a page waiting for an agent's reply (PadStatus.forAgent), by name. */
+export const chatsToReply = (p: Pick<PadStatus, 'forAgent'>): string[] =>
   p.forAgent.filter(i => i.kind === 'reply').map(i => i.anchor.slice('chat:'.length))
 
 /** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */
 export interface ProjectStatus {
   /** per page, in the order given */
-  pages: PageStatus[]
+  pages: PadStatus[]
   /** the answers a wait or watch printed, by id */
   received: Set<string>
   /** the answers the agent handled, by id */
@@ -849,7 +849,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         return !!message && passedOver(name, message, own)
       })
       return {
-        page: p.id,
+        pad: p.id,
         title: p.title,
         badges: p.badges ?? '',
         labels: p.labels ?? [],
@@ -880,7 +880,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
  * `file` is how to name the page's file to the reader (relative to where they are). Without
  * `waiting`, the questions an agent is already waiting on are left out.
  */
-export function statusLines(p: PageStatus, file: string, { waiting = true } = {}): string[] {
+export function statusLines(p: PadStatus, file: string, { waiting = true } = {}): string[] {
   const lines: string[] = []
   const unreceived = answersFor(p, 'unreceived')
   if (unreceived.length)
@@ -909,7 +909,7 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
  * Who is subscribed to a page, said to `me`: `you` among them, the others by the name they gave
  * themselves (`names`), else their id, a long one (a session's) cut short.
  */
-export const whose = (p: PageStatus, me: string | null, names: Map<string, string> = new Map()): string =>
+export const whose = (p: PadStatus, me: string | null, names: Map<string, string> = new Map()): string =>
   p.subscribers.length
     ? p.subscribers.map(s => (s === me ? 'you' : agentLabel(s, names))).join(', ')
     : 'no one subscribed'
@@ -947,7 +947,7 @@ export function replyTo(e: WpEvent): string | null {
  * (EventSpec.replyIn: a reply in the thread). The reader's chat messages are in neither: their chats
  * wait for a reply (chatsToReply).
  */
-export const toHandle = (p: Pick<PageStatus, 'forAgent'>): { answers: AgentAnswer[]; comments: AgentAnswer[] } => {
+export const toHandle = (p: Pick<PadStatus, 'forAgent'>): { answers: AgentAnswer[]; comments: AgentAnswer[] } => {
   const unhandled = answersFor(p, 'unhandled')
   return {
     answers: unhandled.filter(e => !repliedInChat(e.type)),

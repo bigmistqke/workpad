@@ -4,7 +4,7 @@ import { appendEvent, read } from '../events.ts'
 import { usage } from '../plugins.ts'
 import { formOfChat, refusal, whose } from '../status.ts'
 import { settleForms } from '../formstate.ts'
-import type { PageStatus } from '../define.ts'
+import type { PadStatus } from '../define.ts'
 import { existingPage, keepImages, isRemotePage } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -49,7 +49,7 @@ export default async function (c: Ctx): Promise<number | void> {
       throw new Error(
         "who writes it? A remote's pad takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session",
       )
-    const event = (await remoteCall(proj, 'append', { page: pageOpt, type: opts.type, data, agent: me, session })) as {
+    const event = (await remoteCall(proj, 'append', { pad: pageOpt, type: opts.type, data, agent: me, session })) as {
       id: string
     }
     console.log(`appended ${event.id}`)
@@ -81,11 +81,11 @@ export default async function (c: Ctx): Promise<number | void> {
   // --settles: the reply decided forms of the page; they are settled by it in the same step, each
   // with this message as what settled it. Checked before anything is written: a name the page
   // lacks appends nothing
-  let settles: { p: PageStatus; forms: string[] } | null = null
+  let settles: { p: PadStatus; forms: string[] } | null = null
   if (opts.settles !== undefined) {
     if (opts.type !== 'chat:message') throw new Error('--settles goes with a chat message (--type chat:message)')
     const p = await pageStatus(proj, page)
-    const open = `open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
+    const open = `open on ${p.pad} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
     const named = String(opts.settles)
       .split(',')
       .map(n => n.trim())
@@ -94,10 +94,10 @@ export default async function (c: Ctx): Promise<number | void> {
     const own = formOfChat(String(data.chat), p.asks)
     if (!named.length && !own)
       throw new Error(
-        `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.page}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
+        `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.pad}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
       )
     const unknown = named.filter(n => !p.asks.includes(n))
-    if (unknown.length) throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
+    if (unknown.length) throw new Error(`no form ${unknown.join(', ')} on ${p.pad}: ${open}. Nothing was appended.`)
     settles = { p, forms: named.length ? named : [own!] }
   }
   // a chat message is checked as a page is: one with problems is refused

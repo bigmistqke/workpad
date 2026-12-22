@@ -32,7 +32,7 @@ export default async function (c: Ctx): Promise<number | void> {
     try {
       const listening = (
         (await (await fetch(`${base}/api/wp/listeners?pad=${encodeURIComponent(id)}`)).json()) as Listener[]
-      ).filter(l => l.page === id)
+      ).filter(l => l.pad === id)
       if (listening.length)
         console.error(
           `workpad: ${listening.length} still listen${listening.length > 1 ? '' : 's'} on ${id}; stop ${listening.length > 1 ? 'them' : 'it'}, ${listening.length > 1 ? 'they' : 'it'} will hear nothing more`,

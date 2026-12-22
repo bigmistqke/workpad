@@ -101,7 +101,7 @@ function target(
   const [name, id, ...rest] = ctx.positionals
   if (!name || !id || (words && !rest.length)) throw new Error(`usage: ${usage}`)
   if (!isTaskId(id)) throw new Error(ID_RULE(id))
-  const page = ctx.page(name)
+  const page = ctx.pad(name)
   if (!pageExists(ctx.project.wp, ctx.project.dir, page)) throw new Error(noPage(page, id))
   return { page, id, rest }
 }
@@ -156,7 +156,7 @@ const taskBlock: Block<TaskBlockProps> = {
     const id = c.attrs.id ?? ''
     if (!id) c.problem('`::task` needs the task list\'s id: `::task{id=<id>}`')
     else if (!isTaskId(id)) c.problem(`\`::task\` reads ${ID_RULE(id)}`)
-    return { id, page: c.attrs.page || c.page }
+    return { id, page: c.attrs.page || c.pad }
   },
   html: () => '',
   client: 'block.js',

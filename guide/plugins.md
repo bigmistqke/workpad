@@ -58,16 +58,16 @@ request carries the project's token (`authorized`), and two ways to keep up
 with the project:
 
 - `ctx.onChange(fn)` calls `fn` with each thing the server hears, until the
-  function it returns is called: `{ type: 'change', page }` (a pad changed;
-  no `page`: every pad may have), `{ type: 'events', pages }` (the log grew
-  on those pads; no `pages`: on any), `{ type: 'listeners' }` (an agent
+  function it returns is called: `{ type: 'change', pad }` (a pad changed;
+  no `pad`: every pad may have), `{ type: 'events', pads }` (the log grew
+  on those pads; no `pads`: on any), `{ type: 'listeners' }` (an agent
   started or stopped waiting), `{ type: 'style' }`, `{ type: 'reload' }`
   (browser code changed), `{ type: 'files', urls }` (files beside the pads
-  changed), `{ type: 'created', page, title }` (`workpad new` made a pad) and
+  changed), `{ type: 'created', pad, title }` (`workpad new` made a pad) and
   `{ type: 'elsewhere' }` (under a shared server, another project's). A
   route that pushes to its pad subscribes when its socket opens and stops
   when it closes, so it needs no polling.
-- `ctx.follow(page, { dir })` says a tab shows `page` (with `dir`, the pads
+- `ctx.follow(pad, { dir })` says a tab shows `pad` (with `dir`, the pads
   listed under it), until the function it returns is called: the server
   watches the pad's file from then on, and counts the tab in what `workpad
   scroll` and `workpad new` say they reached.

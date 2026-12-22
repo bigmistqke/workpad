@@ -78,7 +78,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
   await fetch(`${base}/api/wp/render`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'q', source: '# Q\n\n::chat{name=draft}\n' }),
+    body: JSON.stringify({ pad: 'q', source: '# Q\n\n::chat{name=draft}\n' }),
   })
   assert.equal(born().length, 3)
   // the block removed and put back: its first chat:new stays, none is added

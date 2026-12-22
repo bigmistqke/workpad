@@ -227,14 +227,14 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
           'POST /prune': json(
             {
               description:
-                "remove one chat's messages on a pad from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
+                "remove one chat's messages on a pad from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ pad, chat }` → `{ messages, answers }`",
               auth: false,
-              body: { page: 'string', chat: 'string' },
+              body: { pad: 'string', chat: 'string' },
             },
             ({ body, req }) => {
               const site = req.headers.get('sec-fetch-site')
               if (site && site !== 'same-origin' && site !== 'none') throw failure('only the pad itself removes a chat', 403)
-              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat), () => ctx.assetsDir)
+              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.pad), String(body.chat), () => ctx.assetsDir)
             },
           ),
           'POST /upload': json(
@@ -304,7 +304,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
             throw new Error(
               'usage: workpad chat prune <pad|file> <chat> [<chat>…]\n       workpad chat prune <pad|file> --gone\n(name the chats or give --gone, not both)',
             )
-          const page = ctx.page(target)
+          const page = ctx.pad(target)
           let chats = [...new Set(named)]
           if (gone) {
             // the render says which chats the page draws: the same a `workpad check` goes by (`check`, below)

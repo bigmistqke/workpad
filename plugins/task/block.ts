@@ -18,7 +18,7 @@ export interface TaskBlockProps {
 }
 
 const mount: Mount<TaskBlockProps> = (el, { id, page }, api) => {
-  const own = page === api.page
+  const own = page === api.pad
   let elsewhere: WpEvent[] = []
   const events = own ? () => api.events() : () => elsewhere
   const drawn = taskListWindow(api, id, { page, events })

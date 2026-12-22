@@ -25,8 +25,8 @@ test('a quiet message shows in its chat, but is not unread: no badge, no toast, 
   await page.waitForSelector('[data-chat=talk] textarea', { state: 'attached' })
   const awaiting = () =>
     page.evaluate(async () => {
-      const pages = (await (await fetch('/api/wp/pads')).json()) as { page: string; awaiting: number }[]
-      return pages.find(p => p.page === 'p')!.awaiting
+      const pages = (await (await fetch('/api/wp/pads')).json()) as { pad: string; awaiting: number }[]
+      return pages.find(p => p.pad === 'p')!.awaiting
     })
   const toast = page.locator('[data-pill=unread]')
   const badge = page.locator('[data-chat=talk] .wp-unread-badge')

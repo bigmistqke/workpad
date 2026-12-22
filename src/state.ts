@@ -11,7 +11,7 @@
  * '' for a server of its own, `/rg/develop` under the shared server. That is how the shared server's
  * answers across projects say whose each is, and where to send what is asked of it next.
  */
-import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import type { FormState, Listener, PadStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
 import { awaiting, chatsToReply, namesOf, questionState, subscriptions } from './status.ts'
@@ -32,15 +32,15 @@ export interface ProjectInfo {
   label: string
   /** its folder */
   dir: string
-  /** the shared server's entry it is in; null for a server of its own */
-  entry: string | null
+  /** which of the shared server's it is of (IndexProject.server); null for a server of its own */
+  server: string | null
 }
 
 /** A page (GET /api/wp/pads). */
-export interface PageInfo {
+export interface PadInfo {
   project: string
   /** its id: `plan`, `task/plan` */
-  page: string
+  pad: string
   title: string
   /** its address on the server, from the server's root: `/rg/develop/plan` */
   url: string
@@ -66,7 +66,7 @@ export interface HoldInfo {
 /** A form: a question on a page, or in an agent's chat message there (GET /api/wp/forms). */
 export interface FormInfo {
   project: string
-  page: string
+  pad: string
   /** its name: the type of its answers; `<chat>/<name>` for one in a chat message */
   name: string
   /** what it asks: its label, else its first paragraph, as plain text; null when it says nothing (a hand-written form) */
@@ -96,7 +96,7 @@ export interface FormInfo {
 /** A chat on a page: the messages that share a `chat` name (GET /api/wp/chats). */
 export interface ChatInfo {
   project: string
-  page: string
+  pad: string
   chat: string
   /** its messages in order, the reader's and the agents', those replaced by an edit left out */
   messages: WpEvent[]
@@ -108,8 +108,8 @@ export interface ChatInfo {
 export interface SubscriptionInfo {
   project: string
   agent: string
-  /** the page, with the pages below it; '' for every page */
-  page: string
+  /** the pad, with the pads below it; '' for every pad */
+  pad: string
   /** when it subscribed */
   since: string
   /** taken on through its channel (`workpad listen --channel`) */
@@ -131,7 +131,7 @@ export interface AgentInfo {
   /** the pages it is subscribed to ('' for every page) */
   subscribed: string[]
   /** what it listens on now: each a page ('' for every page) and a type (null: any) */
-  listening: { page: string; type: string | null }[]
+  listening: { pad: string; type: string | null }[]
   /** when it was last seen: now when it listens, else its latest event in the log; null when neither */
   lastSeen: string | null
 }
@@ -191,7 +191,7 @@ export interface StateSource {
   /** where the project is served ('' or `/rg/develop`) */
   base: string
   /** the status of each page */
-  statuses: PageStatus[]
+  statuses: PadStatus[]
   /** the whole log */
   events: WpEvent[]
   /** what each `:::form` of a page asks, by the page's id */
@@ -204,14 +204,14 @@ export interface StateSource {
 
 const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null)
 
-export function pagesOf(s: StateSource): PageInfo[] {
+export function pagesOf(s: StateSource): PadInfo[] {
   return s.statuses.map(p => ({
     project: s.base,
-    page: p.page,
+    pad: p.pad,
     title: p.title,
-    url: pageUrl(s.base, p.page),
+    url: pageUrl(s.base, p.pad),
     file: p.file,
-    modified: iso(s.times(p.page)?.modified),
+    modified: iso(s.times(p.pad)?.modified),
     subscribers: p.subscribers,
     forms: p.asks,
     awaiting: awaiting(p),
@@ -222,9 +222,9 @@ export function pagesOf(s: StateSource): PageInfo[] {
 export function formsOf(s: StateSource): FormInfo[] {
   const marks = { received: () => false, handled: () => false }
   return s.statuses.flatMap(p => {
-    const own = s.events.filter(e => e.page === p.page)
-    const details = s.details(p.page)
-    const url = pageUrl(s.base, p.page)
+    const own = s.events.filter(e => e.page === p.pad)
+    const details = s.details(p.pad)
+    const url = pageUrl(s.base, p.pad)
     return p.questions.map(({ name, state }): FormInfo => {
       const hold = p.held.find(h => h.name === name)
       // the latest answer: the reader's latest event of its name (questionState says which)
@@ -233,12 +233,12 @@ export function formsOf(s: StateSource): FormInfo[] {
       if (slash >= 0) {
         // a form in an agent's chat message: what it asks is in the message
         const chat = name.slice(0, slash)
-        const found = chatForms(s.events, p.page, chat).find(f => f.name === name)
+        const found = chatForms(s.events, p.pad, chat).find(f => f.name === name)
         const detail = found ? formDetails(found.markdown)[0] : undefined
         const anchor = found ? `message:${found.message.id}` : `chat:${chat}`
         return {
           project: s.base,
-          page: p.page,
+          pad: p.pad,
           name,
           question: detail?.question ?? null,
           options: detail?.options ?? [],
@@ -255,14 +255,14 @@ export function formsOf(s: StateSource): FormInfo[] {
       const detail = details.find(d => d.name === name)
       return {
         project: s.base,
-        page: p.page,
+        pad: p.pad,
         name,
         question: detail?.question ?? null,
         options: detail?.options ?? [],
         buttons: detail?.buttons ?? [],
         anchor: `form:${name}`,
         url: `${url}#form:${name}`,
-        askedAt: iso(s.times(p.page)?.born),
+        askedAt: iso(s.times(p.pad)?.born),
         state,
         hold: hold ? { reason: hold.reason, since: hold.since, by: hold.by } : null,
         answer,
@@ -274,7 +274,7 @@ export function formsOf(s: StateSource): FormInfo[] {
 
 /** The chats on each page: every `chat` name its events carry, in order of their first message. */
 export function chatsOf(s: StateSource): ChatInfo[] {
-  const pages = new Set(s.statuses.map(p => p.page))
+  const pages = new Set(s.statuses.map(p => p.pad))
   const byChat = new Map<string, WpEvent[]>()
   const replaced = new Set<string>()
   for (const e of s.events) {
@@ -290,10 +290,10 @@ export function chatsOf(s: StateSource): ChatInfo[] {
     const shown = messages.filter(m => !replaced.has(m.id))
     return {
       project: s.base,
-      page,
+      pad: page,
       chat,
       messages: shown,
-      awaitingReply: chatsToReply(s.statuses.find(p => p.page === page) ?? { forAgent: [] }).includes(chat),
+      awaitingReply: chatsToReply(s.statuses.find(p => p.pad === page) ?? { forAgent: [] }).includes(chat),
     }
   })
 }
@@ -302,7 +302,7 @@ export function subscriptionsOf(s: Pick<StateSource, 'base' | 'events'>): Subscr
   return subscriptions(s.events).map(e => ({
     project: s.base,
     agent: e.by!,
-    page: e.page,
+    pad: e.page,
     since: e.ts,
     channel: !!e.data?.channel,
     ...(e.data?.unfollowed ? { unfollowed: true as const } : {}),
@@ -317,12 +317,12 @@ export function agentsOf(s: Pick<StateSource, 'base' | 'events' | 'listeners'>, 
   const subs = subscriptionsOf(s)
   const ids = [...new Set([...seen.keys(), ...s.listeners.flatMap(l => (l.agent ? [l.agent] : []))])]
   return ids.map(id => {
-    const listening = s.listeners.filter(l => l.agent === id).map(l => ({ page: l.page, type: l.type }))
+    const listening = s.listeners.filter(l => l.agent === id).map(l => ({ pad: l.pad, type: l.type }))
     return {
       project: s.base,
       id,
       name: names.get(id) ?? null,
-      subscribed: [...new Set(subs.filter(x => x.agent === id).map(x => x.page))],
+      subscribed: [...new Set(subs.filter(x => x.agent === id).map(x => x.pad))],
       listening,
       lastSeen: listening.length ? now.toISOString() : (seen.get(id) ?? null),
     }

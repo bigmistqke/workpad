@@ -21,7 +21,7 @@ import { chatsToReply, toHandle, waitingOpen, whose } from '../status.ts'
 import { everyProject, listen } from '../listen.ts'
 import { turnStart } from '../turns.ts'
 import { talkedForms, talkedMark } from '../agents.ts'
-import type { PageStatus, WpEvent } from '../define.ts'
+import type { PadStatus, WpEvent } from '../define.ts'
 import { pageNow, running, isRemotePage, relFile, subscribe } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -300,7 +300,7 @@ export default async function (c: Ctx): Promise<number | void> {
       try {
         const statuses = (
           await Promise.all(pages.map(page => api(`/api/wp/status?pad=${encodeURIComponent(page)}`)))
-        ).flat() as PageStatus[]
+        ).flat() as PadStatus[]
         // the open forms whose chat talked since the agent's last turn end, or within this listen
         const since = (agent ? turnStart(proj.wp, agent) : null) ?? started
         const log = readEvents(proj.eventsFile)
@@ -311,20 +311,20 @@ export default async function (c: Ctx): Promise<number | void> {
           const { answers, comments } = toHandle(p)
           if (answers.length)
             console.error(
-              `workpad: handle these on ${p.page} once you acted on them: reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+              `workpad: handle these on ${p.pad} once you acted on them: reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
             )
           if (comments.length)
             console.error(
-              `workpad: waiting for your reply on ${p.page} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
+              `workpad: waiting for your reply on ${p.pad} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
             )
           const chats = chatsToReply(p)
           if (chats.length)
             console.error(
-              `workpad: waiting for your reply on ${p.page}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
+              `workpad: waiting for your reply on ${p.pad}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
             )
           if (waitingOpen(p).length)
             console.error(
-              `workpad: still open on ${p.page}: ${talkedMark(waitingOpen(p), talkedForms(log, p.page, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
+              `workpad: still open on ${p.pad}: ${talkedMark(waitingOpen(p), talkedForms(log, p.pad, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
             )
         }
       } catch {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import { pageDocument, pagePolicy, pluginParts, type SetUp } from './document.ts'
 import { raw } from './html.ts'
-import type { PageSource } from './define.ts'
+import type { PadSource } from './define.ts'
 
 const hook = (name: string, extra: Partial<SetUp> = {}): SetUp =>
   ({ name, table: [], plugin: { name }, ...extra }) as SetUp
@@ -37,8 +37,8 @@ test("pluginParts: each plugin's markup and module; one that fails is told, one 
 })
 
 test('pageDocument: the render, the parts and a handoff saying how the page is put out', () => {
-  const page: PageSource = {
-    kind: 'page',
+  const page: PadSource = {
+    kind: 'pad',
     id: 'plan',
     file: '/p/plan.md',
     mtime: 1,
@@ -92,7 +92,7 @@ test("pluginParts: a plugin's slot markup, in its own element in each slot, in p
     { asset: String, failed: () => {} },
   )
   const doc = pageDocument(
-    { kind: 'page', id: 'p', file: '/p.md', mtime: 1, source: '', body: '', frontmatter: {} },
+    { kind: 'pad', id: 'p', file: '/p.md', mtime: 1, source: '', body: '', frontmatter: {} },
     { page: true, out: { html: '' }, notices: [] },
     parts,
     { live: true, base: '', asset: String, runtime: '/_/runtime.js', title: 'x' },

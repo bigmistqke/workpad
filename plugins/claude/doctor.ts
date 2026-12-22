@@ -299,7 +299,7 @@ export async function doctor(ctx: CommandContext) {
             : { mark: 'fail', text: 'its ping was never confirmed: it listens on no pad yet', fix: 'workpad agent ping, and confirm the pong it pushes' },
         )
         // it follows the pages the session is subscribed to, and no other: say which, so none isn't taken for all
-        const pages = (await ctx.status().catch(() => [])).filter(p => p.subscribers.includes(session)).map(p => p.page)
+        const pages = (await ctx.status().catch(() => [])).filter(p => p.subscribers.includes(session)).map(p => p.pad)
         lines.push({
           mark: 'skip',
           text: pages.length

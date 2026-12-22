@@ -10,8 +10,8 @@
  *
  *   const wp = await connect()                     // this folder's project, else the shared server
  *   for (const form of await wp.forms({ state: 'open' }))
- *     console.log(form.project, form.page, form.question, form.options.map(o => o.label))
- *   await wp.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
+ *     console.log(form.project, form.pad, form.question, form.options.map(o => o.label))
+ *   await wp.hold({ pad: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
  *   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
  *
  * A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
@@ -36,7 +36,7 @@ import path from 'node:path'
 import { findProjectDir, project as projectAt, resolveProject } from './config.ts'
 import { machineServerFile } from './entries.ts'
 import { nameFound, projectServer, recordedOrigin, sharedServer, slowLookup } from './running.ts'
-import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import type { FormState, Listener, PadStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
 import { kindOf } from './event-kind.ts'
 import type {
@@ -48,7 +48,7 @@ import type {
   FormOption,
   HoldInfo,
   LiveEvent,
-  PageInfo,
+  PadInfo,
   ProjectInfo,
   SubscriptionInfo,
 } from './state.ts'
@@ -65,8 +65,8 @@ export type {
   HoldInfo,
   Listener,
   LiveEvent,
-  PageInfo,
-  PageStatus,
+  PadInfo,
+  PadStatus,
   ProjectInfo,
   SubscriptionInfo,
   WpEvent,
@@ -93,8 +93,8 @@ export interface ConnectOptions {
   agent?: string | null
 }
 
-/** A form, by where it is: `{ page, name }`, with `project` under the shared server; or `page#name`. */
-export type FormRef = string | { project?: string; page: string; name: string }
+/** A form, by where it is: `{ pad, name }`, with `project` under the shared server; or `pad#name`. */
+export type FormRef = string | { project?: string; pad: string; name: string }
 
 /** Which page (and those below it), and in which project; without a project, every one the server serves. */
 export interface Scope {
@@ -118,9 +118,9 @@ export interface Workpad {
   /** the projects it serves: one for a project's server */
   projects(): Promise<ProjectInfo[]>
   /** the pages, each with its title, address, subscribers, questions and how much waits on it */
-  pads(scope?: Scope): Promise<PageInfo[]>
-  /** what is open on each page, as `workpad status` reports it (PageStatus), with its project */
-  status(scope?: Scope): Promise<(PageStatus & { project: string })[]>
+  pads(scope?: Scope): Promise<PadInfo[]>
+  /** what is open on each page, as `workpad status` reports it (PadStatus), with its project */
+  status(scope?: Scope): Promise<(PadStatus & { project: string })[]>
   /**
    * The forms: each question with its text, options, anchor, when it was asked, where it stands
    * (open, pending, received, handled, held, settled), why it is held and its latest answer.
@@ -153,7 +153,7 @@ export interface Workpad {
     page: string,
     markdown: string,
     scope?: { project?: string },
-  ): Promise<{ page: string; file: string; url: string; created: boolean }>
+  ): Promise<{ pad: string; file: string; url: string; created: boolean }>
   /** hold a form, with why ("waits for !2145"): it doesn't wait for the reader until released */
   hold(form: FormRef, reason: string): Promise<WpEvent>
   /** release a held form: open again */
@@ -339,17 +339,17 @@ export function client(
     })
   }
 
-  /** A form's page, name and project, from a ref: `page#name` (`#form:name` too), or the parts. */
-  function parse(ref: FormRef): { project?: string; page: string; name: string } {
+  /** A form's pad, name and project, from a ref: `pad#name` (`#form:name` too), or the parts. */
+  function parse(ref: FormRef): { project?: string; pad: string; name: string } {
     if (typeof ref !== 'string') return ref
     const hash = ref.lastIndexOf('#')
     if (hash < 0) throw new Error(`a form is <pad>#<name>: ${ref}`)
-    return { page: ref.slice(0, hash), name: ref.slice(hash + 1).replace(/^form:/, '') }
+    return { pad: ref.slice(0, hash), name: ref.slice(hash + 1).replace(/^form:/, '') }
   }
 
   async function formWrite<T>(action: string, ref: FormRef, extra: Record<string, unknown> = {}): Promise<T> {
     const f = parse(ref)
-    return write<T>(f.project, `/api/wp/forms/${action}`, { page: f.page, forms: [f.name], ...extra })
+    return write<T>(f.project, `/api/wp/forms/${action}`, { pad: f.pad, forms: [f.name], ...extra })
   }
 
   async function* live(q: EventQuery & { project?: string; signal?: AbortSignal } = {}): AsyncGenerator<LiveEvent> {
@@ -410,13 +410,13 @@ export function client(
       return `${t.origin}${t.base ?? ''}`
     },
     projects,
-    pads: ({ project, ...q } = {}) => list<PageInfo>('pads', q, project),
-    status: ({ project, ...q } = {}) => each<PageStatus>('/api/wp/status', q, project),
+    pads: ({ project, ...q } = {}) => list<PadInfo>('pads', q, project),
+    status: ({ project, ...q } = {}) => each<PadStatus>('/api/wp/status', q, project),
     forms: ({ project, ...q } = {}) => list<FormInfo>('forms', q, project),
     async form(ref) {
       const f = parse(ref)
       return (
-        (await list<FormInfo>('forms', { pad: f.page, name: f.name }, f.project)).find(x => x.page === f.page) ?? null
+        (await list<FormInfo>('forms', { pad: f.pad, name: f.name }, f.project)).find(x => x.pad === f.pad) ?? null
       )
     },
     chats: ({ project, ...q } = {}) => list<ChatInfo>('chats', q, project),
@@ -436,7 +436,7 @@ export function client(
         headers: token ? { 'x-workpad-token': token } : {},
       })
     },
-    writePad: (page, markdown, { project } = {}) => write(project, '/api/wp/pad', { page, markdown }),
+    writePad: (page, markdown, { project } = {}) => write(project, '/api/wp/pad', { pad: page, markdown }),
     hold: (ref, reason) => formWrite<{ event: WpEvent }>('hold', ref, { reason }).then(r => r.event),
     release: ref => formWrite<{ event: WpEvent }>('release', ref).then(r => r.event),
     settle: ref => formWrite('settle', ref),

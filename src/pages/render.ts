@@ -20,7 +20,7 @@ import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
 import { chip, countText, parts } from '../parts.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
-import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, FirstAnchors, IndexPad, Plugin, RemoteState, RenderContext, Rendered, StoredPad, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import { serveSandboxed } from './sandbox.ts'
@@ -43,8 +43,8 @@ import {
 } from './board.ts'
 import { conversations } from './conversations.ts'
 
-type PagesPage = Extract<StoredPage, { kind: 'pages' }>
-type FolderPage = Extract<StoredPage, { kind: 'folder' }>
+type PagesPage = Extract<StoredPad, { kind: 'pads' }>
+type FolderPage = Extract<StoredPad, { kind: 'folder' }>
 interface Content {
   html: string | Html
   title?: string | null
@@ -95,7 +95,7 @@ const CODE_LANG: Record<string, string> = {
   yaml: 'yaml',
 }
 
-/** Frontmatter is the core's; the page starts after it (a page's own is cut off by the site: PageSource.body). */
+/** Frontmatter is the core's; the page starts after it (a page's own is cut off by the site: PadSource.body). */
 const body = (source: string) => source.replace(FRONTMATTER, '')
 
 /** A page's title as text: its first heading's (headingTitle: no badges, directives their labels), else its name. */
@@ -125,7 +125,7 @@ function headingText(source: string): string | null {
   return (heading && headingTitle(heading).text) || null
 }
 
-function crumbs(id: string, name: string, base: string, entry?: RenderContext['entry']) {
+function crumbs(id: string, name: string, base: string, entry?: RenderContext['server']) {
   const parts = id ? id.split('/') : []
   // under a shared server, the overview of every project comes first, by its own name
   const above = entry ? html`<a href="/">workpad</a> / ` : ''
@@ -140,7 +140,7 @@ const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 const toAnchor = (url: string, anchor: string | null | undefined, view?: Record<string, string>) =>
   anchor ? destinationUrl(url, { view: view ?? {}, anchor }) : url
 
-function pageList(pages: PagesPage['pages'], base: string) {
+function pageList(pages: PagesPage['pads'], base: string) {
   return html`<ul class="wp-index">
     ${pages.map(
       p =>
@@ -468,7 +468,7 @@ type BoardProject = NonNullable<PagesPage['projects']>[number] & { entryHue?: nu
  * What waits on a page, as solid pills stacked at the top right of its row: one for its open
  * questions, one for the agent's messages not read and one for the answers no agent received (they
  * wait for an agent, not the reader), each with its icon and count, each a link to the first of its kind on the page
- * (its anchor: IndexPage.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
+ * (its anchor: IndexPad.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
  * its rows', so quiet: no news of their own (fresh.ts).
  */
 function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
@@ -500,7 +500,7 @@ function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
  * A link to the page with the task list's window docked there (`?dock=task:<id>`, plugins/dock and
  * plugins/task), as the pills link to what waits.
  */
-function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
+function taskLine(p: NonNullable<IndexPad['tasks']>[number], url: string) {
   const count =
     p.n != null && p.total != null ? countText(p.n, p.total) : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
@@ -563,7 +563,7 @@ function taskLines(c: Card<BoardProject>) {
   const shown = tasks.slice(0, TASKS_SHOWN).map(p => taskLine(p, c.page.url))
   const rest = tasks.slice(TASKS_SHOWN)
   if (!rest.length) return shown
-  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}">
+  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.pad}`}">
       <summary><span class="wp-board-more-closed">+${String(rest.length)} more…</span><span class="wp-board-more-open">Show less</span></summary>
       ${rest.map(p => taskLine(p, c.page.url))}
     </details>`
@@ -574,16 +574,16 @@ function taskLines(c: Card<BoardProject>) {
  * overview's `in:` tells it from a local path by that, and its name's `mini:` is in its entry's hue
  * among the board's (spreadHues: two entries never alike; projectName).
  */
-const remoteOf = (p: { url?: string; entry: string; entryHue?: number }) =>
-  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+const remoteOf = (p: { url?: string; server: string; entryHue?: number }) =>
+  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.server))}"` : ''
 
 /**
  * A project's name on a card: another machine's (`mini: develop`, remote-board.ts) with its `mini:`
  * in its entry's colour, from the row's --wp-entry-hue (remoteOf), and its path beside it in a
  * column of its own (base.css), so a long path folds under itself; a local one as it is.
  */
-function projectName(p: { url?: string; entry: string; label: string }) {
-  const host = `${p.entry}:`
+function projectName(p: { url?: string; server: string; label: string }) {
+  const host = `${p.server}:`
   return p.url != null && p.label.startsWith(host)
     ? html`<span class="wp-board-host">${host}</span><span class="wp-board-path">${p.label.slice(host.length).trimStart()}</span>`
     : p.label
@@ -611,7 +611,7 @@ function marks(c: Card<BoardProject>) {
 const removable = (c: Card<BoardProject>) => {
   if (c.project.url != null) return ''
   const { open, unread, unreceived } = c.waiting
-  return html` data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" data-wp-waiting="${`${open} ${unread} ${unreceived}`}"`
+  return html` data-wp-remove="${c.page.pad}" data-wp-title="${c.page.title}" data-wp-waiting="${`${open} ${unread} ${unreceived}`}"`
 }
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {
@@ -750,7 +750,7 @@ function board(
   // each entry a hue of its own, in the config's order (spreadHues): the menu's chips, a remote card's edge
   const hues = spreadHues(entriesOf(given, remotes).map(e => e.name))
   const servers = serversOf(given, remotes)
-  const projects = given.map(p => ({ ...p, entryHue: hues.get(p.entry) }))
+  const projects = given.map(p => ({ ...p, entryHue: hues.get(p.server) }))
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -769,7 +769,7 @@ function board(
     const p = col.project
     // the bar only names the project (another machine's `mini:` in its entry's colour, as on a
     // card): what waits shows on its cards, and how many there are in the column itself
-    const hue = p.url != null ? html` style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+    const hue = p.url != null ? html` style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.server))}"` : ''
     return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}"${hue}>
       ${columnBar(projectName(p), null, { note: p.dir.replace(os.homedir(), '~') })}
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
@@ -1052,14 +1052,14 @@ export function createRender(
     })
   }
 
-  async function content(page: StoredPage, ctx: RenderContext): Promise<Content> {
+  async function content(page: StoredPad, ctx: RenderContext): Promise<Content> {
     const { project } = ctx
     switch (page.kind) {
-      case 'page':
+      case 'pad':
         // the "Not found" page (no file) has no versions: the reader has seen nothing of the page it
         // stands for, and a flag on that page's name would take the name from `workpad new`
         return markdown(page.body, page.id, page.file, ctx, page.file !== '')
-      case 'pages': {
+      case 'pads': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
         const footer = html`<div class="wp-meta">${parts(
@@ -1076,7 +1076,7 @@ export function createRender(
             p.chats.map(c => ({
               ...c,
               base: p.base,
-              remote: p.url != null ? p.entry : undefined,
+              remote: p.url != null ? p.server : undefined,
               project: page.projects!.length > 1 ? p.label : undefined,
             })),
           )
@@ -1105,8 +1105,8 @@ export function createRender(
             nav: remotes.length > 0 ? remoteStates(remotes) : undefined,
           }
         }
-        const list = page.pages.length
-          ? pageList(page.pages, ctx.base ?? '')
+        const list = page.pads.length
+          ? pageList(page.pads, ctx.base ?? '')
           : html`<p class="wp-meta">No pads yet.</p>`
         const view = page.id
           ? html`<h1>${page.id}</h1>
@@ -1170,7 +1170,7 @@ export function createRender(
     }
   }
 
-  return async function render(page: StoredPage, ctx: RenderContext): Promise<Rendered> {
+  return async function render(page: StoredPad, ctx: RenderContext): Promise<Rendered> {
     let out: Content
     try {
       out = await content(page, ctx)
@@ -1183,7 +1183,7 @@ export function createRender(
     )
     const styles = out.styles.map(s => ctx.asset(s))
     // the page's own stylesheet (`style: session.css`), beside the page: linked last, after the project's
-    const own = page.kind === 'page' ? page.frontmatter.style : undefined
+    const own = page.kind === 'pad' ? page.frontmatter.style : undefined
     let ownStyle: string | undefined
     if (own !== undefined) {
       const file = typeof own === 'string' && own.trim() ? path.resolve(path.dirname(page.file), own.trim()) : null
@@ -1207,7 +1207,7 @@ export function createRender(
             ></button>
           </nav>`
         : html`<nav class="wp-nav" data-wp-frame="header">
-            <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}</span
+            <span>${crumbs(page.id, ctx.server?.label || ctx.project.name, ctx.base ?? '', ctx.server)}</span
             >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}${out.nav ?? ''}<span
               data-wp-slot="header"
             ></span

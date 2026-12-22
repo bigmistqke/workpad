@@ -27,7 +27,7 @@
  * on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
  * so updates and new-content marks don't see comments at all.
  */
-import type { Api, ChatHandle, ChatMessage, PluginMount, PageHandle, WpEvent } from '../../src/define'
+import type { Api, ChatHandle, ChatMessage, PluginMount, PadHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
 import { unhide } from '../../src/client/scroll'
 
@@ -589,9 +589,9 @@ function startComment() {
 
 // ---- entry -------------------------------------------------------------------------------------
 
-const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
+const mount: PluginMount = (el: HTMLElement, handle: PadHandle, core: Api) => {
   // the overview and folders are lists, not text to comment on
-  if (handle.kind !== 'page' && handle.kind !== 'file') return
+  if (handle.kind !== 'pad' && handle.kind !== 'file') return
   root = el
   main = root.querySelector('main') ?? root
   api = core

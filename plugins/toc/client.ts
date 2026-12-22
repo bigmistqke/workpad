@@ -6,7 +6,7 @@
  * marked when an open question (data-wp-open) or an unread message (data-wp-message, or the element
  * holding one, data-wp-holds) is in it. A click scrolls to the heading, below the header.
  */
-import type { Api, PageHandle, PluginMount } from '../../src/define.ts'
+import type { Api, PadHandle, PluginMount } from '../../src/define.ts'
 
 const panel = document.createElement('nav')
 panel.className = 'wp-toc'
@@ -80,7 +80,7 @@ function place(docked: boolean) {
   root.setProperty('--wp-aside', `${EDGE + panel.getBoundingClientRect().width}px`)
 }
 
-let handle: PageHandle
+let handle: PadHandle
 
 /** Opened from the header (or closed again): the panel shows, and the button says it is open. */
 function setOpen(open: boolean) {
@@ -202,7 +202,7 @@ function go(i: number) {
 }
 
 const mount: PluginMount = (root, page, core) => {
-  if (page.kind !== 'page' && page.kind !== 'file') return
+  if (page.kind !== 'pad' && page.kind !== 'file') return
   handle = page
   main = root.querySelector<HTMLElement>('#wp-main') ?? root
   api = core

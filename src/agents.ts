@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
+import type { AgentAnswer, AgentItem, CommandContext, Hearing, PadStatus, WpEvent } from './define.ts'
 import { contextLine, repliedInChat, replyChat } from './chat-hooks.ts'
 import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle, waitingOpen } from './status.ts'
 import { read, receivedBy } from './events.ts'
@@ -20,7 +20,7 @@ import { isStale, line, running, span } from '../plugins/task/state.ts'
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
 /** What is open on a page, in short phrases; the command that picks it up comes last, once. */
-const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
+const openOn = (p: PadStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
 /**
  * Who an agent session is on the boards: `WORKPAD_AGENT` when set (any harness can set it), else the
@@ -29,10 +29,10 @@ const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p
 export const identity = (session: string | null): string | null => process.env.WORKPAD_AGENT || session
 
 /** The one listen for these pages, stopping at the first answer: a --pad each. */
-const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
+const waitOn = (pages: PadStatus[]) => `workpad listen --wait ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
 /** A confirmed channel takes these pages on: a --pad each, and it exits at once. */
-const takeOn = (pages: PageStatus[]) => `workpad listen --channel ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
+const takeOn = (pages: PadStatus[]) => `workpad listen --channel ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING =
@@ -93,13 +93,13 @@ export const talkedMark = (names: string[], talked: string[]): string =>
  * entry naming it), all of it is its, and nothing is from before.
  */
 export function waitingFor(
-  p: PageStatus,
+  p: PadStatus,
   events: WpEvent[],
   heard: Pick<Hearing, 'fresh'>,
   agent: string,
   had: ReadonlySet<string> = receivedBy(events, agent),
-): { mine: PageStatus; before: AgentAnswer[] } {
-  const from = heard.fresh(agent, p.page)
+): { mine: PadStatus; before: AgentAnswer[] } {
+  const from = heard.fresh(agent, p.pad)
   const at = from ? events.findIndex(e => e.id === from) : -1
   if (at < 0) return { mine: p, before: [] }
   const later = new Set(events.slice(at + 1).map(e => e.id))
@@ -122,11 +122,11 @@ const age = (ms: number) => (ms >= 2 * 86_400_000 ? `${Math.round(ms / 86_400_00
  * oldest), the command that takes the page up (its channel then brings those too), and the latest
  * one's id for `workpad thread`. Empty when nothing waits.
  */
-export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<Hearing, 'fresh'>, agent: string, now = Date.now()): string {
+export function backlogText(pages: PadStatus[], events: WpEvent[], heard: Pick<Hearing, 'fresh'>, agent: string, now = Date.now()): string {
   const had = receivedBy(events, agent)
   const lines: string[] = []
   for (const p of pages) {
-    if (!heard.fresh(agent, p.page)) continue
+    if (!heard.fresh(agent, p.pad)) continue
     const { before } = waitingFor(p, events, heard, agent, had)
     const waiting = waitingOpen(p)
     if (!before.length && !waiting.length) continue
@@ -145,7 +145,7 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     ]
     const latest = before.at(-1)
     lines.push(
-      `- ${p.page}${p.title && p.title !== p.page ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --pad ${p.page}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
+      `- ${p.pad}${p.title && p.title !== p.pad ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --pad ${p.pad}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
     )
   }
   if (!lines.length) return ''
@@ -176,8 +176,8 @@ export async function stopReminder(
   // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded. They
   // only mark a reminder that is said anyway: a chat that talked is no reason to go on by itself
   const since = turnStart(ctx.project.wp, session)
-  const talkedOn = (p: PageStatus) =>
-    since === null ? [] : talkedForms(log, p.page, waitingOpen(p), e => Date.parse(e.ts) > since)
+  const talkedOn = (p: PadStatus) =>
+    since === null ? [] : talkedForms(log, p.pad, waitingOpen(p), e => Date.parse(e.ts) > since)
   // on a page it hears only through '*', what it was handed or came after it came to hear it:
   // not what earlier sessions left waiting there (waitingFor)
   const heard = await ctx.hearing()
@@ -198,14 +198,14 @@ export async function stopReminder(
   const stale = running(log).filter(p => p.by === session && isStale(p, now))
   if (!loose.length && !stale.length) return null
   // what is left, without the command line: the reason says what to do
-  const said = (p: PageStatus) => {
+  const said = (p: PadStatus) => {
     const lines = openOn(p, { waiting: false }).filter(l => !l.startsWith('→'))
     const these = talkedOn(p)
     if (these.length) lines.push(`still open: ${talkedMark(these, these)}`)
     return lines.join('; ')
   }
   const shown = `workpad: ${[
-    ...loose.map(p => `${p.page}: ${said(p)}`),
+    ...loose.map(p => `${p.pad}: ${said(p)}`),
     ...stale.map(p => `${p.page}: ${line(p, now)}`),
   ].join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
@@ -229,7 +229,7 @@ export async function stopReminder(
         todo.push(`reply in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
       const chats = chatsToReply(p)
       if (chats.length) todo.push(`reply in the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
-      return `On your pad ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
+      return `On your pad ${p.pad}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
     })
     .concat(
       toWait.length > 1

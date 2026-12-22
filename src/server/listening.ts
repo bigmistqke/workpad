@@ -6,7 +6,7 @@
  * the pages no one follows.
  */
 import crypto from 'node:crypto'
-import type { Follower, Listener, PagesSource, WpEvent } from '../define.ts'
+import type { Follower, Listener, PadsSource, WpEvent } from '../define.ts'
 import { appendEvent, namesOf, readEvents } from '../events.ts'
 import { createRegistry, follows } from '../listeners.ts'
 import { checkRole, hearing, rolesOf, ROLE, sameRole } from '../roles.ts'
@@ -18,7 +18,7 @@ export interface ListeningDeps {
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
   /** the project's pages, the served files the log names among them (site.ts) */
-  pages(events: WpEvent[]): PagesSource['pages']
+  pages(events: WpEvent[]): PadsSource['pads']
 }
 
 export function createListening({ project, config, tell }: ServerContext, deps: ListeningDeps) {
@@ -136,7 +136,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
             u.held.delete(page)
           }
         for (const page of pages)
-          if (!u.held.has(page)) u.held.set(page, registry.add({ ...u.listener, page, unfollowed: true }))
+          if (!u.held.has(page)) u.held.set(page, registry.add({ ...u.listener, pad: page, unfollowed: true }))
         const now = JSON.stringify(pages)
         if (now !== u.told) {
           u.told = now

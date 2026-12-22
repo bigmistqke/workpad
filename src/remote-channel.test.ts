@@ -124,7 +124,7 @@ const oldPort = await listenOn(
       return
     }
     const index: IndexProject[] = [
-      { entry: 'root', group: '', name: '', label: 'old', dir: oldDir, base: '', pages: [], active: 0, chats: [] },
+      { server: 'root', group: '', name: '', label: 'old', dir: oldDir, base: '', pads: [], active: 0, chats: [] },
     ]
     const body =
       p === '/api/wp/health'
@@ -297,7 +297,7 @@ test('the relay: one stream per remote project with its token, events of followe
     const res = await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop/workpad-dev`, { headers: { 'x-workpad-token': hereToken() } })
     return res.ok ? res.json() : null
   })
-  assert.deepEqual(page, { name: 'mini:develop/workpad-dev', page: 'workpad-dev', project: 'mini: develop', base: '/develop' })
+  assert.deepEqual(page, { name: 'mini:develop/workpad-dev', pad: 'workpad-dev', project: 'mini: develop', base: '/develop' })
   const missing = await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop`, { headers: { 'x-workpad-token': hereToken() } })
   assert.equal(missing.status, 404)
   assert.match(((await missing.json()) as { error: string }).error, /not a pad of it/)

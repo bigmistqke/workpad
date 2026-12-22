@@ -21,7 +21,7 @@ type Row = IndexChat & { project?: string; base?: string; remote?: string }
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 function row(c: Row) {
-  return html`<li class="wp-convo" data-wp-row data-wp-base="${c.base ?? ''}"${c.remote != null ? html` data-wp-remote` : ''} data-page="${c.page}" data-chat="${c.chat}">
+  return html`<li class="wp-convo" data-wp-row data-wp-base="${c.base ?? ''}"${c.remote != null ? html` data-wp-remote` : ''} data-page="${c.pad}" data-chat="${c.chat}">
     <a class="wp-board-title wp-convo-where" href="${c.url}">${c.title}</a>
     <span class="wp-convo-side"
       >${c.project && html`<span class="wp-board-project">${c.project}</span>`}<time data-ts="${c.ts}"></time>${c.unread >

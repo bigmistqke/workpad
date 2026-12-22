@@ -40,7 +40,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const res = await fetch(`${base}/api/wp/scroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: id, to }),
+    body: JSON.stringify({ pad: id, to }),
   })
   const { tabs } = (await res.json()) as { tabs: number }
   if (!tabs) {

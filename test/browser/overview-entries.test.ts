@@ -21,15 +21,15 @@ import { becomes, browser } from './project.ts'
 
 /** The other machine's project, as its server's index gives it: a page, and a chat on it. */
 const remoteProject = (): IndexProject => ({
-  entry: 'rg',
+  server: 'rg',
   group: 'develop',
   name: '',
   label: 'develop',
   dir: '/Users/puck/rg/develop',
   base: '/rg/develop',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title: 'Remote plan',
       badges: '',
       labels: [],
@@ -45,7 +45,7 @@ const remoteProject = (): IndexProject => ({
   ],
   active: Date.now(),
   chats: [
-    { page: 'plan', title: 'Remote plan', chat: 'page', label: '', url: '/rg/develop/plan#chat:page', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
+    { pad: 'plan', title: 'Remote plan', chat: 'page', label: '', url: '/rg/develop/plan#chat:page', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
   ],
 })
 

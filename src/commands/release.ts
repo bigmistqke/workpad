@@ -11,6 +11,6 @@ export default async function (c: Ctx): Promise<number | void> {
   if (!target || !forms.length) throw new Error('usage: workpad release <pad|file> <form>…')
   const p = await pageStatus(proj, target)
   releaseForms(proj.eventsFile, p, forms, await whoAmI(proj))
-  console.log(`released on ${p.page}: ${forms.join(', ')}`)
+  console.log(`released on ${p.pad}: ${forms.join(', ')}`)
   return
 }

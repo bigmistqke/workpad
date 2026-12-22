@@ -27,7 +27,7 @@ const site = servedSite(project, { base: '/rg/dev', files: () => files })
 
 test('a page by its id: its file, its body without the frontmatter, the frontmatter parsed', () => {
   const page = site.page('plan')
-  assert.ok(page && 'kind' in page && page.kind === 'page')
+  assert.ok(page && 'kind' in page && page.kind === 'pad')
   assert.equal(page.file, path.join(dir, '.workpad/pages/plan.md'))
   assert.equal(page.body, '# Plan\n')
   assert.deepEqual(page.frontmatter, { toc: true })
@@ -37,22 +37,22 @@ test('a page by its id: its file, its body without the frontmatter, the frontmat
 
 test('a folder: its index page, or its pages listed', () => {
   const guide = site.page('guide')
-  assert.ok(guide && 'kind' in guide && guide.kind === 'page' && guide.file.endsWith('guide/index.md'))
+  assert.ok(guide && 'kind' in guide && guide.kind === 'pad' && guide.file.endsWith('guide/index.md'))
   const notes = site.page('notes')
-  assert.ok(notes && 'kind' in notes && notes.kind === 'pages')
+  assert.ok(notes && 'kind' in notes && notes.kind === 'pads')
   assert.deepEqual(
-    notes.pages.map(p => p.id),
+    notes.pads.map(p => p.id),
     ['notes/a'],
   )
   const top = site.page('')
-  assert.ok(top && 'kind' in top && top.kind === 'pages')
-  assert.deepEqual(top.pages.map(p => p.id).toSorted(), ['guide/index', 'notes/a', 'plan', 'shots'])
+  assert.ok(top && 'kind' in top && top.kind === 'pads')
+  assert.deepEqual(top.pads.map(p => p.id).toSorted(), ['guide/index', 'notes/a', 'plan', 'shots'])
 })
 
 test('a page next to a folder of its name (its images, say): the page, and the files in the folder', () => {
   const shots = site.page('shots')
   assert.ok(
-    shots && 'kind' in shots && shots.kind === 'page' && shots.file.endsWith('pages/shots.md'),
+    shots && 'kind' in shots && shots.kind === 'pad' && shots.file.endsWith('pages/shots.md'),
     'the page, not the folder',
   )
   assert.deepEqual(site.page('shots/one.png'), { raw: path.join(dir, '.workpad/pages/shots/one.png') })
@@ -60,7 +60,7 @@ test('a page next to a folder of its name (its images, say): the page, and the f
 
 test("the project's files under -/: markdown as a page, text as a file, binary as bytes, a folder listed", () => {
   const readme = site.page('-/README.md')
-  assert.ok(readme && 'kind' in readme && readme.kind === 'page')
+  assert.ok(readme && 'kind' in readme && readme.kind === 'pad')
   assert.deepEqual(site.page('-/docs/shot.png'), { raw: path.join(dir, 'docs/shot.png') })
   const root = site.page('-')
   assert.ok(root && 'kind' in root && root.kind === 'folder')
@@ -130,7 +130,7 @@ test('a symlink is followed to where it points: nothing outside the project, nor
       assert.ok(!root.entries.some(e => e.name === name), `${name} is not listed`)
     // a link that stays inside, to what is shown, is followed
     const kept = site.page('-/docs/readme-link.md')
-    assert.ok(kept && 'kind' in kept && kept.kind === 'page')
+    assert.ok(kept && 'kind' in kept && kept.kind === 'pad')
   } finally {
     for (const rel of ['linked-token', 'linked-out.txt', 'linked-dir', '.workpad/pages/leak.md', '.workpad/pages/out.txt', '.workpad/pages/token.txt', 'docs/readme-link.md'])
       fs.unlinkSync(path.join(dir, rel))
@@ -163,8 +163,8 @@ test('a pages folder linked in from outside the project, whole or a folder in it
     assert.equal(site.page('linked/a'), null)
     assert.equal(site.page('linked/secret.txt'), null)
     const top = site.page('')
-    assert.ok(top && 'kind' in top && top.kind === 'pages')
-    assert.ok(!top.pages.some(p => p.id.startsWith('linked/')), 'not listed')
+    assert.ok(top && 'kind' in top && top.kind === 'pads')
+    assert.ok(!top.pads.some(p => p.id.startsWith('linked/')), 'not listed')
   } finally {
     fs.unlinkSync(path.join(dir, '.workpad/pages/linked'))
   }
@@ -178,6 +178,6 @@ test('a pages folder linked in from outside the project, whole or a folder in it
   const linked = servedSite(projectAt(other)!, { base: '', files: () => true })
   assert.equal(linked.page('plan'), null)
   const none = linked.page('')
-  assert.ok(none && 'kind' in none && none.kind === 'pages')
-  assert.deepEqual(none.pages, [])
+  assert.ok(none && 'kind' in none && none.kind === 'pads')
+  assert.deepEqual(none.pads, [])
 })

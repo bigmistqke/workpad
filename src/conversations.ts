@@ -25,7 +25,7 @@ const firstLine = (text: string): string =>
 
 /** A project's chats with messages, from its status and log: the latest active first. */
 export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'events' | 'details'>): IndexChat[] {
-  const statuses = new Map(s.statuses.map(p => [p.page, p]))
+  const statuses = new Map(s.statuses.map(p => [p.pad, p]))
   // each chat's messages as they show: a message a later one replaced (`replaces`) left out
   const replaced = new Set<string>()
   const byChat = new Map<string, WpEvent[]>()
@@ -48,7 +48,7 @@ export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'even
     const label =
       chat === 'page' ? '' : form ? (s.details(page).find(d => d.name === form)?.question ?? form) : chat
     chats.push({
-      page,
+      pad: page,
       title: status.title,
       chat,
       label,

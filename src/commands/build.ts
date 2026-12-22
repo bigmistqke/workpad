@@ -12,7 +12,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const server = createServer(proj)
   try {
     const result = await server.build({
-      pages: positionals.length ? positionals : undefined,
+      pads: positionals.length ? positionals : undefined,
       out: opts.out,
       skip:
         opts.skip != null

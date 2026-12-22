@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Listener, PagesSource, WpEvent } from '../define.ts'
+import type { Listener, PadsSource, WpEvent } from '../define.ts'
 import {
   appendEvent,
   isEventId,
@@ -58,7 +58,7 @@ export interface ProjectApiDeps {
   /** pages rendered, their questions and status (rendering.ts) */
   rendering: Pick<ReturnType<typeof createRendering>, 'snapshot' | 'questionsOf' | 'status' | 'context'>
   /** the project's pages, the served files the log names among them (site.ts) */
-  pages(events: WpEvent[]): PagesSource['pages']
+  pages(events: WpEvent[]): PadsSource['pads']
   /** who listens on `page` (null: anywhere), each with its agent's name (listening.ts) */
   listenersFor(page: string | null): Listener[]
   /** the listeners of a page that moved go along (listening.ts) */
@@ -107,7 +107,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     name: projectName(),
     label: deps.label ?? projectName(),
     dir: project.dir,
-    entry: deps.entry ?? null,
+    server: deps.entry ?? null,
   })
 
   const listOf = (q: Record<string, string>, key: string) => (q[key] ? q[key].split(',').filter(Boolean) : [])
@@ -119,7 +119,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
       const events = readEvents(project.eventsFile)
       const under = (page: string) => !only || page === '' || page === only || page.startsWith(only + '/') || only.startsWith(page + '/')
       if (what === 'subscriptions')
-        return subscriptionsOf({ base, events }).filter(x => under(x.page) && (!q.agent || x.agent === q.agent))
+        return subscriptionsOf({ base, events }).filter(x => under(x.pad) && (!q.agent || x.agent === q.agent))
       return agentsOf({ base, events, listeners: deps.listenersFor(null) })
     }
     const source = await stateSource(only)
@@ -179,24 +179,24 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
   }
 
   /**
-   * POST /api/wp/archive and /destroy: { page } → { page, how, file, archive, events }, as `workpad
+   * POST /api/wp/archive and /destroy: { pad } → { pad, how, file, archive, events }, as `workpad
    * archive` and `destroy` do it (remove.ts). The page as it is now, when it moved.
    */
   async function removeWrite(how: Removal, body: Record<string, unknown>) {
-    if (typeof body.page !== 'string' || !body.page) throw failure('page: the pad to remove', 400)
+    if (typeof body.pad !== 'string' || !body.pad) throw failure('pad: the pad to remove', 400)
     // its refusals carry their status (400, 404), as a failure does
-    return removePage(project, nowId(body.page), how, async () => (await config()).plugins)
+    return removePage(project, nowId(body.pad), how, async () => (await config()).plugins)
   }
 
   /** The names of forms in a body: `forms`, a list of names. */
   const formsIn_ = (b: Record<string, unknown>): string[] | null =>
     Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
 
-  /** POST /api/wp/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
+  /** POST /api/wp/forms/<hold|release|settle>: { pad, forms, reason?, all?, agent? } */
   async function formWrite(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null) {
-    if (typeof body.page !== 'string') throw failure('page: the pad the forms are on', 400)
-    const p = (await rendering.status(body.page)).find(x => x.page === body.page)
-    if (!p) throw failure(`no pad ${body.page}`, 404)
+    if (typeof body.pad !== 'string') throw failure('pad: the pad the forms are on', 400)
+    const p = (await rendering.status(body.pad)).find(x => x.pad === body.pad)
+    if (!p) throw failure(`no pad ${body.pad}`, 404)
     const forms = formsIn_(body)
     try {
       if (action === 'settle') {
@@ -228,21 +228,21 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     return { handled, already: ids.filter(id => done.has(id)) }
   }
 
-  /** POST /api/wp/pad: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
+  /** POST /api/wp/pad: { pad, markdown, agent? } → { pad, file, url, created }. A page made is its writer's (subscribed). */
   function pageWrite(body: Record<string, unknown>, by: string | null) {
-    const { page: id, markdown } = body
+    const { pad: id, markdown } = body
     if (typeof markdown !== 'string') throw failure('markdown: the pad as text', 400)
     const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
     const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
       ? inside(project.pagesDir, `${name}.md`, project.dir)
       : null
-    if (!file) throw failure('page: a pad name like plan or task/plan', 400)
+    if (!file) throw failure('pad: a pad name like plan or task/plan', 400)
     const created = !fs.existsSync(file)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, markdown)
     if (created && by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === by))
       appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', by)
-    return { page: name, file, url: pageUrl(base, name), created }
+    return { pad: name, file, url: pageUrl(base, name), created }
   }
 
   /** How to write pages here, as markdown: the pages' own docs, then each plugin's. */

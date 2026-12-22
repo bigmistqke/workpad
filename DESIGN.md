@@ -520,7 +520,7 @@ sequenceDiagram
 
 ### Stored pads
 
-What the core reads is the pad as stored (`StoredPage` in `src/define.ts`):
+What the core reads is the pad as stored (`StoredPad` in `src/define.ts`):
 
 | kind | what | served at |
 | --- | --- | --- |

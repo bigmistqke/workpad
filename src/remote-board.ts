@@ -68,12 +68,12 @@ export interface RelaySource {
 export function asRemote(p: IndexProject, name: string, host: string, url: string): IndexProject {
   return {
     ...p,
-    entry: name,
+    server: name,
     label: `${name}: ${p.label}`,
     dir: `${host}:${p.dir}`,
     base: `/${name}${p.base}`,
     url: `${url}${p.base}/`,
-    pages: p.pages.map(x => ({ ...x, url: url + x.url })),
+    pads: p.pads.map(x => ({ ...x, url: url + x.url })),
     chats: p.chats.map(c => ({ ...c, url: url + c.url })),
   }
 }
@@ -291,11 +291,11 @@ export function followRemote(
 export function asLocal(p: IndexProject, name: string, folder: string, origin: string, several: boolean): IndexProject {
   return {
     ...p,
-    entry: name,
+    server: name,
     label: `${name}: ${several ? `${folder} › ${p.label}` : folder}`,
     base: `/${name}/${folder}${p.base}`,
     url: `${origin}${p.base}/`,
-    pages: p.pages.map(x => ({ ...x, url: origin + x.url })),
+    pads: p.pads.map(x => ({ ...x, url: origin + x.url })),
     chats: p.chats.map(c => ({ ...c, url: origin + c.url })),
   }
 }

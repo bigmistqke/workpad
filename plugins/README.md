@@ -174,7 +174,7 @@ export default function mount(root, page, api) {
   wait for the reply. `workpad check` warns about a handed-out event that
   carries what the reader wrote (`requires` `text`, or `forReader`) without
   one.
-- **`chats.context(about, message, page)`** (experimental): what a message
+- **`chats.context(about, message, pad)`** (experimental): what a message
   in a chat the plugin opened about an event of its own (`api.chat(name, {
   source: <its name>, about: <event id> })`) is about, read from that event
   (`about`; `message` is the message, `about` itself for the chat's
@@ -207,7 +207,7 @@ export default function mount(root, page, api) {
   pictures the removed messages name. `ctx` has the project and the
   plugin's `assetsDir`. A command of the plugin's own that removes events
   (`workpad chat prune`) sees to its own.
-- **`check(page)`**: what is wrong on a pad for the plugin that a render
+- **`check(pad)`**: what is wrong on a pad for the plugin that a render
   can't see, since it doesn't read the log, one sentence each, saying how
   to settle it. `workpad check` asks it of every pad it checks, with the
   pad's id, its rendered HTML, the data the render hands the browser (its
@@ -222,7 +222,7 @@ export default function mount(root, page, api) {
   config as written (`config`), the project's state through its server
   (`wp`, as a command's), `onChange(fn)` (hear what the server hears: a
   pad changed, the log grew, an agent listens, a stylesheet changed; it
-  gives the function that stops it) and `follow(page, { dir })` (a tab shows
+  gives the function that stops it) and `follow(pad, { dir })` (a tab shows
   the pad: watched, and counted; it gives the function that ends it). A
   route gets the same in its own `ctx`, as the guide's ["Routes of the
   project's own"](../guide/plugins.md#routes-of-the-projects-own) says. It returns:
@@ -305,7 +305,7 @@ stripped (Node's type stripping, as for server code: types only, so no
 building first. A block's `client` gets
 `mount(element, props, api)` and may return a cleanup, run when the block
 is replaced on a live update; it replaces the server's HTML when it mounts.
-A pad module (`setup`'s `client`) gets `mount(root, page, api)`. Both get
+A pad module (`setup`'s `client`) gets `mount(root, pad, api)`. Both get
 the pad's `api`: its `events` and `append` (which comes back through
 `events.on`), the `listeners`, `forms`, `attention` (what waits for the
 reader on the pad: questions, messages, changed blocks, each with the id
@@ -327,7 +327,7 @@ Ask for the plugin's routes through it rather than writing `/api/…`: under a
 shared server a project is served below a path (`/rg/develop`). Every value
 that changes is called for what it
 is now and has `.on(fn)` for each change: `api.events()`,
-`api.events.on(draw)`, `page.frontmatter.on(…)`. Files beside a browser module that are browser
+`api.events.on(draw)`, `pad.frontmatter.on(…)`. Files beside a browser module that are browser
 assets (scripts, styles, images, fonts) are served too.
 
 Something that covers the bottom of the window says how much in

@@ -83,7 +83,7 @@ function docsProject(config = '') {
 
 test('build: the pages the globs name, at their places; links between them relative; images beside them', async () => {
   const { dir, server, read } = docsProject()
-  const result = await server.build({ pages: ['docs/**/*.md', '!docs/notes/**'], out: 'site' })
+  const result = await server.build({ pads: ['docs/**/*.md', '!docs/notes/**'], out: 'site' })
   const files = (d: string): string[] =>
     fs
       .readdirSync(d, { withFileTypes: true })
@@ -123,7 +123,7 @@ test('build: the pages the globs name, at their places; links between them relat
 
 test('build: what is for writing is left out, what is for reading stays; the page is not live', async () => {
   const { dir, server, read } = docsProject()
-  await server.build({ pages: ['docs/*.md'], out: 'site' })
+  await server.build({ pads: ['docs/*.md'], out: 'site' })
   const guide = read('site/guide.html')
   assert.doesNotMatch(guide, /wp-form|wp-chat|wp-draft|Not for the site/, 'form, chat and draft left out')
   assert.match(guide, /wp-tabs/, 'tabs stay')
@@ -143,7 +143,7 @@ test('build: what is for writing is left out, what is for reading stays; the pag
 
 test("build: skip is the config's, or what is given; a folder the build didn't write is refused", async () => {
   const { dir, server, read } = docsProject(
-    `export default { build: { pages: ['docs/*.md'], skip: ['draft'], out: 'public' } }\n`,
+    `export default { build: { pads: ['docs/*.md'], skip: ['draft'], out: 'public' } }\n`,
   )
   await server.build()
   assert.match(read('public/guide.html'), /wp-form/, 'the config keeps forms')
@@ -154,7 +154,7 @@ test("build: skip is the config's, or what is given; a folder the build didn't w
   fs.writeFileSync(path.join(dir, 'mine', 'keep.txt'), 'mine')
   await assert.rejects(server.build({ out: 'mine' }), /files a build didn't write/)
   assert.ok(fs.existsSync(path.join(dir, 'mine', 'keep.txt')))
-  await assert.rejects(server.build({ pages: ['nothing/*.md'] }), /no markdown files match/)
+  await assert.rejects(server.build({ pads: ['nothing/*.md'] }), /no markdown files match/)
 })
 
 test("build: what plugins put in their slots is there, asked with no request; not a skipped plugin's", async () => {
@@ -167,7 +167,7 @@ test("build: what plugins put in their slots is there, asked with no request; no
       '',
     ].join('\n'),
   )
-  await server.build({ pages: ['docs/*.md'], out: 'site', skip: ['gone', 'form', 'chat', 'draft'] })
+  await server.build({ pads: ['docs/*.md'], out: 'site', skip: ['gone', 'form', 'chat', 'draft'] })
   const guide = read('site/guide.html')
   assert.match(guide, /<meta name="probe" content="build">/)
   assert.doesNotMatch(guide, /name="gone"/)
@@ -178,7 +178,7 @@ test("build: a sketch is a file under _/sandbox/, its @workpad/theme.css and its
   const sketch = ':::iframe[A sketch]\n<link rel="stylesheet" href="@workpad/theme.css">\n<p>hi</p>\n:::\n'
   fs.writeFileSync(path.join(dir, 'docs/README.md'), `# Top\n\n${sketch}`)
   fs.writeFileSync(path.join(dir, 'docs/api/forms.md'), `# Deeper\n\n${sketch}`)
-  await server.build({ pages: ['docs/README.md', 'docs/api/forms.md'], out: 'site' })
+  await server.build({ pads: ['docs/README.md', 'docs/api/forms.md'], out: 'site' })
   assert.match(read('site/_/theme.css'), /--bg: light-dark\(/)
   // each page's frame at its sketch's file, the file with the page's folder as its base
   const top = /<iframe src="(_\/sandbox\/[0-9a-f]+\.html)" sandbox=/.exec(read('site/index.html'))?.[1]

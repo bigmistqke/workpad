@@ -134,7 +134,7 @@ export function everyPage(start: (page: PageOf, signal: AbortSignal) => void): (
   return ({ projects }) => {
     const now = new Set<string>()
     for (const p of projects)
-      for (const page of p.pages) {
+      for (const page of p.pads) {
         const key = `${p.dir}\n${page}`
         now.add(key)
         if (taken.has(key)) continue
@@ -300,8 +300,8 @@ export function holdRemote(
             if (!data) continue
             if (event === 'event') onEvent(JSON.parse(data) as WpEvent)
             if (event === 'problem') {
-              const { page, error } = JSON.parse(data) as { page: string; error: string }
-              onProblem?.(page, error)
+              const { pad, error } = JSON.parse(data) as { pad: string; error: string }
+              onProblem?.(pad, error)
             }
           }
         })

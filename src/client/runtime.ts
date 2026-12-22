@@ -5,7 +5,7 @@
  * module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
  * to load, the page is its raw text: the server's HTML, replaced when it changes.
  */
-import type { ActionPlace, Api, PluginMount, Follower, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
+import type { ActionPlace, Api, PluginMount, Follower, Listener, PadHandle, RenderedPad, SlotName, StoredPad, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { trackDelivery } from './delivery'
@@ -31,7 +31,7 @@ import { url } from './base.ts'
 
 interface Handoff {
   id: string
-  kind: StoredPage['kind']
+  kind: StoredPad['kind']
   data: unknown
   /** the page module; null for raw text */
   client: string | null
@@ -39,7 +39,7 @@ interface Handoff {
   plugins: { name: string; client: string }[]
   /** the plugins' event types that, from the reader, go to an agent */
   handedOut?: string[]
-  /** the page's frontmatter (PageHandle.frontmatter) */
+  /** the page's frontmatter (PadHandle.frontmatter) */
   frontmatter: Record<string, unknown>
   /** false on a built page (`workpad build`): a file, no server behind it */
   live?: boolean
@@ -53,7 +53,7 @@ const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textCont
 const root = document.getElementById('wp-root')!
 const page = handoff.id
 const renderUrl = () => url(`/api/wp/render?pad=${encodeURIComponent(page)}`)
-const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
+const isDir = handoff.kind === 'pads' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
 // a module's path as the page names it: a built page's are relative to the page, which an import()
@@ -329,7 +329,7 @@ function slotFor(owner: string, name: SlotName, mount: (el: HTMLElement) => void
 }
 
 const api: Api = {
-  page,
+  pad: page,
   url,
   events: eventsValue,
   last: type => events.findLast(e => e.type === type),
@@ -414,7 +414,7 @@ let nextFrontmatter = frontmatter
 const dataValue = reactive(() => data)
 const frontmatterValue = reactive(() => frontmatter)
 const nothing = reactive((): unknown => undefined)
-const handle: PageHandle = {
+const handle: PadHandle = {
   settings: nothing,
   id: page,
   kind: handoff.kind,
@@ -426,12 +426,12 @@ const handle: PageHandle = {
     return () => changeListeners.delete(fn)
   },
   render: async () => {
-    const next = await getJson<RenderedPage>(renderUrl())
+    const next = await getJson<RenderedPad>(renderUrl())
     nextData = next.data ?? null
     nextFrontmatter = next.frontmatter ?? {}
     return next
   },
-  stored: () => getJson<StoredPage>(url(`/api/wp/pad?pad=${encodeURIComponent(page)}`)),
+  stored: () => getJson<StoredPad>(url(`/api/wp/pad?pad=${encodeURIComponent(page)}`)),
 }
 
 /** Did the page change since it was rendered here (its file's time, or it came to be)? Then say so. */
@@ -439,7 +439,7 @@ async function caughtUp() {
   let now: number | null
   try {
     now =
-      (await getJson<RenderedPage & { mtime: number | null }>(renderUrl()))
+      (await getJson<RenderedPad & { mtime: number | null }>(renderUrl()))
         .mtime ?? null
   } catch {
     now = null
@@ -528,7 +528,7 @@ const onLive: Record<string, (data: unknown) => void> = {
   // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told. A
   // quiet toast, as a task list's: the page's surface and its line, not the accent
   created: data => {
-    const { page: made, title } = data as { page: string; title: string }
+    const { pad: made, title } = data as { pad: string; title: string }
     api.toast(`New pad: ${title}`, {
       name: 'created',
       kind: 'quiet',
@@ -659,7 +659,7 @@ addEventListener('hashchange', () => scrollToAnchor(root))
  * A plugin's page handle: the page's, with its own settings, the page's frontmatter under `plugins:`
  * by its name, heard of only when they changed.
  */
-function handleFor(name: string): PageHandle {
+function handleFor(name: string): PadHandle {
   const own = () => {
     const plugins = frontmatter.plugins
     return plugins && typeof plugins === 'object' ? (plugins as Record<string, unknown>)[name] : undefined

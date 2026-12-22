@@ -158,7 +158,7 @@ async function flushBlocks(page: string) {
     const res = await fetch(url('/api/wp/blocks'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page, texts: batch.map(b => b.text) }),
+      body: JSON.stringify({ pad: page, texts: batch.map(b => b.text) }),
     })
     if (!res.ok) throw new Error(await res.text())
     const { html, islands, styles } = (await res.json()) as {

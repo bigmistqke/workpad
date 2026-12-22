@@ -10,7 +10,7 @@ file host.
 ```ts
 export default defineConfig({
   build: {
-    pages: ['docs/**/*.md', '!docs/notes/**'],    // which pages, as globs; ! leaves out
+    pads: ['docs/**/*.md', '!docs/notes/**'],     // which pads and files, as globs; ! leaves out
     skip: ['form', 'chat', 'comments', 'draft'],   // plugins or blocks left out (this is the default)
     out: 'site',                                   // where it goes (default: site)
   },

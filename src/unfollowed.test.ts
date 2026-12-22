@@ -54,7 +54,7 @@ function hold(query: string) {
           const block = buf.slice(0, end)
           buf = buf.slice(end + 2)
           const data = /^event: pads\ndata: (.*)$/m.exec(block)?.[1]
-          if (data) pages = (JSON.parse(data) as Unfollowed).projects.flatMap(p => p.pages).sort()
+          if (data) pages = (JSON.parse(data) as Unfollowed).projects.flatMap(p => p.pads).sort()
         }
       }
     })
@@ -72,7 +72,7 @@ test('a page no one follows is taken; it drops out while a listen follows it, an
   const u = hold('unfollowed=1&agent=lead')
   await told(u, ['notes/a', 'plan'])
   // held on each page it takes, so the page says someone listens
-  assert.deepEqual(await listeners('plan'), [{ page: 'plan', type: null, agent: 'lead', unfollowed: true }])
+  assert.deepEqual(await listeners('plan'), [{ pad: 'plan', type: null, agent: 'lead', unfollowed: true }])
   const own = hold('pad=plan&agent=owner')
   await told(u, ['notes/a'])
   assert.deepEqual(

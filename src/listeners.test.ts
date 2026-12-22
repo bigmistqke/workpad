@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRegistry, listenerOf } from './listeners.ts'
 
-const on = (page: string, agent: string | null = null, type: string | null = null) => ({ page, type, agent })
+const on = (page: string, agent: string | null = null, type: string | null = null) => ({ pad: page, type, agent })
 
 test('registry: holds listeners until removed, and lists those covering a page', () => {
   const r = createRegistry()

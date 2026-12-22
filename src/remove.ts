@@ -1,5 +1,5 @@
 /**
- * Takes a page off the live pages, archived or destroyed: `workpad archive` and `destroy`, and the API's POST /api/wp/remove.
+ * Takes a page off the live pages, archived or destroyed: `workpad archive` and `destroy`, and the API's POST /api/wp/archive and /destroy.
  *
  * Either way its file leaves the pages and its events leave the log (answers, chats, comments, what
  * was read, received and handled), so it lingers neither as a page nor in the log. Archived, the
@@ -20,7 +20,7 @@ export type Removal = 'archive' | 'destroy'
 
 /** What became of a removed page: whether it had a file, its archive (archived), how many events left the log. */
 export interface Removed {
-  page: string
+  pad: string
   how: Removal
   file: boolean
   archive: string | null
@@ -81,7 +81,7 @@ export async function removePage(
     })
     if (exists) fs.rmSync(file)
     // archived, the page keeps what its events named (the archive holds them)
-    return { page, how, file: exists, archive: done.file, events: done.events.length }
+    return { pad: page, how, file: exists, archive: done.file, events: done.events.length }
   }
   if (exists) fs.rmSync(file)
   const gone = pruneEvents(project.eventsFile, page)
@@ -94,5 +94,5 @@ export async function removePage(
     }
     if (loaded) await tellRemoved(project, loaded, gone, warn)
   }
-  return { page, how, file: exists, archive: null, events: gone.length }
+  return { pad: page, how, file: exists, archive: null, events: gone.length }
 }

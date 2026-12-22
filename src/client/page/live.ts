@@ -13,7 +13,7 @@
  * `WORKPAD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
  * session: `claude --resume <id>`).
  */
-import type { Api, Follower, Listener, PageHandle } from '../../define.ts'
+import type { Api, Follower, Listener, PadHandle } from '../../define.ts'
 import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
 import { notListening as said, reaches } from '../../status.ts'
 
@@ -42,10 +42,10 @@ function copyButton(id: string): HTMLButtonElement {
   return button
 }
 
-export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
+export function trackLive(root: HTMLElement, handle: PadHandle, api: Api) {
   const dot = root.querySelector<HTMLElement>('.wp-live')
   if (!dot) return
-  const hasAnswers = handle.kind === 'page' || handle.kind === 'file'
+  const hasAnswers = handle.kind === 'pad' || handle.kind === 'file'
   const show = () => {
     const live = document.documentElement.hasAttribute('data-wp-live')
     const listeners = hasAnswers ? whoListens(api.listeners()) : []

@@ -27,7 +27,7 @@ import {
   unseenVersions,
   firstAnchors,
 } from './status.ts'
-import type { AgentItem, EventAnchor, FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import type { AgentItem, EventAnchor, FormState, Listener, PadStatus, WpEvent } from './define.ts'
 import chatPlugin from '../plugins/chat/index.ts'
 import commentsPlugin from '../plugins/comments/index.ts'
 import { registerPlugins } from './chat-hooks.ts'
@@ -53,8 +53,8 @@ const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   data: {},
   ...(from ? { from } : {}),
 })
-const wait = (type: string | null): Listener => ({ page: 'p', type, agent: null })
-const everyPage = (type: string | null): Listener => ({ page: '', type, agent: 'lead' })
+const wait = (type: string | null): Listener => ({ pad: 'p', type, agent: null })
+const everyPage = (type: string | null): Listener => ({ pad: '', type, agent: 'lead' })
 
 /** `workpad settle` settling `forms`, by an agent, or (not counting) as the reader might append it. */
 const settle = (id: string, forms: string[], byAgent = true): WpEvent => ({
@@ -192,8 +192,8 @@ test('questionState gives the latest answer', () => {
   )
 })
 
-const page = (over: Partial<PageStatus>): PageStatus => ({
-  page: 'p',
+const page = (over: Partial<PadStatus>): PadStatus => ({
+  pad: 'p',
   title: 'p',
   badges: '',
   labels: [],
@@ -213,7 +213,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   ...over,
 })
 
-/** An event of the reader's as it waits for an agent (PageStatus.forAgent): `unreceived` or `unhandled`. */
+/** An event of the reader's as it waits for an agent (PadStatus.forAgent): `unreceived` or `unhandled`. */
 const waits = (e: WpEvent, state: 'unreceived' | 'unhandled' = 'unreceived'): AgentItem => ({
   id: e.id,
   kind: 'answer',
@@ -386,7 +386,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
       { id: 'notes', file: '/p/notes.md', title: 'Notes', asks: ['pick'] },
     ],
     events,
-    listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, agent: null }] : []),
+    listeners: page => (page === 'plan' ? [{ pad: 'plan', type: null, agent: null }] : []),
     forAgent: type => !type.includes(':'),
     forReader: new Map([['chat:message', []]]),
   })
@@ -505,7 +505,7 @@ test('projectStatus: a subscription covers the pages below it, and one on every 
     forReader: new Map(),
   })
   assert.deepEqual(
-    Object.fromEntries(s.pages.map(p => [p.page, p.subscribers.toSorted()])),
+    Object.fromEntries(s.pages.map(p => [p.pad, p.subscribers.toSorted()])),
     {
       design: ['all', 'lead'],
       'design/items': ['all', 'lead'],
@@ -547,8 +547,8 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
     data: {},
     ...extra,
   })
-  const all: Listener = { page: '', type: null, agent: null }
-  const other: Listener = { page: '', type: 'other', agent: null }
+  const all: Listener = { pad: '', type: null, agent: null }
+  const other: Listener = { pad: '', type: 'other', agent: null }
   const said = (e: WpEvent, listeners: Listener[], now = at) => {
     const d = deliveryOf(e, listeners, now)
     return `${d.state}: ${d.text}`
@@ -561,8 +561,8 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
     'a listen for another form takes none of it',
   )
   // a page its agent follows: only that agent's listen brings it there
-  const mine: Listener = { page: 'q', type: null, agent: 'job' }
-  const hold: Listener = { page: 'q', type: null, agent: 'coord', unfollowed: true }
+  const mine: Listener = { pad: 'q', type: null, agent: 'job' }
+  const hold: Listener = { pad: 'q', type: null, agent: 'coord', unfollowed: true }
   const job = { followers: ['job'], names: new Map([['job', 'Job']]) }
   assert.equal(`${deliveryOf(answer(), [mine], at, job).state}`, 'waiting')
   assert.equal(
@@ -593,10 +593,10 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
 })
 
 test("reaches: answers reach a page's agent when one that follows it listens there", () => {
-  const any: Listener = { page: '', type: null, agent: 'other' }
-  const typed: Listener = { page: 'q', type: 'pick', agent: 'job' }
-  const own: Listener = { page: 'q', type: null, agent: 'job' }
-  const hold: Listener = { page: 'q', type: null, agent: 'coord', unfollowed: true }
+  const any: Listener = { pad: '', type: null, agent: 'other' }
+  const typed: Listener = { pad: 'q', type: 'pick', agent: 'job' }
+  const own: Listener = { pad: 'q', type: null, agent: 'job' }
+  const hold: Listener = { pad: 'q', type: null, agent: 'coord', unfollowed: true }
   // nobody follows the page: anyone listening
   assert.equal(reaches([], []), false)
   assert.equal(reaches([hold], []), true)

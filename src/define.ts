@@ -61,11 +61,11 @@ export interface Config {
 
 export interface BuildConfig {
   /**
-   * Which pages, as globs from the project's folder; `!` leaves out: `['docs/**\/*.md', '!docs/notes/**']`.
+   * Which pads and files, as globs from the project's folder; `!` leaves out: `['docs/**\/*.md', '!docs/notes/**']`.
    * Each lands in `out` at its place below the folder they share (`docs/api/forms.md` →
    * `api/forms.html`); a README.md or index.md is its folder's index.html.
    */
-  pages?: string[]
+  pads?: string[]
   /** plugins or blocks left out of the site (default: form, chat, comments, draft) */
   skip?: string[]
   /** the folder the site goes to, from the project's folder (default: site) */
@@ -179,14 +179,14 @@ export interface Plugin {
    * markdown (`read.chatNames(page.body)`), so a plugin asks it without loading the markdown stack
    * itself; null adds nothing.
    */
-  end?(page: PageSource, read: MarkdownReading): string | null
+  end?(pad: PadSource, read: MarkdownReading): string | null
   /**
    * What is wrong on a page for this plugin beyond what its blocks report as they render: what a
    * render can't see, since it doesn't read the log (talk left over in the log from a block taken
    * off). `workpad check` asks it of every page it checks, and lists what it says with the page's
    * other problems, one sentence each, saying how to settle it.
    */
-  check?(page: CheckedPage): string[] | Promise<string[]>
+  check?(pad: CheckedPad): string[] | Promise<string[]>
   /**
    * The agent session the command line runs in, for a plugin that knows how its agent says so
    * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `workpad
@@ -199,12 +199,12 @@ export interface Plugin {
 }
 
 /** A page as `workpad check` hands it to a plugin's `check`. */
-export interface CheckedPage {
+export interface CheckedPad {
   /** its id */
   id: string
   /** its HTML as the server renders it */
   html: string
-  /** what the render hands the browser with it (PageHandle.data): its islands, by id, each `{ block, props }` */
+  /** what the render hands the browser with it (PadHandle.data): its islands, by id, each `{ block, props }` */
   data: unknown
   /** its events in the log, in order */
   events: WpEvent[]
@@ -294,7 +294,7 @@ export interface ChatContext {
 }
 
 /** The page a chat's message is on, as PluginChats.context gets it. */
-export interface ChatPage {
+export interface ChatPad {
   /** its id */
   id: string
   /** its events in the log, in order */
@@ -314,7 +314,7 @@ export interface PluginChats {
    * with the message (the line a channel brings, `workpad thread`, the archive); `show` is drawn in
    * the message, above its text. Null, or none: nothing more than its text.
    */
-  context?(about: WpEvent, message: WpEvent, page: ChatPage): ChatContext | null | undefined
+  context?(about: WpEvent, message: WpEvent, pad: ChatPad): ChatContext | null | undefined
   /**
    * The view params of the page's address a chat of the plugin's needs to be reachable, or none: a
    * task list's chat is drawn only in its window, so `{ dock: 'task:<id>' }`. Asked with a chat's
@@ -363,31 +363,31 @@ export interface PluginContext {
   /** hear what the server hears, as it happens (Change); gives the function that stops it. See RouteContext. */
   onChange(fn: (change: Change) => void): () => void
   /** a tab shows a page from now on: see RouteContext. Gives the function that says it no longer does. */
-  follow(page: string, options?: { dir?: boolean }): () => void
+  follow(pad: string, options?: { dir?: boolean }): () => void
 }
 
 /**
  * What the project's server heard, as `ctx.onChange` tells it: what the core's own live channel
  * (`/api/wp/live`) tells the tabs, before it picks the tabs each is for.
  *
- * - `change`: page `page` changed (made, written, deleted; a repository file `-/<path>` and its
- *   folder `-/<folder>`); without `page`, every page may have (the config loaded anew, a page's
- *   markdown source). `page: ''` is the list of pages at the top (the overview).
- * - `events`: the log grew, or an event in it was edited, on the pages in `pages` (a page's old
- *   address too, when it moved); without `pages`, on any page.
+ * - `change`: pad `pad` changed (made, written, deleted; a repository file `-/<path>` and its
+ *   folder `-/<folder>`); without `pad`, every pad may have (the config loaded anew, a page's
+ *   markdown source). `pad: ''` is the list of pads at the top (the overview).
+ * - `events`: the log grew, or an event in it was edited, on the pads in `pads` (a pad's old
+ *   address too, when it moved); without `pads`, on any pad.
  * - `listeners`: an agent started or stopped waiting, named itself, or came to follow a page or stopped.
  * - `style`: a stylesheet changed; `reload`: browser code changed.
  * - `files`: files beside the pages that are no pages changed (a framed .html, what it loads), by
  *   their addresses.
- * - `created`: `workpad new` made page `page`, titled `title`.
+ * - `created`: `workpad new` made pad `pad`, titled `title`.
  * - `elsewhere`: under a shared server, what waits in another project changed.
  */
 export type Change =
-  | { type: 'change'; page?: string }
-  | { type: 'events'; pages?: string[] }
+  | { type: 'change'; pad?: string }
+  | { type: 'events'; pads?: string[] }
   | { type: 'listeners' | 'style' | 'reload' | 'elsewhere' }
   | { type: 'files'; urls: string[] }
-  | { type: 'created'; page: string; title: string }
+  | { type: 'created'; pad: string; title: string }
 
 /**
  * The type of a body or query field, or a command option: `string`, `number`, `boolean` or
@@ -502,12 +502,12 @@ export interface RouteContext {
    */
   onChange(fn: (change: Change) => void): () => void
   /**
-   * Say a tab shows page `page` (with `dir`, the list of pages under it: `''` the overview), until
+   * Say a tab shows pad `pad` (with `dir`, the list of pads under it: `''` the overview), until
    * the function it gives is called. The server watches the page's file from then on, so its
    * changes reach `onChange`, and counts the tab: `workpad scroll` says how many tabs it reached,
    * and `workpad new` how many heard of the page it made.
    */
-  follow(page: string, options?: { dir?: boolean }): () => void
+  follow(pad: string, options?: { dir?: boolean }): () => void
 }
 
 /** `workpad <plugin> [sub] …` */
@@ -559,14 +559,14 @@ export interface CommandContext {
    * session a plugin names). `await ctx.wp.forms({ state: 'open' })`, `ctx.wp.hold(form, reason)`.
    */
   wp: Workpad
-  /** the id of a page given as its name or its file (`plan`, `.workpad/pages/plan.md`): `plan` */
-  page(page: string): string
-  /** the path of a page or file of the project, as the server serves it: `/plan` */
-  pagePath(page?: string): string
+  /** the id of a pad given as its name or its file (`plan`, `.workpad/pages/plan.md`): `plan` */
+  pad(pad: string): string
+  /** the path of a pad or file of the project, as the server serves it: `/plan` */
+  padPath(pad?: string): string
   /** a link that gives a browser the project's token, then goes to `path` */
   authLink(path: string): Promise<string>
-  /** what is open on each page (or on `page` and the pages below it), as `workpad status` reports it */
-  status(page?: string): Promise<PageStatus[]>
+  /** what is open on each pad (or on `pad` and the pads below it), as `workpad status` reports it */
+  status(pad?: string): Promise<PadStatus[]>
   /**
    * What the project's agents hear now, by its log and its config's roles (roles.ts): who hears a
    * page, and where a channel catches up from on it (`since`, for handOut's skipReceivedBefore;
@@ -574,7 +574,7 @@ export interface CommandContext {
    */
   hearing(): Promise<Hearing>
   /**
-   * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
+   * Hand the events on `pad` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
    * listen` does, for agent `agent`: the reader's and other agents', never its own (nor those of its
    * `aliases`); also those from before, each counted as received (by `agent`) from then on; a reader's
    * answer it received before and not handled again (`again`), another agent's message never twice.
@@ -582,7 +582,7 @@ export interface CommandContext {
    * For the log's other primitives, import `@bigmistqke/workpad/log`.
    */
   handOut(
-    filter: { page?: string | null; type?: string | null; exact?: boolean },
+    filter: { pad?: string | null; type?: string | null; exact?: boolean },
     onEvent: (event: WpEvent, again: boolean) => void,
     options?: {
       count?: number
@@ -605,11 +605,11 @@ export interface CommandContext {
     },
   ): Promise<number>
   /**
-   * Listen on `page` at the project's server as `agent`, as `workpad listen` does, for as
+   * Listen on `pad` at the project's server as `agent`, as `workpad listen` does, for as
    * long as the command runs: the page and `workpad status` show who listens. Any number listen on
    * a page; resolves once the server holds it. `signal` lets go of it (the session moved on).
    */
-  listen(page: string, options?: { agent?: string | null; signal?: AbortSignal }): Promise<void>
+  listen(pad: string, options?: { agent?: string | null; signal?: AbortSignal }): Promise<void>
   /**
    * Take the pages no one follows (`workpad listen --unfollowed`), as `agent`, until `signal`
    * aborts: listen on each, and hand the reader's answers there that no other agent received to
@@ -639,8 +639,8 @@ export interface CommandContext {
 }
 
 /** What is open on one page. */
-export interface PageStatus {
-  page: string
+export interface PadStatus {
+  pad: string
   /**
    * what the reader knows it by: its first heading as text, else its name. A badge in the heading
    * is not in it, another inline directive is its label: `# Deploy :badge[lost]{color=red}` is `Deploy`
@@ -773,15 +773,15 @@ export interface Rendered {
 }
 
 /** A render as the browser gets it: the core has turned its HTML into strings. */
-export interface RenderedPage extends Rendered {
+export interface RenderedPad extends Rendered {
   html: string
   head?: string
-  /** the page's frontmatter (see PageHandle.frontmatter) */
+  /** the page's frontmatter (see PadHandle.frontmatter) */
   frontmatter: Record<string, unknown>
 }
 
 /** A page as the core stores it: what is in the file, read as is. */
-export type StoredPage = PageSource | FileSource | FolderSource | PagesSource
+export type StoredPad = PadSource | FileSource | FolderSource | PadsSource
 
 interface StoredBase {
   /** "plan", "task/plan", "-/docs/guide.md" for a repository file, "" for the overview */
@@ -793,8 +793,8 @@ interface StoredBase {
 }
 
 /** A page: a markdown file in .workpad/pages/, or one in the repository. */
-export interface PageSource extends StoredBase {
-  kind: 'page'
+export interface PadSource extends StoredBase {
+  kind: 'pad'
   source: string
   /** `source` without its frontmatter: the page's content */
   body: string
@@ -830,13 +830,13 @@ export interface FirstAnchors {
   views?: { unread?: Record<string, string>; any?: Record<string, string> }
 }
 
-export interface IndexPage {
-  page: string
-  /** its title as text (PageStatus.title) */
+export interface IndexPad {
+  pad: string
+  /** its title as text (PadStatus.title) */
   title: string
   /** its title's badges as HTML, as the page draws them: the overview shows them after the title */
   badges: string
-  /** its labels (PageStatus.labels): a chip each on its card, and the overview's filter and columns by label */
+  /** its labels (PadStatus.labels): a chip each on its card, and the overview's filter and columns by label */
   labels: string[]
   url: string
   /** when its file last changed, in ms */
@@ -877,8 +877,8 @@ export interface IndexTaskList {
  * page, what was said last and when, what the reader hasn't read, and who hears its page.
  */
 export interface IndexChat {
-  page: string
-  /** its page's title as text (PageStatus.title) */
+  pad: string
+  /** its page's title as text (PadStatus.title) */
   title: string
   /** the chat's name (`page`: the page's own chat) */
   chat: string
@@ -895,22 +895,23 @@ export interface IndexChat {
   ts: number
   /** the agent's messages in it the reader hasn't read */
   unread: number
-  /** who hears its page (PageStatus.subscribers), each by the name they gave themselves, else their id */
+  /** who hears its page (PadStatus.subscribers), each by the name they gave themselves, else their id */
   hears: string[]
 }
 
 /** A project, as the shared server's index gives it (/api/wp/index, the overview). */
 export interface IndexProject {
-  entry: string
+  /** which server it is of: `root` (this server's own folders) or a remote's name */
+  server: string
   group: string
   name: string
   /** how the reader knows it: `develop`, `worktrees › cmux` */
   label: string
   dir: string
   base: string
-  /** its pages, the latest changed first */
-  pages: IndexPage[]
-  /** when one of its pages was last updated (IndexPage.updated); 0 without pages */
+  /** its pads, the latest changed first */
+  pads: IndexPad[]
+  /** when one of its pads was last updated (IndexPad.updated); 0 without pages */
   active: number
   /** its chats with messages, the latest active first: the overview's conversations */
   chats: IndexChat[]
@@ -934,10 +935,10 @@ export interface RemoteState {
 }
 
 /** The overview, or a folder of pages without an index.md. */
-export interface PagesSource extends StoredBase {
-  kind: 'pages'
+export interface PadsSource extends StoredBase {
+  kind: 'pads'
   /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages; `first`: the anchor of the first of them (FirstAnchors.any) */
-  pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null; firstView?: Record<string, string> }[]
+  pads: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null; firstView?: Record<string, string> }[]
   /**
    * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its root and remotes,
    * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the
@@ -993,24 +994,24 @@ export interface RenderContext {
    */
   workpadUrl?(name: string): string
   /**
-   * The address of a document of page `page`'s (BaseContext.sandboxUrl). Without it, the server's
+   * The address of a document of pad `pad`'s (BaseContext.sandboxUrl). Without it, the server's
    * `<base>/_/sandbox/<hash>.html` (src/pages/sandbox.ts); a build writes it beside its pages.
    */
-  sandboxUrl?(doc: string, page: string): string
-  /** under a shared server: the entry the project is in, and how the project is known in it (`worktrees › cmux`) */
-  entry?: { name: string; label?: string }
+  sandboxUrl?(doc: string, pad: string): string
+  /** under a shared server: the server the project is of (IndexProject.server), and how the project is known in it (`worktrees › cmux`) */
+  server?: { name: string; label?: string }
 }
 
 /**
  * The default export of a plugin's browser module (from `setup`): the page's root, the page, and its
  * api. It runs once per page load, and is never unmounted: going to another page loads a new one.
  */
-export type PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => void | Promise<void>
+export type PluginMount = (root: HTMLElement, pad: PadHandle, api: Api) => void | Promise<void>
 
 /** The page, in the browser. */
-export interface PageHandle {
+export interface PadHandle {
   id: string
-  kind: StoredPage['kind']
+  kind: StoredPad['kind']
   /**
    * false on a built page (`workpad build`): a file, with no server behind it, so no events, no
    * listeners and no updates; only what is for reading runs.
@@ -1036,9 +1037,9 @@ export interface PageHandle {
   /** called when the stored page changed; returns an unsubscribe */
   onChange(fn: () => void): () => void
   /** the server render, afresh */
-  render(): Promise<RenderedPage>
+  render(): Promise<RenderedPad>
   /** the page as stored, afresh */
-  stored(): Promise<StoredPage>
+  stored(): Promise<StoredPad>
 }
 
 // ---- events ------------------------------------------------------------------------------------
@@ -1108,8 +1109,8 @@ export interface WpEvent {
  * Any number listen on a page, and each hears everything there.
  */
 export interface Listener {
-  /** the page it listens on, with the pages below it; '' for every page */
-  page: string
+  /** the pad it listens on, with the pads below it; '' for every pad */
+  pad: string
   /** only this event type (a form's name), or null for all */
   type: string | null
   /** who listens: the agent's id (`--agent`, `WORKPAD_AGENT`, a plugin's session); null for an unnamed one */
@@ -1328,8 +1329,8 @@ export interface ChatHandle {
 
 /** What the core gives the page and every plugin in the browser. Framework-free: its changing values are Reactive. */
 export interface Api {
-  /** this page's id */
-  page: string
+  /** this pad's id */
+  pad: string
   /**
    * A path of the project's server as this page requests it: `url('/api/<plugin>/x')`. Under a shared
    * server the project is served below a path (`/develop`), so a plugin's client asks through this
@@ -1348,7 +1349,7 @@ export interface Api {
   /** what became of the reader's event: received by an agent, handled by the agent */
   marks: Marks
   /**
-   * What waits for the reader on this page (PageStatus.attention): worked out by the server and sent
+   * What waits for the reader on this page (PadStatus.attention): worked out by the server and sent
    * over the live channel, with what the reader did here since (an answer, a flag) taken off at once.
    */
   attention: Reactive<AttentionItem[]>
@@ -1363,7 +1364,7 @@ export interface Api {
    * Say which anchors of the attention list the page cannot place (a comment whose passage is gone):
    * they are dangling, an error for the agent to settle, so they wait for the reader nowhere on the
    * page (the bar's pills, ☰, the tab's title). Replaces what was said before; none: nothing is. The
-   * server leaves out what it can tell itself (a chat whose block is gone, PageStatus.dangling).
+   * server leaves out what it can tell itself (a chat whose block is gone, PadStatus.dangling).
    */
   dangling(anchors: readonly string[]): void
   /**
@@ -1623,8 +1624,8 @@ export interface Item {
 }
 
 interface BaseContext {
-  /** page id, e.g. "plan", or "-/docs/guide.md" for a repository file */
-  page: string
+  /** pad id, e.g. "plan", or "-/docs/guide.md" for a repository file */
+  pad: string
   /** absolute path of the markdown file, and its folder (resolve files next to the page with it) */
   file: string
   dir: string

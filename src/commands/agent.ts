@@ -8,7 +8,7 @@ import { lastTurnEnd } from '../turns.ts'
 import { backlogText } from '../agents.ts'
 import { channelOf, requestMove } from '../channel-moves.ts'
 import { timer } from '../timers.ts'
-import type { Listener, PageStatus } from '../define.ts'
+import type { Listener, PadStatus } from '../define.ts'
 import { pageNow, running } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -90,7 +90,7 @@ export default async function (c: Ctx): Promise<number | void> {
       for (const l of (await (await fetch(`${base}/api/wp/listeners`)).json()) as Listener[])
         if (l.agent) {
           seen.add(l.agent)
-          listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.page || 'every pad'])
+          listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.pad || 'every pad'])
         }
     if (!seen.size) {
       console.log('no agents in this project yet')
@@ -208,13 +208,13 @@ export default async function (c: Ctx): Promise<number | void> {
     // now, and those with something waiting it doesn't hear, so "your pages" isn't taken for every page
     const covers = async () => {
       if (!who) return ''
-      const pages = (await api('/api/wp/status')) as PageStatus[]
+      const pages = (await api('/api/wp/status')) as PadStatus[]
       const heard = await hearingIn(proj)
       const r = heard.role(who)
-      const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.page)
+      const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.pad)
       const others = pages
         .filter(p => !p.subscribers.includes(who) && (waitingOpen(p).length || answersFor(p, 'unreceived').length))
-        .map(p => p.page)
+        .map(p => p.pad)
       const what = !r
         ? 'the pads you made, showed, checked or listened on'
         : r.role === null

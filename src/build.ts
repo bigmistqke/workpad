@@ -54,12 +54,12 @@ export async function build(
   if (!cfg.pages) throw new Error('the config has no renderer for pads')
   const pages = cfg.pages
   const defined = <T>(...xs: (T | undefined)[]) => xs.find(x => x !== undefined)
-  const patterns = defined(options.pages, cfg.build.pages) ?? []
+  const patterns = defined(options.pads, cfg.build.pads) ?? []
   const skip = new Set(defined(options.skip, cfg.build.skip) ?? BUILD_SKIP)
   const outDir = path.resolve(project.dir, defined(options.out, cfg.build.out) ?? 'site')
   if (!patterns.length)
     throw new Error(
-      "nothing to build: name the pads, as globs from the project's folder (workpad build 'docs/**/*.md'), or set build.pages in the config",
+      "nothing to build: name the pads, as globs from the project's folder (workpad build 'docs/**/*.md'), or set build.pads in the config",
     )
   const warnings: string[] = []
 

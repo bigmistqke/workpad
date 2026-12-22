@@ -134,8 +134,8 @@ function patch(content: HTMLElement, html: string) {
  * draws it again when its events changed since. Of another page than the one it is on (`source`), it
  * has no chat, and its title links to it docked on its own page, where its chat is.
  */
-export function taskListWindow(api: Api, id: string, source: TaskSource = { page: api.page, events: api.events }) {
-  const own = source.page === api.page
+export function taskListWindow(api: Api, id: string, source: TaskSource = { page: api.pad, events: api.events }) {
+  const own = source.page === api.pad
   const win = document.createElement('section')
   win.className = 'wp-window wp-task-window'
   win.innerHTML =

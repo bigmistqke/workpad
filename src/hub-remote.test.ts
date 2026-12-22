@@ -26,15 +26,15 @@ after(() => {
 
 /** The other machine's project, as its server's /api/wp/index gives it. */
 const plan = (title: string): IndexProject => ({
-  entry: 'rg',
+  server: 'rg',
   group: 'develop',
   name: '',
   label: 'develop',
   dir: '/Users/puck/rg/develop',
   base: '/rg/develop',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title,
       badges: '',
       labels: [],
@@ -115,12 +115,12 @@ const tunnelPid = (): number | null => {
 
 test("the other machine's projects are in the index, under the entry, their links at the tunnel's port", async () => {
   const [p] = await until(index, x => x.length === 1)
-  assert.equal(p!.entry, 'mini')
+  assert.equal(p!.server, 'mini')
   assert.equal(p!.base, '/mini/rg/develop')
   assert.equal(p!.label, 'mini: develop')
   assert.equal(p!.dir, 'mini:/Users/puck/rg/develop')
   assert.equal(p!.url, `http://localhost:${port}/rg/develop/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${port}/rg/develop/plan`)
+  assert.equal(p!.pads[0]!.url, `http://localhost:${port}/rg/develop/plan`)
   assert.equal(p!.unreachable, undefined)
   assert.deepEqual(
     ((await (await fetch(`${base}/api/wp/index?entry=mini`)).json()) as IndexProject[]).map(x => x.base),
@@ -174,7 +174,7 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
 test('its index is read again when its stream tells of an event', async () => {
   remoteIndex = [plan('Plan, again')]
   for (const res of streams) res.write(`event: event\nid: 1\ndata: {}\n\n`)
-  await until(index, x => x[0]?.pages[0]?.title === 'Plan, again')
+  await until(index, x => x[0]?.pads[0]?.title === 'Plan, again')
 })
 
 test('a remote older than the relay takes: marked on the overview with why, until it runs a newer one', async () => {
@@ -183,7 +183,7 @@ test('a remote older than the relay takes: marked on the overview with why, unti
   for (const res of streams) res.destroy()
   const why = 'mini runs workpad 0.30.0, older than 0.31.0, which renamed page to pad in the API: update workpad there'
   const [p] = await until(index, x => x[0]?.unreachable === why)
-  assert.equal(p!.pages[0]!.title, 'Plan, again')
+  assert.equal(p!.pads[0]!.title, 'Plan, again')
   const page = await overview()
   assert.ok(page.includes(`mini: can’t reach (${why})`), 'the remote says why')
   assert.ok(page.includes(`data-wp-unreachable title="can&#39;t reach it now: ${why}"`) || page.includes(`data-wp-unreachable title="can't reach it now: ${why}"`))
@@ -197,7 +197,7 @@ test("while it can't be reached, the overview keeps its last index, marked, and 
   fs.rmSync(path.join(ssh.home, '.local/state/workpad/server.json'))
   process.kill(tunnelPid()!, 'SIGKILL')
   const [p] = await until(index, x => x[0]?.unreachable?.includes('no workpad server runs on mini') ?? false)
-  assert.equal(p!.pages[0]!.title, 'Plan, again')
+  assert.equal(p!.pads[0]!.title, 'Plan, again')
   const page = await overview()
   assert.ok(page.includes('mini: can’t reach'))
   assert.match(page, /data-wp-unreachable title="can&#39;t reach it now: no workpad server runs on mini|data-wp-unreachable title="can't reach it now: no workpad server runs on mini/)
