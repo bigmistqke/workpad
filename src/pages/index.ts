@@ -14,7 +14,7 @@ import {
   createRender,
   createTitleBadges,
 } from './render.ts'
-import { chatNames, pageAsks, type Island, type PageAsks } from './markdown.ts'
+import { chatNames, pageAsks, type BlockContextAdds, type Island, type PageAsks } from './markdown.ts'
 import { versionsOf } from '../set.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { MarkdownReading, Plugin, TextLink } from '../define.ts'
@@ -30,6 +30,8 @@ export interface PagesOptions {
   links?: ((ctx: { dir: string }) => TextLink[])[]
   /** the plugins that compose themselves around blocks (Plugin.compose), by name */
   composers?: Map<string, NonNullable<Plugin['compose']>>
+  /** what the plugins add to every block's context (Plugin.context), by name */
+  context?: BlockContextAdds
   /** what the plugins add at the end of a page (Plugin.end), in plugin order */
   ends?: ((page: PageSource, read: MarkdownReading) => string | null)[]
 }
@@ -79,7 +81,7 @@ export interface Pages {
 export function createPages(options: PagesOptions): Pages {
   const resolved = resolveBlocks(options.blocks)
   const blocks = () => resolved
-  const render = createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers)
+  const render = createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers, options.context)
   // a page with what the plugins add at its end (Plugin.end), as if written there
   const ended = (page: PageSource): PageSource => {
     const added = (options.ends ?? []).map(end => end(page, { chatNames })).filter(Boolean)
@@ -88,8 +90,8 @@ export function createPages(options: PagesOptions): Pages {
   return {
     render: (page, ctx) => render(page.kind === 'page' ? ended(page) : page, ctx),
     message: createMessageRender(blocks, options.links ?? []),
-    agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
-    blocks: createBlocksRender(blocks, options.links ?? [], options.composers),
+    agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers, options.context),
+    blocks: createBlocksRender(blocks, options.links ?? [], options.composers, options.context),
     docs: createDocs(blocks),
     titleBadges: createTitleBadges(blocks),
     asks: page => {

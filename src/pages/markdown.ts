@@ -735,6 +735,9 @@ export function actionSource(
   return found
 }
 
+/** What the plugins add to every block's context (Plugin.context), by name. */
+export type BlockContextAdds = Map<string, (ctx: any, ...args: any[]) => unknown>
+
 export interface RenderOptions {
   page: string
   file: string
@@ -760,6 +763,8 @@ export interface RenderOptions {
   message?: boolean
   /** the plugins that compose themselves around blocks (Plugin.compose), by name: a block names them in `compose` */
   composers?: Map<string, NonNullable<Plugin['compose']>>
+  /** what the plugins add to every block's context (Plugin.context), by name */
+  context?: BlockContextAdds
   /**
    * An agent's message, rendered as a page in the chat `name` (BaseContext.chat): its headings get
    * no ids (the page's own would clash), its islands' ids start with `prefix`, and its unnamed forms
@@ -818,7 +823,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, sandboxUrl, versions }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, context, chat, prefix, workpadUrl, sandboxUrl, versions }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -918,6 +923,8 @@ export async function renderMarkdown(
    * nothing (left out of a build), and not one that says what's wrong with it instead.
    */
   async function run(block: ResolvedBlock, ctx: any, fallback: () => Promise<Html | string>): Promise<Html> {
+    // the plugins' additions (Plugin.context), each called with this block's context
+    for (const [name, add] of context ?? []) ctx[name] = (...args: unknown[]) => add(ctx, ...args)
     let out = await output(block, ctx, fallback)
     const attrs: Record<string, string> = ctx.attrs ?? {}
     const names = String(attrs.compose ?? '')

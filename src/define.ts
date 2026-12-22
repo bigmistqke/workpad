@@ -140,6 +140,14 @@ export interface Plugin {
    * What it reads of the block's attributes (the window's `title`) its docs say.
    */
   compose?(ctx: ComposeContext): string | Html | Promise<string | Html>
+  /**
+   * What it adds to every block's context, by name: `{ task: (ctx, page, id) => … }` is
+   * `ctx.task(page, id)` in any plugin's block, called with that block's context first. So a plugin
+   * offers other plugins' blocks what its own blocks draw, without them importing it. A name the
+   * core's context has, or another plugin's, fails the config. Its type is the plugin's to declare,
+   * by augmenting `DirectiveContext` and `FenceContext`.
+   */
+  context?: Record<string, (ctx: ServerContext, ...args: any[]) => unknown>
   setup?(ctx: PluginContext): PluginHooks | Promise<PluginHooks>
   /** by subcommand: `''` is `workpad <name>` itself, `stop` is `workpad <name> stop` */
   commands?: Record<string, Command>
