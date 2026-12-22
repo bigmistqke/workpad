@@ -65,7 +65,7 @@ export default async function (c: Ctx): Promise<number | void> {
     rewrite(proj.eventsFile, e => (e.type === NAME && e.by === me ? null : e))
     if (opts.clear) console.log(`${me} has no name now`)
     else {
-      appendEvent(proj.eventsFile, { page: '', type: NAME, data: { name: arg } }, 'cli', me)
+      appendEvent(proj.eventsFile, { pad: '', type: NAME, data: { name: arg } }, 'cli', me)
       console.log(`${me} is ${arg} now`)
     }
     return
@@ -82,7 +82,7 @@ export default async function (c: Ctx): Promise<number | void> {
     for (const e of subscriptions(events))
       subscribed.set(e.by!, [
         ...(subscribed.get(e.by!) ?? []),
-        e.data?.unfollowed ? 'the pads no one follows (through its channel)' : e.page || 'every pad',
+        e.data?.unfollowed ? 'the pads no one follows (through its channel)' : e.pad || 'every pad',
       ])
     const listening = new Map<string, string[]>()
     const base = await running(proj)
@@ -132,15 +132,15 @@ export default async function (c: Ctx): Promise<number | void> {
     if (!mine.length && (pagesGiven.length || !role)) throw new Error(`${arg} is subscribed to no pad here`)
     const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
     for (const page of pages)
-      if (!mine.some(e => e.page === page))
+      if (!mine.some(e => e.pad === page))
         throw new Error(
-          `${arg} isn't subscribed to ${page}: its pads are ${mine.map(e => e.page || 'every pad').join(', ')}`,
+          `${arg} isn't subscribed to ${page}: its pads are ${mine.map(e => e.pad || 'every pad').join(', ')}`,
         )
     if (pages.length)
       for (const page of pages)
-        appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent, page } }, 'cli', me)
-    else appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent } }, 'cli', me)
-    const off = pages.length ? pages : [...new Set(mine.map(e => e.page || 'every pad'))]
+        appendEvent(proj.eventsFile, { pad: '', type: UNSUBSCRIBE, data: { agent, pad: page } }, 'cli', me)
+    else appendEvent(proj.eventsFile, { pad: '', type: UNSUBSCRIBE, data: { agent } }, 'cli', me)
+    const off = pages.length ? pages : [...new Set(mine.map(e => e.pad || 'every pad'))]
     if (off.length) console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pads: ${off.join(', ')}`}`)
     // its role goes with all of them: it hears nothing more here until its next ping
     if (!pages.length && role) console.log(`${arg} has no role now${role.role ? ` (was ${role.role})` : ''}`)
@@ -213,7 +213,7 @@ export default async function (c: Ctx): Promise<number | void> {
       const r = heard.role(who)
       const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.pad)
       const others = pages
-        .filter(p => !p.subscribers.includes(who) && (waitingOpen(p).length || answersFor(p, 'unreceived').length))
+        .filter(p => !p.subscribers.includes(who) && (waitingOpen(p).length || answersFor(p, 'not-received').length))
         .map(p => p.pad)
       const what = !r
         ? 'the pads you made, showed, checked or listened on'

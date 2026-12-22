@@ -6,7 +6,7 @@ press is an event of its own, handed to the agent as an answer is.
 
     :action[Investigate]{name=investigate call=c-8812}
 
-A press appends `{ id, ts, page, type, action, data, at }` to the events log:
+A press appends `{ id, ts, pad, type, action, data, at }` to the events log:
 `type` is the action's `name`, `action` the button's label, and `data` every
 other attribute, as strings: `{ "call": "c-8812" }`. That data is how the agent
 knows which item it is about. `at` is where on the pad it was pressed, as the

@@ -35,7 +35,7 @@ test('check: a chat nothing on the page shows any more, until it is back or prun
   say('pick', 'two')
   say('notes', 'one')
   // the chat at the bottom of every page is on it too
-  say('page', 'one')
+  say('pad', 'one')
   const shown = proj.run(['check', 'q'])
   assert.equal(shown.status, 0, shown.stdout)
 

@@ -16,7 +16,7 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
   // an answer from the reader, waiting to be received
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'a1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
+    JSON.stringify({ id: 'a1', ts: new Date().toISOString(), pad: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
   const help = async (...args: string[]) => {
     const r = await proj.call(...args)

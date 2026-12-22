@@ -65,7 +65,7 @@ import { destinationOf } from './destination.ts'
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
 
 /** The chat the page itself has at its foot (plugins/chat): on every page, though no markdown names it. */
-const PAGE_CHAT = 'page'
+const PAGE_CHAT = 'pad'
 
 /**
  * The chats with messages that nothing on the page shows any more (dangling): a chat the page's
@@ -307,7 +307,7 @@ export function deliveryOf(
     }
   return nobody
     ? { state: 'unfollowed', text: `not received: ${why} — it waits until an agent listens` }
-    : { state: 'waiting', text: 'not received yet' }
+    : { state: 'not-received', text: 'not received yet' }
 }
 
 /** What deliveryOf takes besides the event, who listens and the time. */
@@ -444,26 +444,26 @@ export const awaiting = (p: Pick<PadStatus, 'open' | 'passed' | 'unread'>): numb
 /**
  * Where the first of what waits for the reader is on a page, as the anchor a link goes to
  * (`form:<name>`, `message:<id>`, `comment:<thread id>`): `question` for the overview's questions
- * pill (the first open question), `unreceived` for the pill of answers no agent received (the first
+ * pill (the first open question), `notReceived` for the pill of answers no agent received (the first
  * one's own anchor), `unread` for the unread pill: the first unread message's own anchor in the attention list (its type's, EventSpec.anchor).
  * The open questions are in the page's order (its forms, then those asked in its chats' messages);
  * the messages are in the log's order, for the server doesn't know where the page draws them. `any`
- * is `question`, else `unread`, else `unreceived`: where the page as a whole sends the reader.
+ * is `question`, else `unread`, else `notReceived`: where the page as a whole sends the reader.
  */
 export function firstAnchors(
   p: Pick<PadStatus, 'open' | 'passed' | 'unread' | 'forAgent' | 'attention'>,
 ): FirstAnchors {
   const open = waitingOpen(p)[0]
   const question = open ? `form:${open}` : null
-  const unreceived = answersFor(p, 'unreceived')[0]?.anchor ?? null
+  const notReceived = answersFor(p, 'not-received')[0]?.anchor ?? null
   const first = p.unread[0]
   const item = first ? p.attention.find(i => i.id === first.id) : undefined
   const unread = first ? (item?.anchor ?? `message:${first.id}`) : null
-  const any = question ?? unread ?? unreceived
+  const any = question ?? unread ?? notReceived
   const unreadView = item?.view
   return {
     question,
-    unreceived,
+    notReceived,
     unread,
     any,
     ...(unreadView ? { views: { unread: unreadView, ...(any === unread ? { any: unreadView } : {}) } } : {}),
@@ -535,8 +535,8 @@ export function subscriptions(events: WpEvent[]): WpEvent[] {
   for (const e of events) {
     if (e.type === SUBSCRIBE && e.by) live.push(e)
     else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string') {
-      const { agent, page } = e.data as { agent: string; page?: string }
-      live = live.filter(s => s.by !== agent || (page !== undefined && s.page !== page))
+      const { agent, pad: page } = e.data as { agent: string; pad?: string }
+      live = live.filter(s => s.by !== agent || (page !== undefined && s.pad !== page))
     }
   }
   return live
@@ -748,7 +748,7 @@ function answerAnchor(e: WpEvent, anchors?: StatusInput['anchors']): string {
 /**
  * What waits for an agent on a page, as one list (PadStatus.forAgent), the mirror of `attentionOf`:
  * the reader's events of a type handed to an agent (`forAgent`) that no agent handled (`handled`),
- * each `unreceived` or, once an agent has it (`received`), `unhandled`; then the chats whose latest
+ * each `not-received` or, once an agent has it (`received`), `unhandled`; then the chats whose latest
  * message (isMessage, the reader's side's test) is the reader's, each by that message. `events`
  * are the page's.
  */
@@ -767,7 +767,7 @@ export function forAgentOf(
     .map(e => ({
       id: e.id,
       kind: 'answer' as const,
-      state: received.has(e.id) ? ('unhandled' as const) : ('unreceived' as const),
+      state: received.has(e.id) ? ('unhandled' as const) : ('not-received' as const),
       type: e.type,
       anchor: answerAnchor(e, anchors),
       since: e.ts,
@@ -818,10 +818,10 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
   const hears = hearing(events, roles)
   const last = new Map<string, string>()
   for (const e of events) {
-    let list = byPage.get(e.page)
-    if (!list) byPage.set(e.page, (list = []))
+    let list = byPage.get(e.pad)
+    if (!list) byPage.set(e.pad, (list = []))
     list.push(e)
-    if (fromReader(e)) last.set(e.page, e.ts)
+    if (fromReader(e)) last.set(e.pad, e.ts)
   }
   return {
     received,
@@ -882,7 +882,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
  */
 export function statusLines(p: PadStatus, file: string, { waiting = true } = {}): string[] {
   const lines: string[] = []
-  const unreceived = answersFor(p, 'unreceived')
+  const unreceived = answersFor(p, 'not-received')
   if (unreceived.length)
     lines.push(
       `${unreceived.length} answer${unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(unreceived.map(e => e.type))].join(', ')})`,
@@ -935,7 +935,7 @@ export function replyTo(e: WpEvent): string | null {
   if (!fromReader(e)) return null
   const chat = replyChat(e)
   if (!chat) return null
-  const append = `workpad append --pad ${e.page} --type ${CHAT_MESSAGE} --data '${JSON.stringify({ chat })}' --text-file -`
+  const append = `workpad append --pad ${e.pad} --type ${CHAT_MESSAGE} --data '${JSON.stringify({ chat })}' --text-file -`
   if (e.type === CHAT_MESSAGE) return `a chat message wants a reply in its chat: ${append}`
   // the core calls such an event a comment: the reader's remark, with a thread (its chat) of its own
   return `a comment wants a reply in its thread: ${append}`
@@ -964,7 +964,7 @@ export const isAgentMessage = (e: WpEvent): boolean =>
  * (`replaces`) left out.
  */
 export function agentMessagesIn(events: WpEvent[], page: string, chat: string): WpEvent[] {
-  const own = events.filter(e => e.page === page && isAgentMessage(e) && e.data.chat === chat)
+  const own = events.filter(e => e.pad === page && isAgentMessage(e) && e.data.chat === chat)
   const replaced = new Set(
     own
       .map(e => e.data.replaces)

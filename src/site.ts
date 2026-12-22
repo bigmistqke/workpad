@@ -195,7 +195,7 @@ export function servedSite(
   function pages(events: WpEvent[]): PadsSource['pads'] {
     const own = pagesIn(project.pagesDir)
     if (!files()) return own
-    const named = new Set(events.flatMap(e => (isRepoId(e.page) && /\.(md|markdown)$/i.test(e.page) ? [e.page] : [])))
+    const named = new Set(events.flatMap(e => (isRepoId(e.pad) && /\.(md|markdown)$/i.test(e.pad) ? [e.pad] : [])))
     const documents = [...named].flatMap(id => {
       const file = inside(project.dir, id.slice(2))
       const stat = file ? fs.statSync(file, { throwIfNoEntry: false }) : undefined

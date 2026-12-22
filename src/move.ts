@@ -57,8 +57,8 @@ export function movePage(
   if (fs.existsSync(target)) throw new Error(`there is a pad ${to} already: nothing was moved`)
   fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.renameSync(source, target)
-  const event = appendEvent(proj.eventsFile, { page: to, type: MOVED, data: { from } }, 'cli', by)
-  const on = read(proj.eventsFile).events.filter(e => e.page === to)
+  const event = appendEvent(proj.eventsFile, { pad: to, type: MOVED, data: { from } }, 'cli', by)
+  const on = read(proj.eventsFile).events.filter(e => e.pad === to)
   const chats = new Set(on.filter(e => e.type === CHAT_MESSAGE && typeof e.data?.chat === 'string').map(e => e.data.chat))
   return {
     from,

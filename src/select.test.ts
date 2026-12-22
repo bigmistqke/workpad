@@ -210,9 +210,9 @@ test('remove over many blocks: one write, answers judged for the set, a dry run 
   const log = path.join(p.dir, '.workpad', 'events.ndjson')
   try {
     fs.writeFileSync(p.file, FORMS)
-    appendEvent(log, { page: 'plan', type: 'start-mr', data: { x: 'a' } })
-    appendEvent(log, { page: 'plan', type: 'start-docker', data: { x: 'b' } })
-    appendEvent(log, { page: 'plan', type: 'start-docker', data: { x: 'c' } })
+    appendEvent(log, { pad: 'plan', type: 'start-mr', data: { x: 'a' } })
+    appendEvent(log, { pad: 'plan', type: 'start-docker', data: { x: 'b' } })
+    appendEvent(log, { pad: 'plan', type: 'start-docker', data: { x: 'c' } })
 
     const dry = await p.run(['remove', 'plan', 'form[name^=start-]', '--dry-run'])
     assert.equal(dry.status, 0, dry.stderr)

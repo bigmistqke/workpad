@@ -64,7 +64,7 @@ test(
       JSON.stringify({
         id: 'm0',
         ts: new Date(Date.now() - 1000).toISOString(),
-        page: 'p',
+        pad: 'p',
         type: 'chat:message',
         data: { chat: 'notes', text: 'A word from the agent.' },
         from: 'cli',

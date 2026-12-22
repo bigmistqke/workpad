@@ -135,7 +135,7 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
+    body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
   })
   await until('the wait to exit', () => wait.exitCode != null)
   assert.equal(JSON.parse(wait.output()).data.x, 'A')
@@ -186,7 +186,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
     http.createServer((req, res) => {
       if (req.url.startsWith('/api/wp/health')) {
         res.setHeader('content-type', 'application/json')
-        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ entry: 'rg', dir, base: '/a' }] }))
+        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ server: 'rg', dir, base: '/a' }] }))
       }
       if (req.url === '/api/wp/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
@@ -244,7 +244,7 @@ test('a listen without --pad in a project of an entry listens on every page of t
     fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
+      body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x } }),
     })
   const listeners = async (job: string) =>
     (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?pad=plan`)).json()) as {
@@ -355,7 +355,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
     await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
+      body: JSON.stringify({ pad: 'plan', type: 'notes:new', data: { text: 'here' } }),
     })
     return listen.output().trim()
   })
@@ -372,7 +372,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
       await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
+        body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x } }),
       })
     ).json()) as { id: string }
   const listeners = async (job: string) =>

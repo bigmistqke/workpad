@@ -44,7 +44,7 @@ test('workpad agent: who you are, one name each that replaces the last, everyone
   proj.run(['agent', 'name', 'lead'], as('s2'))
   const names = () => proj.events().filter(e => e.type === 'workpad:name')
   assert.deepEqual(
-    names().map(e => [e.by, e.data.name, e.page]),
+    names().map(e => [e.by, e.data.name, e.pad]),
     [
       ['s1', 'reviewer', ''],
       ['s2', 'lead', ''],

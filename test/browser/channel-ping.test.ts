@@ -37,7 +37,7 @@ test(
     answer(proj.dir, 'mine', 'a1')
     const note = await until('the answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
     assert.equal(note.content, 'mine: form q: "Pears" (id a1; `workpad thread a1` shows it with its question)')
-    assert.deepEqual(note.meta, { page: 'mine', id: 'a1', type: 'q' })
+    assert.deepEqual(note.meta, { pad: 'mine', id: 'a1', type: 'q' })
     await until("another session's answer too", () => pushed(ch).find(m => m.meta.id === 'b1'))
     await until('received as it is sent', () =>
       proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1'),

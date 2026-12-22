@@ -6,7 +6,7 @@ several). Each comment comes to you as an event on the pad, like a form
 answer:
 
 ```json
-{"id":"…","page":"plan","type":"comments:new","data":{"quote":"the selected text","before":"…","after":"…","block":3,"text":"their comment"}}
+{"id":"…","pad":"plan","type":"comments:new","data":{"quote":"the selected text","before":"…","after":"…","block":3,"text":"their comment"}}
 ```
 
 On lines that say where they are from, `data.at` says it too: in a

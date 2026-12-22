@@ -106,7 +106,7 @@ const onMini = async (type: string, data: Record<string, unknown>, action: strin
     await fetch(`http://127.0.0.1:${miniPort}/develop/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'workpad-dev', type, data, action }),
+      body: JSON.stringify({ pad: 'workpad-dev', type, data, action }),
     })
   ).json()) as WpEvent
 
@@ -314,7 +314,7 @@ test('the relay: one stream per remote project with its token, events of followe
   const asked = await onMini('chat:message', { chat: 'talk', text: 'from the mini' })
   for (const l of [a, b]) {
     const got = await until('the event relayed', () => l.got.find(g => g.event === 'event' && g.data.id === asked.id))
-    assert.equal(got.data.page, 'mini:develop/workpad-dev')
+    assert.equal(got.data.pad, 'mini:develop/workpad-dev')
     assert.equal(got.data.data.text, 'from the mini')
     assert.equal(got.data.project, undefined)
   }
@@ -354,7 +354,7 @@ test('a remote older than the relay takes is refused: the overview says why, and
   assert.match(refused, why)
   // its group on the overview: each project marked, with why
   const listed = await until('its projects marked', async () => {
-    const all = (await (await fetch(`${hubAt}/api/wp/index?entry=old`)).json()) as IndexProject[]
+    const all = (await (await fetch(`${hubAt}/api/wp/index?server=old`)).json()) as IndexProject[]
     return all.length && all.every(p => why.test(p.unreachable ?? '')) ? all : null
   })
   assert.equal(listed.length, 1)
@@ -395,14 +395,14 @@ test("a session follows a remote's page on its channel, and replies, handles and
   const taken = await cli('s1', 'listen', '--channel', '--pad', 'mini:develop/workpad-dev')
   assert.equal(taken.status, 0, taken.stderr)
   assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(pad workpad-dev of mini: develop, relayed by the shared server\)/)
-  assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 's1' && e.page === 'mini:develop/workpad-dev'))
+  assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 's1' && e.pad === 'mini:develop/workpad-dev'))
 
   // the reader's message on the mini reaches the session, named as the remote's page
   const streams = miniStreams.length
   await until('the relay follows the mini', () => miniStreams.length > streams && miniOpen.get('/develop/api/wp/stream') === 1)
   const asked = await onMini('chat:message', { chat: 'talk', text: 'hello from the mini' })
   const got = await until('pushed', () => ch.pushed().find(m => m.meta.id === asked.id))
-  assert.equal(got.meta.page, 'mini:develop/workpad-dev')
+  assert.equal(got.meta.pad, 'mini:develop/workpad-dev')
   assert.equal(got.meta.type, 'chat:message')
   assert.match(got.content, /^mini:develop\/workpad-dev: chat talk: "hello from the mini" \(id \S+; on a remote's pad: `workpad thread \S+ --pad mini:develop\/workpad-dev`/)
 
@@ -413,13 +413,13 @@ test("a session follows a remote's page on its channel, and replies, handles and
   const written = logOf(miniDir).find(e => e.id === replyId)!
   assert.equal(written.by, 's1')
   assert.equal(written.from, 'cli')
-  assert.equal(written.page, 'workpad-dev')
+  assert.equal(written.pad, 'workpad-dev')
   assert.equal(written.data.text, 'a reply from the laptop')
   // the remote's route takes the token only
   const bare = await fetch(`http://127.0.0.1:${miniPort}/develop/api/wp/append`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'workpad-dev', type: 'chat:message', data: { chat: 'talk', text: 'x' }, agent: 'me' }),
+    body: JSON.stringify({ pad: 'workpad-dev', type: 'chat:message', data: { chat: 'talk', text: 'x' }, agent: 'me' }),
   })
   assert.equal(bare.status, 403)
 

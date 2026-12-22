@@ -39,7 +39,7 @@ test('send: the message is in the chat at once, its birth written once', { timeo
   })
   assert.deepEqual(at, [{ text: 'listen here', sending: true }])
   await page.evaluate(() => (window as unknown as { sent: Promise<unknown> }).sent)
-  const log = proj.events().filter(e => e.page === 'p' && e.type.startsWith('chat:') && e.data.chat === 'note-1')
+  const log = proj.events().filter(e => e.pad === 'p' && e.type.startsWith('chat:') && e.data.chat === 'note-1')
   assert.deepEqual(
     log.map(e => [e.type, e.data.text ?? e.data.source]),
     [

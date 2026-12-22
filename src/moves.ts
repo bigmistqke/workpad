@@ -27,7 +27,7 @@ const UNSUBSCRIBE = 'workpad:unsubscribe'
 
 /** Is `e` a page's move, from an id to another? */
 const isMove = (e: WpEvent): e is WpEvent & { data: { from: string } } =>
-  e.type === MOVED && typeof e.data?.from === 'string' && !!e.data.from && !!e.page && e.data.from !== e.page
+  e.type === MOVED && typeof e.data?.from === 'string' && !!e.data.from && !!e.pad && e.data.from !== e.pad
 
 /**
  * The events with each page as it is now: an event's page followed through the moves after it in
@@ -44,10 +44,10 @@ export function followMoves(events: WpEvent[]): WpEvent[] {
   const at = (id: string) => now.get(id) ?? id
   for (let i = out.length - 1; i >= 0; i--) {
     const e = out[i]!
-    const page = at(e.page)
-    const unsub = e.type === UNSUBSCRIBE && typeof e.data?.page === 'string' ? at(e.data.page) : null
-    if (page !== e.page || (unsub !== null && unsub !== e.data.page))
-      out[i] = { ...e, page, ...(unsub !== null ? { data: { ...e.data, page: unsub } } : {}) }
+    const page = at(e.pad)
+    const unsub = e.type === UNSUBSCRIBE && typeof e.data?.pad === 'string' ? at(e.data.pad) : null
+    if (page !== e.pad || (unsub !== null && unsub !== e.data.pad))
+      out[i] = { ...e, pad: page, ...(unsub !== null ? { data: { ...e.data, pad: unsub } } : {}) }
     // before this move, its old id was the page that ends up where its new id does
     if (isMove(e)) now.set(e.data.from, page)
   }
@@ -61,7 +61,7 @@ export function followMoves(events: WpEvent[]): WpEvent[] {
  */
 export function movedTo(events: WpEvent[], id: string): string | null {
   const last = events.findLast(e => isMove(e) && e.data.from === id)
-  return last && last.page !== id ? last.page : null
+  return last && last.pad !== id ? last.pad : null
 }
 
 /**
@@ -75,4 +75,4 @@ export function currentId(events: WpEvent[], id: string, exists: (id: string) =>
 }
 
 /** A filter's page after `e`: the new id when `e` moved the page it names, else the same. */
-export const afterMove = (e: WpEvent, page: string): string => (isMove(e) && e.data.from === page ? e.page : page)
+export const afterMove = (e: WpEvent, page: string): string => (isMove(e) && e.data.from === page ? e.pad : page)

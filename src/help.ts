@@ -407,7 +407,7 @@ with that --pad. Only with --channel, in a project the shared server serves.`,
                          channel hands it out, and it is no reply ("quiet": true in its data).
                          Not with --settles: a reply that decides a question is news
 
-  workpad append --pad plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+  workpad append --pad plan --type chat:message --data '{"chat":"pad"}' --text-file - <<'EOF'
   It's **done**: see [the logger question](#form:logger).
   EOF
 

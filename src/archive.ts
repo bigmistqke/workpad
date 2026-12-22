@@ -110,7 +110,7 @@ export async function archivePage(options: {
 }): Promise<{ file: string; events: WpEvent[]; raw: WpEvent[] }> {
   const { wp, eventsFile, page, source, plugins, at = new Date() } = options
   const file = archiveFile(wp, page, at)
-  const events = readEvents(eventsFile).filter(e => e.page === page)
+  const events = readEvents(eventsFile).filter(e => e.pad === page)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, await archived({ page, source, events, plugins, at }))
   return { file, ...pruneWithRaw(eventsFile, page) }

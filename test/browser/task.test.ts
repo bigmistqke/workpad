@@ -340,14 +340,14 @@ test(
     const events = path.join(root, 'jobs/goldens/.workpad/events.ndjson')
     appendEvent(
       events,
-      { page: 'goldens', type: 'task:update', data: { id: 'build', note: 'building the stack', state: 'running' } },
+      { pad: 'goldens', type: 'task:update', data: { id: 'build', note: 'building the stack', state: 'running' } },
       'cli',
       'agent-build',
     )
     appendEvent(
       events,
       {
-        page: 'goldens',
+        pad: 'goldens',
         type: 'task:update',
         data: {
           id: 'probe',
@@ -413,7 +413,7 @@ test(
     appendEvent(
       events,
       {
-        page: 'goldens',
+        pad: 'goldens',
         type: 'task:update',
         data: { id: 'probe', n: 1413, total: 1413, note: 'all', state: 'done' },
       },
@@ -422,7 +422,7 @@ test(
     )
     appendEvent(
       events,
-      { page: 'goldens', type: 'task:update', data: { id: 'build', note: 'built', state: 'done' } },
+      { pad: 'goldens', type: 'task:update', data: { id: 'build', note: 'built', state: 'done' } },
       'cli',
       'agent-build',
     )
@@ -432,7 +432,7 @@ test(
     // three running: said together on one line, as the page's corner card says them (state.ts together):
     // a bar of all their steps across the row, how many, the newest; folded, its chevron at the end
     for (const id of ['lint', 'docs', 'deploy']) {
-      appendEvent(events, { page: 'goldens', type: 'task:update', data: { id, note: id, state: 'running' } }, 'cli', `agent-${id}`)
+      appendEvent(events, { pad: 'goldens', type: 'task:update', data: { id, note: id, state: 'running' } }, 'cli', `agent-${id}`)
       await new Promise(r => setTimeout(r, 5))
     }
     await tab.reload()
@@ -478,7 +478,7 @@ test(
     // a live update writes the row anew and keeps it unfolded
     appendEvent(
       events,
-      { page: 'goldens', type: 'task:update', data: { id: 'lint', n: 1, total: 4, note: 'lint', state: 'running' } },
+      { pad: 'goldens', type: 'task:update', data: { id: 'lint', n: 1, total: 4, note: 'lint', state: 'running' } },
       'cli',
       'agent-lint',
     )

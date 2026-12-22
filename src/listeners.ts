@@ -153,7 +153,7 @@ export function heldStream(
 }
 
 /**
- * Hold a listen of the shared server's (/api/wp/listen?entry, ?unfollowed) open as an event
+ * Hold a listen of the shared server's (/api/wp/listen?server, ?unfollowed) open as an event
  * stream (with a ping, so nothing between closes it as idle). `send` writes an event on it; `onEnd`
  * runs once, when the agent goes or `end` is called.
  */

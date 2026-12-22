@@ -22,7 +22,7 @@ export default async function (c: Ctx): Promise<number | void> {
       `${target} is a file of the repository, not a pad: ${cmd} is for the pads in ${relFile(proj.pagesDir)}`,
     )
   // nothing to remove: said before anything else
-  if (!fs.existsSync(path.join(proj.pagesDir, `${id}.md`)) && !readEvents(proj.eventsFile).some(e => e.page === id)) {
+  if (!fs.existsSync(path.join(proj.pagesDir, `${id}.md`)) && !readEvents(proj.eventsFile).some(e => e.pad === id)) {
     console.error(`workpad: there is no pad ${id}, nor events of it`)
     exit(1)
   }

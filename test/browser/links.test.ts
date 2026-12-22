@@ -32,7 +32,7 @@ test(
     const proj = await project({
       pages: {
         decisions: DECISIONS,
-        plan: `# Plan\n\nSee [the docker question](decisions.md#form:docker-mr), [why](decisions#details:why-not-podman) and [the page's chat](decisions.md#chat:page).\n`,
+        plan: `# Plan\n\nSee [the docker question](decisions.md#form:docker-mr), [why](decisions#details:why-not-podman) and [the page's chat](decisions.md#chat:pad).\n`,
         broken: `# Broken\n\nSee [the docker question](decisions.md#form:whiteboard-docker-mr), [gone](nowhere.md#form:x), [out](https://example.com/a#b) and [here](#broken).\n`,
       },
     })
@@ -122,7 +122,7 @@ test('anchors: a selector lists only the blocks that fit; --json is one object p
       '#chat:notes',
       '#form:docker-later',
       '#chat:docker-later',
-      '#chat:page',
+      '#chat:pad',
     ],
   )
   assert.deepEqual(all[2], { anchor: '#form:docker-mr', type: 'form', name: 'docker-mr', label: 'docker-mr', attrs: { name: 'docker-mr' } })

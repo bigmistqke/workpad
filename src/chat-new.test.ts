@@ -16,7 +16,7 @@ import { padsFolder } from '../test/fixture.ts'
 const births = (file: string) =>
   readEvents(file)
     .filter(e => e.type === CHAT_NEW)
-    .map(e => [e.page, e.data.chat, e.data.source, e.from])
+    .map(e => [e.pad, e.data.chat, e.data.source, e.from])
 
 test('chatNew: once per chat on a page, whatever asks again; a log written anew is read again', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-chat-new-'))
@@ -30,14 +30,14 @@ test('chatNew: once per chat on a page, whatever asks again; a log written anew 
     ['q', 'a', 'task', 'cli'],
   ])
   // the log rewritten without p's: written again
-  rewrite(file, e => (e.page === 'p' ? null : e))
+  rewrite(file, e => (e.pad === 'p' ? null : e))
   assert.equal(chatNew(file, 'p', ['a'], 'document').length, 1)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test("chatSources: each chat's source, by its first chat:new", () => {
   const ev = (chat: string, source: string) =>
-    ({ id: chat + source, ts: '', page: 'p', type: CHAT_NEW, action: null, data: { chat, source } }) as const
+    ({ id: chat + source, ts: '', pad: 'p', type: CHAT_NEW, action: null, data: { chat, source } }) as const
   assert.deepEqual(
     [...chatSources([ev('a', 'document'), ev('b', 'task'), ev('a', 'task')])],
     [
@@ -70,7 +70,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
     born().toSorted(),
     [
       ['notes', 'document'],
-      ['page', 'document'],
+      ['pad', 'document'],
       ['pick', 'document'],
     ],
     "the chat block, the form's chat and the page's own, each once",
@@ -92,7 +92,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
     [
       ['more', 'document'],
       ['notes', 'document'],
-      ['page', 'document'],
+      ['pad', 'document'],
       ['pick', 'document'],
     ],
   )

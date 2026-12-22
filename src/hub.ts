@@ -13,7 +13,7 @@
  *                      live like any project's overview
  *   /<folder>/…        a project, as its own server serves it at / (createServer with a base), by its folder's name
  *   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
- *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=root: the root's, not the remotes'),
+ *   /api/wp/index every project's pages and what is open on them, as JSON (?server=root: the root's, not the remotes'),
  *                      for a page's menu of what waits elsewhere
  *   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
  *   /api/wp/projects, …/pads, …/forms, …/chats, …/subscriptions, …/agents
@@ -21,11 +21,11 @@
  *                      project's path (`project`): every open form of the machine in one ask
  *   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
  *                      project; projects that appear meanwhile are followed too
- *   /api/wp/listen?entry=<name>[&as=<who>]
+ *   /api/wp/listen?server=<name>[&as=<who>]
  *                      a listen over the whole root, for as long as the connection is open: held on
  *                      every page of its projects, also those that appear meanwhile; its stream is
  *                      told the root's projects (listeners.ts). Any number run
- *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
+ *   /api/wp/listen?unfollowed[&server=<name>][&agent=<who>]
  *                      a listen on the pages no one follows, across every project (or the root's):
  *                      held on each, and told them (`event: pads`) as they change (listeners.ts)
  *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
@@ -422,15 +422,16 @@ export function createHub({
           pid: process.pid,
           version,
           ...(solo ? { dir: solo.dir, base: '' } : { dir, overview: overview!.dir }),
-          projects: list(),
+          // each project with the server (the root, or a remote) that names it
+          projects: list().map(({ entry, ...p }) => ({ server: entry, ...p })),
         })
       }
       if (p === '/api/wp/index') {
-        const entry = url.searchParams.get('entry')
+        const server = url.searchParams.get('server')
         return sendJson(
           res,
           200,
-          (await index()).filter(x => !entry || x.server === entry),
+          (await index()).filter(x => !server || x.server === server),
         )
       }
       if (!solo && p === '/api/wp/shutdown' && req.method === 'POST') {
@@ -460,7 +461,7 @@ export function createHub({
       if (p === '/api/wp/listen' && crossSite(req, origins))
         return sendJson(res, 403, { error: 'refused: sent from a page of another site' })
       if (p === '/api/wp/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
-      if (p === '/api/wp/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
+      if (p === '/api/wp/listen' && url.searchParams.has('server')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
       const what = /^\/api\/wp\/(\w+)$/.exec(p)?.[1]
       if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
@@ -528,7 +529,7 @@ export function createHub({
    * told the entry's projects, at once and whenever they change. The command itself reads their logs.
    */
   function listenEntry(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
-    const entry = q.get('entry')!
+    const entry = q.get('server')!
     const mine = () => [...served.values()].filter(s => s.entry === entry)
     const el: EntryListen = { entry, listener: listenerOf(q), held: new Map(), tell: () => {} }
     for (const s of mine()) hold(s, el)
@@ -552,7 +553,7 @@ export function createHub({
   function listenUnfollowed(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
     let telling = false
     const ul: UnfollowedListen = {
-      entry: q.get('entry'),
+      entry: q.get('server'),
       listener: listenerOf(q),
       held: new Map(),
       pages: new Map(),

@@ -297,7 +297,7 @@ test('set --replace: one text inside one block, refused unless it is there exact
 
 test('the answers a change loses: forms and chats gone by name, with what the log holds of them', () => {
   const ev = (type: string, data: Record<string, unknown> = {}, from?: 'cli') =>
-    ({ id: `${type}-${JSON.stringify(data)}-${from}`, ts: '', page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+    ({ id: `${type}-${JSON.stringify(data)}-${from}`, ts: '', pad: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
   const events = [
     ev('pick', { x: 'a' }),
     ev('chat:message', { chat: 'pick', text: 'why' }),
@@ -361,9 +361,9 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
     assert.match(twice.stderr, /#grid:tools has the text to replace 6 times/)
 
     // the form has an answer and a chat message: removing it says so, and writes nothing
-    appendEvent(log, { page: 'plan', type: 'pick', data: { x: 'a' } })
-    appendEvent(log, { page: 'plan', type: 'chat:message', data: { chat: 'pick', text: 'why a?' } })
-    appendEvent(log, { page: 'plan', type: 'chat:message', data: { chat: 'page', text: 'other talk' } })
+    appendEvent(log, { pad: 'plan', type: 'pick', data: { x: 'a' } })
+    appendEvent(log, { pad: 'plan', type: 'chat:message', data: { chat: 'pick', text: 'why a?' } })
+    appendEvent(log, { pad: 'plan', type: 'chat:message', data: { chat: 'pad', text: 'other talk' } })
     const before = fs.readFileSync(p.file, 'utf8')
     const refused = p.run(['remove', 'plan', 'form:pick'])
     assert.equal(refused.status, 1)
@@ -407,11 +407,11 @@ test("workpad append --pad: a page's path from the pages folder is that page; a 
   try {
     fs.mkdirSync(path.join(p.dir, '.workpad', 'pads', 'design'))
     fs.writeFileSync(path.join(p.dir, '.workpad', 'pads', 'design', 'docking.md'), '# Docking\n')
-    const data = ['--type', 'chat:message', '--data', '{"chat":"page","text":"hi"}']
+    const data = ['--type', 'chat:message', '--data', '{"chat":"pad","text":"hi"}']
     const ok = p.run(['append', '--pad', 'design/docking.md', ...data])
     assert.equal(ok.status, 0, ok.stderr)
     const log = fs.readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
-    assert.equal(JSON.parse(log).page, 'design/docking')
+    assert.equal(JSON.parse(log).pad, 'design/docking')
     const missing = p.run(['append', '--pad', 'design/dockin', ...data])
     assert.equal(missing.status, 1)
     assert.match(missing.stderr, /no pad design\/dockin .*nearest: design\/docking/)

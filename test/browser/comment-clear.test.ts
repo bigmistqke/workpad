@@ -30,7 +30,7 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   await badge.waitFor()
 
   // the page's chat docked, above the bar
-  await page.locator('.wp-chat-window[data-chat=page] [data-wp-dock]').click()
+  await page.locator('.wp-chat-window[data-chat=pad] [data-wp-dock]').click()
   await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
 
   const check = async (what: string) => {

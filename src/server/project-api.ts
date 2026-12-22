@@ -240,8 +240,8 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     const created = !fs.existsSync(file)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, markdown)
-    if (created && by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === by))
-      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', by)
+    if (created && by && !subscriptions(readEvents(project.eventsFile)).some(e => e.pad === name && e.by === by))
+      appendEvent(project.eventsFile, { pad: name, type: SUBSCRIBE, data: { own: true } }, 'cli', by)
     return { pad: name, file, url: pageUrl(base, name), created }
   }
 
@@ -308,16 +308,16 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
   }
 
   /**
-   * POST /api/wp/append: { page, type, data, agent, session? } → the event as appended, as `workpad
+   * POST /api/wp/append: { pad, type, data, agent, session? } → the event as appended, as `workpad
    * append` writes it: the agent's (`from: cli`, by `agent`), so it reads as the agent's on the page
    * and a wait of the agent's leaves it out. For an agent whose commands don't run on this machine
    * (another machine's shared server relaying its reply, remote-relay.ts). Only on a page that exists.
    */
   async function agentAppend(body: Record<string, unknown>, by: string | null) {
-    const { page, type, session } = body
+    const { pad: page, type, session } = body
     if (!by) throw failure('agent: who writes it', 400)
     if (typeof page !== 'string' || !page || isRepoId(page) || page.startsWith('_/'))
-      throw failure('page: a pad id', 400)
+      throw failure('pad: a pad id', 400)
     if (typeof type !== 'string' || !type) throw failure('event type required', 400)
     const data = (typeof body.data === 'object' && body.data !== null && !Array.isArray(body.data) ? body.data : {}) as Record<
       string,
@@ -327,14 +327,14 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     if (!fs.existsSync(path.join(project.pagesDir, `${id}.md`))) throw failure(`no pad ${page}`, 404)
     const refused = refusal(type, data, (await config()).requires)
     if (refused) throw failure(refused, 400)
-    return appendEvent(project.eventsFile, { page: id, type, data }, 'cli', by, typeof session === 'string' ? session : null)
+    return appendEvent(project.eventsFile, { pad: id, type, data }, 'cli', by, typeof session === 'string' ? session : null)
   }
 
   function scroll(id: string, to: string) {
     // in the log, so a tab that isn't connected now (a server restarting, a background tab whose
     // browser holds its timers) still scrolls there once it is back; a page loaded later doesn't
     // (see the runtime)
-    appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
+    appendEvent(project.eventsFile, { pad: id, type: SCROLL, data: { to } }, 'cli')
     return { tabs: deps.tabsOn(id) }
   }
 

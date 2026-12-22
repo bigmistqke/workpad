@@ -325,7 +325,7 @@ docks its steps in a window, with the task list's chat under them.
 2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
    A planned task list shows nowhere until its first log or tick. To show
    it in a pad's text as well (a job's Tasks section), write
-   `::task{id=<id> page=<pad>}`: its window, live; never a `::::timeline`
+   `::task{id=<id> pad=<pad>}`: its window, live; never a `::::timeline`
    copy of its steps.
 3. **Move it as you go, never at the end.** A `task log` line the moment
    you start each step, and every few minutes in a long one; one tick per
@@ -415,18 +415,18 @@ Leave "Reviewed and merged" to me.
 
 ### Chats
 
-Every pad ends with a chat, `page`, for what is about none of its
+Every pad ends with a chat, `pad`, for what is about none of its
 questions; for talk about one part, put `:::chat{name=…}` in its section.
 A chat's size is its `height`, as CSS means it: none (or `auto`) grows
 with its messages, the pad scrolling them, `height=stretch` fills the
 view, a length (`24rem`, `60vh`) is that box. A pad that is one conversation ends with
-`::chat{name=page height=stretch}`. Not `expand` or `fill`: they are gone.
+`::chat{name=pad height=stretch}`. Not `expand` or `fill`: they are gone.
 Reply with your markdown on standard input, never inside `--data` (shell
 quoting breaks on quotes, backticks and `$`); for a long one, build it in a
 small script file:
 
 ```sh
-workpad append --pad <file> --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+workpad append --pad <file> --type chat:message --data '{"chat":"pad"}' --text-file - <<'EOF'
 Your reply, in **markdown**: `code`, "quotes" and $ are safe here.
 EOF
 ```

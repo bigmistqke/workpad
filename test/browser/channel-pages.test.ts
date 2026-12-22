@@ -26,11 +26,11 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --pad <pad>`/)
   // the past on their page: another session's message, which a third one received; one no one
   // received; and the reader's answer, still waiting
-  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"pad","text":"old"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
   proj.run(['listen', '--wait', '--pad', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
-  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"unread"}'], {
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"pad","text":"unread"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
   const old = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'old')!
@@ -147,7 +147,7 @@ for (const via of ['show', 'check'])
       // followed already: a second time adds nothing, and nothing comes twice, over the channel's next rounds
       assert.match(proj.run([via, 'written'], { env }).stderr, /^you follow written; your channel brings/)
       assert.equal(
-        proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === 'written' && e.by === 's1').length,
+        proj.events().filter(e => e.type === 'workpad:subscribe' && e.pad === 'written' && e.by === 's1').length,
         1,
       )
       await still(ROUND + 1000)

@@ -63,7 +63,7 @@ wp task tick progress migrate "Copy customers, products, addresses" --reflection
 EOF
 wp task log progress migrate "orders: 61% of 92 M rows" --eta 2h >/dev/null
 reader >/dev/null <<'EOF'
-{"page":"progress","type":"chat:message","data":{"chat":"task-migrate","text":"Does the copy slow the shop down at the 14:00 peak?"}}
+{"pad":"progress","type":"chat:message","data":{"chat":"task-migrate","text":"Does the copy slow the shop down at the 14:00 peak?"}}
 EOF
 say progress task-migrate <<'EOF'
 No: it reads from the replica, and the shop reads from the primary. The replica's lag stays under a second.
@@ -81,7 +81,7 @@ Logging 100,000 lines on my laptop:
 | OpenTelemetry | 95,000 |
 EOF
 cleanup=$(reader <<'EOF'
-{"page":"ask","type":"cleanup","action":"A follow-up","data":{}}
+{"pad":"ask","type":"cleanup","action":"A follow-up","data":{}}
 EOF
 )
 wp handled "$cleanup" >/dev/null
@@ -89,7 +89,7 @@ wp handled "$cleanup" >/dev/null
 # ---- discuss: a talk with a status line, a form in a message, a comment on a passage
 
 reader >/dev/null <<'EOF'
-{"page":"discuss","type":"chat:message","data":{"chat":"merging","text":"Merging lines sounds risky for checklists. What if both devices reorder the same list?"}}
+{"pad":"discuss","type":"chat:message","data":{"chat":"merging","text":"Merging lines sounds risky for checklists. What if both devices reorder the same list?"}}
 EOF
 say discuss merging --quiet <<'EOF'
 Ran a line merge on last month's 31 conflicts.
@@ -113,7 +113,7 @@ say discuss others <<'EOF'
 **Dropbox** keeps both: "Note (conflicted copy)".
 EOF
 comment=$(reader <<'EOF'
-{"page":"discuss","type":"comments:new","data":{"quote":"all from people who edit on two devices within a minute","before":"31 of 120,000 syncs last month, ","after":".","block":-1,"text":"Is that 31 people, or a few people many times?"}}
+{"pad":"discuss","type":"comments:new","data":{"quote":"all from people who edit on two devices within a minute","before":"31 of 120,000 syncs last month, ","after":".","block":-1,"text":"Is that 31 people, or a few people many times?"}}
 EOF
 )
 say discuss "comment-$comment" <<'EOF'
@@ -123,7 +123,7 @@ EOF
 # ---- review: a comment on a line of the diff, answered in its thread
 
 line=$(reader <<'EOF'
-{"page":"review","type":"comments:new","data":{"quote":"keyGenerator: req => req.get('x-api-key') ?? req.ip,","before":"","after":"","block":-1,"at":"src/upload.ts:11","text":"Behind the load balancer `req.ip` is always the balancer. Without a key, every client shares one limit."}}
+{"pad":"review","type":"comments:new","data":{"quote":"keyGenerator: req => req.get('x-api-key') ?? req.ip,","before":"","after":"","block":-1,"at":"src/upload.ts:11","text":"Behind the load balancer `req.ip` is always the balancer. Without a key, every client shares one limit."}}
 EOF
 )
 say review "comment-$line" <<'EOF'
@@ -133,7 +133,7 @@ EOF
 # ---- act: an action pressed and handled
 
 pressed=$(reader <<'EOF'
-{"page":"act","type":"investigate","action":"Investigate","data":{"alert":"a-311"}}
+{"pad":"act","type":"investigate","action":"Investigate","data":{"alert":"a-311"}}
 EOF
 )
 wp handled "$pressed" >/dev/null

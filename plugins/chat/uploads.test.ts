@@ -93,12 +93,12 @@ test("an agent is handed a message's pictures with their paths on disk; the text
   const b = storeUpload(wp, JPEG)
   const text = `look ![](/rg/develop${a.url}) and ![x](${b.url})\n\n![](${a.url}) again, ![](https://example.com/c.png)`
   assert.deepEqual(imagePaths(text, wp), [a.path, b.path])
-  const e = { id: '1', page: 'p', type: 'chat:message', ts: '', data: { chat: 'page', text } } as unknown as WpEvent
+  const e = { id: '1', pad: 'p', type: 'chat:message', ts: '', data: { chat: 'pad', text } } as unknown as WpEvent
   const handed = withImagePaths(e, wp)
   assert.equal(handed.data.text, `${text}\n\nimages: ${a.path}, ${b.path}`)
   assert.equal(e.data.text, text, 'the event itself unchanged')
   // none kept: the event as it is
-  const plain = { ...e, data: { chat: 'page', text: 'no pictures ![](x.png)' } } as WpEvent
+  const plain = { ...e, data: { chat: 'pad', text: 'no pictures ![](x.png)' } } as WpEvent
   assert.equal(withImagePaths(plain, wp), plain)
 })
 

@@ -1,7 +1,7 @@
 // Migration steps: their order, the record, what each part changes (and only that), the dry run,
-// the copy and the write, and what refuses a project with steps left. Workpad's own steps are its
-// real ones (src/migrations.ts), step 1 the move of pages/ to pads/; a test that adds one puts it
-// after them, for as long as it runs.
+// the copy and the write, and what refuses a project with steps left. The steps are the real ones:
+// workpad's own (src/migrations.ts: pages/ to pads/, then the log says pad), the chat's and the
+// task's; a test that adds one puts it after them, for as long as it runs.
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import '../test/servers.ts'
+import { newestVersions } from '../test/fixture.ts'
 import { run } from './cli.ts'
 import { project as projectAt } from './config.ts'
 import { PAGES_TOMBSTONE, migrations, machineMigrations } from './migrations.ts'
@@ -26,7 +27,9 @@ import {
   write,
   type Owner,
 } from './migrate.ts'
-import { newest, readRecord, renameAttribute, step, writeRecord, type MachineStep, type Step } from './steps.ts'
+import { newest, readRecord, step, writeRecord, type MachineStep, type Step } from './steps.ts'
+import { migrations as chatMigrations } from '../plugins/chat/index.ts'
+import { migrations as taskMigrations } from '../plugins/task/index.ts'
 import { serveProject } from './serve.ts'
 import { versionsOf } from './set.ts'
 import type { WpEvent } from './define.ts'
@@ -53,9 +56,9 @@ const temp = (name: string) => {
 }
 
 const ev = (id: string, page: string, type: string, data: Record<string, unknown> = {}): WpEvent =>
-  ({ id, ts: '2026-12-22T10:00:00.000Z', page, type, action: null, data }) as WpEvent
+  ({ id, ts: '2026-12-22T10:00:00.000Z', page, type, action: null, data }) as unknown as WpEvent
 
-/** A project as the rename's step finds one: pads in pages/, events naming their page, a gone record. */
+/** A project as the rename's steps find one: pads in pages/, events naming their page, a gone record. */
 function oldProject() {
   const dir = temp('project')
   const wp = path.join(dir, '.workpad')
@@ -75,48 +78,24 @@ function oldProject() {
   // a picture a chat keeps: bytes, not text
   fs.writeFileSync(path.join(wp, 'chat', 'pic.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]))
   const chatVersion = versionsOf(plan).find(v => v?.startsWith('chat:page@'))!
+  // the chat at the bottom of every pad, which no pad's text holds, seen with its title as 0.30 wrote it
+  const endChat = versionsOf('::chat[Questions or remarks about this page]{name=page}')[0]!
   const events = [
     ev('e1', 'plan', 'chat:message', { chat: 'page', text: 'hi' }),
     ev('e2', 'plan', 'chat:message', { chat: 'other', text: 'yo' }),
     ev('e3', 'plan', 'workpad:flag', { ids: [chatVersion, 'e1'], flag: 'seen' }),
-    ev('e4', 'plan', 'old:drop'),
+    ev('e4', '', 'workpad:unsubscribe', { agent: 'a', page: 'plan' }),
+    ev('e5', 'notes/a', 'workpad:flag', { ids: [endChat], flag: 'seen' }),
   ]
   fs.writeFileSync(path.join(wp, 'events.ndjson'), events.map(e => JSON.stringify(e)).join('\n') + '\n')
   return { dir, wp, project: projectAt(dir)!, chatVersion }
 }
 
-/**
- * The steps of the rename: workpad's own step 1 as it is (the folder), then as the migration-util pad
- * sketches them its step 2 (the log's field, here a gone record and an event dropped), the chat's
- * and the task's. Step 2 goes once src/migrations.ts has its own.
- */
+/** The steps of the rename: workpad's own (the folder, then the log), the chat's and the task's. */
 const renameOwners = (): Owner[] => [
-  {
-    name: 'workpad',
-    steps: [
-      ...migrations,
-      step(2, 'the log says pad', {
-        files: {
-          'archive/.gone/*.json': ({ page, ...record }: { page: string }) => (page ? { ...record, pad: page } : record),
-        },
-        events: {
-          'old:drop': () => null,
-        },
-      }),
-    ],
-  },
-  {
-    name: 'chat',
-    steps: [
-      step(1, "the pad's own chat is pad", {
-        after: { workpad: 1 },
-        events: { 'chat:message': e => (e.data.chat === 'page' ? { ...e, data: { ...e.data, chat: 'pad' } } : e) },
-        blocks: { chat: b => (b.attrs.name === 'page' ? { ...b, attrs: { ...b.attrs, name: 'pad' } } : b) },
-        links: { '#chat:page': '#chat:pad' },
-      }),
-    ],
-  },
-  { name: 'task', steps: [step(1, '::task{page=} is pad=', { after: { workpad: 1 }, blocks: { task: b => renameAttribute(b, 'page', 'pad') } })] },
+  { name: 'workpad', steps: migrations },
+  { name: 'chat', steps: chatMigrations },
+  { name: 'task', steps: taskMigrations },
 ]
 
 test('the record: none is every owner at 0; written and read back; one that is no record is refused', () => {
@@ -195,10 +174,19 @@ test('a dry run says what each step would change and writes nothing; --write cop
   const said = describe(planned)
   assert.match(said, /^This project is at workpad 0, chat 0, task 0; this workpad's steps reach workpad 2, chat 1, task 1\./)
   assert.match(said, /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\n/)
-  assert.match(said, /workpad 2 +the log says pad\n  edit +\.workpad\/archive\/\.gone\/gone\.json\n  events +1 in the log: old:drop/)
-  assert.match(said, /chat 1 +the pad's own chat is pad \(after workpad 1\)\n  events +1 in the log, 1 in 1 gone record: chat:message\n  blocks +::chat in 1 pad, 1 archived\n  flags +1 seen flag carried to the rewritten blocks\n  links +#chat:page → #chat:pad in 1 pad/)
+  assert.match(
+    said,
+    /workpad 2 +the log says pad\n  edit +\.workpad\/archive\/\.gone\/gone\.json\n  events +5 in the log, 1 in 1 gone record: every event\n  events +1 in the log: workpad:unsubscribe\n/,
+  )
+  assert.match(said, /chat 1 +the pad's own chat is pad \(after workpad 2\)\n  events +1 in the log, 1 in 1 gone record: chat:message\n  events +1 in the log: workpad:flag\n  blocks +::chat in 1 pad, 1 archived\n  flags +1 seen flag carried to the rewritten blocks\n  links +#chat:page → #chat:pad in 1 pad/)
   assert.match(said, /task 1 +::task\{page=\} is pad= \(after workpad 1\)\n  blocks +::task in 1 pad/)
-  assert.match(describe(planned, { diff: true }), /^-::chat\{name=page\}\n\+::chat\{name=pad\}$/m)
+  // --diff: the move in one line, a moved pad's lines against its text where it was
+  const diff = describe(planned, { diff: true })
+  assert.match(diff, /^moved \.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)$/m)
+  assert.match(diff, /^--- \.workpad\/pages\/plan\.md\n\+\+\+ \.workpad\/pads\/plan\.md$/m)
+  assert.match(diff, /^-::chat\{name=page\}\n\+::chat\{name=pad\}$/m)
+  assert.doesNotMatch(diff, /^[-+]# Plan$/m, 'no line of a moved pad that stays as it was')
+  assert.doesNotMatch(diff, /^\+\+\+ \.workpad\/pages\//m, 'nothing said gone from where it moved')
   // nothing written by a dry run
   assert.ok(fs.statSync(path.join(p.wp, 'pages')).isDirectory())
   assert.equal(fs.readFileSync(path.join(p.wp, 'events.ndjson'), 'utf8'), before)
@@ -221,12 +209,19 @@ test('a dry run says what each step would change and writes nothing; --write cop
   assert.equal(gone.pad, 'gone')
   assert.equal(gone.events[0].data.chat, 'pad')
   const events = fs.readFileSync(path.join(p.wp, 'events.ndjson'), 'utf8').trim().split('\n').map(l => JSON.parse(l))
-  assert.deepEqual(events.map(e => e.id), ['e1', 'e2', 'e3'], 'ids and order kept, the dropped one gone')
+  assert.deepEqual(events.map(e => e.id), ['e1', 'e2', 'e3', 'e4', 'e5'], 'ids and order kept')
+  // every event names its pad, in the place its page was; an unsubscribe's data too
+  assert.ok(events.every(e => 'pad' in e && !('page' in e)))
+  assert.deepEqual(Object.keys(events[0]), ['id', 'ts', 'pad', 'type', 'action', 'data'])
+  assert.deepEqual(events[3].data, { agent: 'a', pad: 'plan' })
+  assert.equal(gone.events[0].pad, 'gone')
   assert.equal(events[0].data.chat, 'pad')
   assert.equal(events[1].data.chat, 'other')
   // the reader's seen flag follows the chat it was for
   const now = versionsOf(pad).find(v => v?.startsWith('chat:pad@'))
   assert.deepEqual(events[2].data.ids, [now, 'e1'])
+  // and the chat at the bottom of every pad keeps its flag
+  assert.deepEqual(events[4].data.ids, versionsOf('::chat[Questions or remarks about this pad]{name=pad}'))
   assert.deepEqual(readRecord(p.wp), { workpad: 2, chat: 1, task: 1 })
 
   // again: nothing due
@@ -263,7 +258,10 @@ test("run: the tree as the steps before left it, with what the parts do; a step'
           run: tree => {
             seen.push(...tree.list('pads'))
             tree.write('pads/new.md', '# New\n')
-            tree.events({ '*': e => ({ ...e, data: { ...e.data, touched: true } }) })
+            tree.events({
+              '*': ({ page, ...e }: any) => ({ ...e, pad: page, data: { ...e.data, touched: true } }),
+              'workpad:unsubscribe': () => null,
+            })
             tree.carryFlags('plan', p.chatVersion, 'chat:pad@000000')
             tree.note('wrote', 'a pad of its own')
           },
@@ -273,10 +271,15 @@ test("run: the tree as the steps before left it, with what the parts do; a step'
   ]
   const planned = await plan(p.project, { owners, machine: null })
   assert.deepEqual(seen, ['pads/notes/a.md', 'pads/plan.md'])
-  assert.match(describe(planned), /workpad 2 +by hand\n  events +4 in the log, 1 in 1 gone record: every event\n  wrote +a pad of its own/)
+  assert.match(
+    describe(planned),
+    /workpad 2 +by hand\n  events +5 in the log, 1 in 1 gone record: every event\n  events +1 in the log: workpad:unsubscribe\n  wrote +a pad of its own/,
+  )
   write(planned)
   assert.equal(fs.readFileSync(path.join(p.wp, 'pads', 'new.md'), 'utf8'), '# New\n')
-  const flag = fs.readFileSync(path.join(p.wp, 'events.ndjson'), 'utf8').split('\n').map(l => l && JSON.parse(l)).find(e => e?.id === 'e3')
+  const events = fs.readFileSync(path.join(p.wp, 'events.ndjson'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+  assert.deepEqual(events.map(e => e.id), ['e1', 'e2', 'e3', 'e5'], 'the one dropped gone, the rest in order')
+  const flag = events.find(e => e.id === 'e3')
   assert.deepEqual(flag.data.ids, ['chat:pad@000000', 'e1'])
   assert.equal(flag.data.touched, true)
 })
@@ -350,7 +353,7 @@ test('the command line: a project with steps left is refused but by migrate, whe
 
   const status = await cli(dir, ['status'])
   assert.equal(status.code, 1)
-  assert.match(status.stderr, /^workpad: This project's data is older than this workpad: workpad 1 is due\.\nSee what changes with `workpad migrate`, then run `workpad migrate --write`\.\n$/)
+  assert.match(status.stderr, /^workpad: This project's data is older than this workpad: workpad 2 is due\.\nSee what changes with `workpad migrate`, then run `workpad migrate --write`\.\n$/)
   assert.equal((await cli(dir, ['where'])).code, 0)
   assert.equal((await cli(dir, ['help'])).code, 0)
   assert.match((await cli(dir, ['migrate', '--help'])).stdout, /--write +copy \.workpad/)
@@ -359,16 +362,19 @@ test('the command line: a project with steps left is refused but by migrate, whe
   assert.equal(dry.code, 0, dry.stderr)
   assert.match(
     dry.stdout,
-    /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\n\nNothing written\./,
+    /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\nworkpad 2 +the log says pad\n  nothing to change here\nchat 1 +the pad's own chat is pad \(after workpad 2\)\n  nothing to change here\ntask 1 +::task\{page=\} is pad= \(after workpad 1\)\n  nothing to change here\n\nNothing written\./,
   )
   const diff = await cli(dir, ['migrate', '--diff'])
+  // the move in one line, not each pad's lines
+  assert.match(diff.stdout, /^moved \.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)$/m)
+  assert.doesNotMatch(diff.stdout, /^[-+]# (old|A)$/m)
   assert.match(diff.stdout, /^\+This project moved to \.workpad\/pads\/\. Update workpad: npm i -g @bigmistqke\/workpad$/m)
   assert.match(diff.stdout, /^-pages\/\n\+pads\/$/m)
   assert.equal(fs.readFileSync(path.join(wp, 'pages', 'hello.md'), 'utf8'), '# old\n')
 
   const wrote = await cli(dir, ['migrate', '--write'])
   assert.equal(wrote.code, 0, wrote.stderr)
-  assert.match(wrote.stdout, /^Copied \.workpad to \.workpad\/backup\/[\dT-]+\/\.\nworkpad 1 +pages → pads +done\n\.workpad\/versions\.json: workpad 1\.\n$/)
+  assert.match(wrote.stdout, /^Copied \.workpad to \.workpad\/backup\/[\dT-]+\/\.\nworkpad 1 +pages → pads +done\nworkpad 2 +the log says pad +done\nchat 1 +the pad's own chat is pad +done\ntask 1 +::task\{page=\} is pad= +done\n\.workpad\/versions\.json: workpad 2, chat 1, task 1\.\n$/)
   // the pads in pads/, a file where their folder was, git told
   assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# old\n')
   assert.equal(fs.readFileSync(path.join(wp, 'pads', 'notes', 'a.md'), 'utf8'), '# A\n')
@@ -380,7 +386,7 @@ test('the command line: a project with steps left is refused but by migrate, whe
   const shown = await cli(dir, ['get', 'notes/a'])
   assert.equal(shown.stdout, '# A\n', shown.stderr)
   const again = await cli(dir, ['migrate', '--write'])
-  assert.equal(again.stdout, 'Nothing to migrate: this project is at workpad 1.\n')
+  assert.equal(again.stdout, 'Nothing to migrate: this project is at workpad 2, chat 1, task 1.\n')
 
   // --undo puts the copy back, the record with it
   const undo = await cli(dir, ['migrate', '--undo'])
@@ -405,7 +411,7 @@ test('step 1 on a project without pads: its empty pages/ folder (empty folders i
   assert.equal(wrote.code, 0, wrote.stderr)
   assert.match(wrote.stdout, /workpad 1 +pages → pads +done/)
   assert.equal(fs.readFileSync(path.join(wp, 'pages'), 'utf8'), PAGES_TOMBSTONE)
-  assert.deepEqual(readRecord(wp), { workpad: 1 })
+  assert.deepEqual(readRecord(wp), newestVersions())
   assert.equal((await cli(dir, ['status'])).code, 0)
 })
 
@@ -415,7 +421,7 @@ test('workpad init writes each owner\'s newest number: nothing is due on a new p
   const out = await cli(dir, ['init'])
   assert.equal(out.code, 0, out.stderr)
   assert.ok(fs.statSync(path.join(dir, '.workpad', 'pads')).isDirectory())
-  assert.deepEqual(readRecord(path.join(dir, '.workpad')), { workpad: newest(migrations) })
+  assert.deepEqual(readRecord(path.join(dir, '.workpad')), newestVersions())
   assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^pads\/$/m)
   assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^versions\.json$/m)
   assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^token$/m)
@@ -426,7 +432,7 @@ test("a project's server doesn't start with a plugin's steps left; migrate --wri
   const dir = temp('server')
   const wp = path.join(dir, '.workpad')
   fs.mkdirSync(path.join(wp, 'pads'), { recursive: true })
-  writeRecord(wp, { workpad: newest(migrations) })
+  writeRecord(wp, newestVersions())
   const config = (steps: string) =>
     fs.writeFileSync(
       path.join(wp, 'config.ts'),
@@ -443,7 +449,7 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
   assert.equal(check.code, 1)
   assert.match(check.stderr, /demo 1 is due/)
 
-  writeRecord(wp, { workpad: newest(migrations), demo: 1 })
+  writeRecord(wp, { ...newestVersions(), demo: 1 })
   const serving = await serveProject(projectAt(dir)!, [port])
   assert.ok(serving)
   try {

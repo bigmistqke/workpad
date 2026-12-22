@@ -52,7 +52,7 @@ const ID = 'wp-outline'
 const FILTER_KEY = 'wp-outline-filter'
 const KINDS_KEY = 'wp-outline-chats'
 // the chat at the bottom of every page (plugins/chat PAGE_CHAT)
-const PAGE_CHAT = 'page'
+const PAGE_CHAT = 'pad'
 // the place after the content for what is no longer on the page (gone.ts)
 const GONE = '[data-wp-frame="gone"]'
 

@@ -72,7 +72,7 @@ export const talkedForms = (events: WpEvent[], page: string, open: string[], cou
   open.filter(name =>
     events.some(
       e =>
-        e.page === page &&
+        e.pad === page &&
         e.type === CHAT_MESSAGE &&
         !isQuiet(e) &&
         typeof e.data?.chat === 'string' &&
@@ -210,7 +210,7 @@ export async function stopReminder(
   ].join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
-  const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'unreceived').length)
+  const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'not-received').length)
   const reason = loose
     .map(p => {
       const todo: string[] = []
@@ -312,7 +312,7 @@ export const pong = (code: string) =>
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] | (() => readonly WpEvent[])) =>
-  `${e.page}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
+  `${e.pad}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
 
 /**
  * An answer a channel brings from an ssh remote's page (its page named as here, `mini:rg/develop/
@@ -320,7 +320,7 @@ export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] |
  * `--pad`, since the event is in that remote's log, not this project's.
  */
 export const remoteLine = (e: WpEvent) =>
-  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --pad ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --pad ${e.page} …\`, or \`workpad handled ${e.id} --pad ${e.page}\`)`
+  `${e.pad}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --pad ${e.pad}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --pad ${e.pad} …\`, or \`workpad handled ${e.id} --pad ${e.pad}\`)`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):

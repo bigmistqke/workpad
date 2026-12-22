@@ -33,13 +33,13 @@ export default async function (c: Ctx): Promise<number | void> {
   const event = events.find(e => e.id === eventId)
   if (!event) throw new Error(`no event ${eventId} in ${proj.eventsFile}`)
   // a served file of the repository (`-/job/job.md`) is a page as one in the pages folder is
-  const file = isRepoId(event.page) ? inside(proj.dir, event.page.slice(2)) : path.join(proj.pagesDir, `${event.page}.md`)
+  const file = isRepoId(event.pad) ? inside(proj.dir, event.pad.slice(2)) : path.join(proj.pagesDir, `${event.pad}.md`)
   const source = file && fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(file, 'utf8') : ''
   console.log(
     thread(
       eventId,
       // the pictures its messages name, with where they are on disk (plugins/chat/uploads.ts)
-      events.filter(e => e.page === event.page).map(e => withImagePaths(e, proj.wp)),
+      events.filter(e => e.pad === event.pad).map(e => withImagePaths(e, proj.wp)),
       source,
     ),
   )

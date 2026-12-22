@@ -71,7 +71,7 @@ Open the URL, then listen for the answer in another terminal:
 
 ```sh
 npx workpad listen --wait --pad plan --type ship
-# {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
+# {"id":"…","ts":"…","pad":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
 That round trip is the whole idea. In practice the agent writes the pad and

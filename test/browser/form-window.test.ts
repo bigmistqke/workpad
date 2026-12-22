@@ -164,7 +164,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   await shoot(page, 'form-window-open', 'form[name=logger]')
 
   // the page's chat: its label is its title, no line of prose above it
-  const pageChat = page.locator('.wp-chat-window[data-chat=page]')
+  const pageChat = page.locator('.wp-chat-window[data-chat=pad]')
   await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this pad')
   await becomes(() => page.locator('.wp-chat-block > p').count(), 0)
   await shoot(page, 'page-chat', '.wp-chat-block')

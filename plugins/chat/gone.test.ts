@@ -6,7 +6,7 @@ import { chatsDrawn, chatsGone, goneProblem } from './gone.ts'
 const event = (id: string, type: string, data: Record<string, unknown> = {}, from?: 'cli'): WpEvent => ({
   id,
   ts: '',
-  page: 'p',
+  pad: 'p',
   type,
   action: null,
   data,
@@ -54,12 +54,12 @@ test("chatsDrawn:the chats a render draws, by its islands of the chat's thread b
   const data = {
     islands: {
       1: { block: 'chat-thread', props: { chat: 'pick' } },
-      2: { block: 'chat-thread', props: { chat: 'page' } },
+      2: { block: 'chat-thread', props: { chat: 'pad' } },
       3: { block: 'chats-gone', props: { gone: true } },
       4: { block: 'other', props: { chat: 'not a chat' } },
     },
   }
-  assert.deepEqual([...chatsDrawn(data)], ['pick', 'page'])
+  assert.deepEqual([...chatsDrawn(data)], ['pick', 'pad'])
   assert.equal(chatsDrawn(null).size, 0, 'no render data: none drawn')
 })
 

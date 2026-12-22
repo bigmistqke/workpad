@@ -3,7 +3,7 @@
 A form with a name (`:::form{name=ship}`) is recorded when submitted:
 
 ```json
-{"id":"…","ts":"2026-…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
+{"id":"…","ts":"2026-…","pad":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
 `type` is the form's name, `action` is the button that was pressed and

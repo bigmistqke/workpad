@@ -99,7 +99,7 @@ test('action: never a question of the page, so status never has it open', () => 
   const press = (id: string, call: string): WpEvent => ({
     id,
     ts: '2026-12-03T10:00:00Z',
-    page: 'p',
+    pad: 'p',
     type: 'investigate',
     action: 'Investigate',
     data: { call },
@@ -120,7 +120,7 @@ test('action: never a question of the page, so status never has it open', () => 
   )
   // each press is for an agent, as an answer is: two presses, two events
   assert.deepEqual(
-    pages[0].forAgent.filter(i => i.kind === 'answer' && i.state === 'unreceived').map(i => i.id),
+    pages[0].forAgent.filter(i => i.kind === 'answer' && i.state === 'not-received').map(i => i.id),
     ['e1', 'e2'],
   )
 })
@@ -129,13 +129,13 @@ test("action: a press keeps where it was pressed in the log, and only an action'
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-action-'))
   const file = path.join(dir, 'events.ndjson')
   appendEvent(file, {
-    page: 'p',
+    pad: 'p',
     type: 'investigate',
     action: 'Investigate',
     data: { call: 'c-1' },
     at: { item: 'Call 1', heading: 'Calls today', anchor: '#calls-today', extra: 'dropped' },
   })
-  appendEvent(file, { page: 'p', type: 'keep', action: null, data: {} })
+  appendEvent(file, { pad: 'p', type: 'keep', action: null, data: {} })
   const [pressed, answered] = readEvents(file)
   assert.deepEqual(pressed.at, { anchor: '#calls-today', heading: 'Calls today', item: 'Call 1' })
   assert.equal(isAction(pressed), true)
@@ -148,7 +148,7 @@ test('action: a press as the agent reads it, and its thread: where it was presse
   const press: WpEvent = {
     id: 'e3',
     ts: '2026-12-03T10:00:00Z',
-    page: 'p',
+    pad: 'p',
     type: 'investigate',
     action: 'Investigate',
     data: { call: 'c-3' },

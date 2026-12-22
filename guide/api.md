@@ -20,7 +20,7 @@ const merge = await wp.form({ project: '/jobs', pad: 'awaiting-you', name: 'merg
 await wp.hold(merge!, 'waits for !2145')     // and later: wp.release(merge!)
 
 for await (const e of wp.live({ kind: ['answer', 'chat'] }))
-  console.log(e.project, e.page, e.type, e.data)
+  console.log(e.project, e.pad, e.type, e.data)
 ```
 
 Connected to the shared server, the lists cover every project it serves,

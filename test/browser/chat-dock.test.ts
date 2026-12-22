@@ -291,7 +291,7 @@ test(
       JSON.stringify({
         id: `m${i}`,
         ts: at(i),
-        page: 'p',
+        pad: 'p',
         type: 'chat:message',
         data: { chat: 'talk', text },
         ...(agent ? { from: 'cli' } : {}),

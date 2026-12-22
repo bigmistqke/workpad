@@ -65,16 +65,16 @@ function board() {
 
 /** Session A made x, the reader wrote in its chat, A received it and left; the form is unanswered. */
 function sessionALeft(log: string) {
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
-  const message = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'pick', text: 'still there?' } })
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
+  const message = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pick', text: 'still there?' } })
   receive(log, message, 'A')
-  const comment = appendEvent(log, { page: 'x', type: 'comments:new', data: { text: 'typo', quote: 'Plan' } })
+  const comment = appendEvent(log, { pad: 'x', type: 'comments:new', data: { text: 'typo', quote: 'Plan' } })
   return { message, comment }
 }
 
 /** B confirms its channel without a role: every page, from now on. */
 const confirm = (log: string, agent = 'B') =>
-  appendEvent(log, { page: '', type: ROLE, data: { role: null, values: {} } }, 'cli', agent)
+  appendEvent(log, { pad: '', type: ROLE, data: { role: null, values: {} } }, 'cli', agent)
 
 /** What B's channel hands out on x now, as the claude channel asks for it. */
 async function pushed(log: string, agent = 'B'): Promise<WpEvent[]> {
@@ -125,7 +125,7 @@ test('an answer on that page after the confirm reaches the new session', async (
   const { log } = board()
   sessionALeft(log)
   confirm(log)
-  const answer = appendEvent(log, { page: 'x', type: 'pick', data: { choice: 'pears' } })
+  const answer = appendEvent(log, { pad: 'x', type: 'pick', data: { choice: 'pears' } })
   assert.deepEqual((await pushed(log)).map(e => e.id), [answer.id])
 })
 
@@ -133,14 +133,14 @@ test('taking the page up hands out what waited there: listen --pad, or the chann
   const { log } = board()
   const { message, comment } = sessionALeft(log)
   // A said something in x's chat before it left, which no one received
-  const talk = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
+  const talk = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'done, see above' } }, 'cli', 'A')
   const role = confirm(log)
   // `workpad listen --pad x` hands out from the whole log, as any listen does
   const listened: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => listened.push(e.id), { follow: false, mark: false, agent: 'B', forAgent: handedOut })
   assert.deepEqual(listened, [message.id, comment.id, talk.id])
   // the page is B's now (listen --channel --pad x): the channel catches up with the past, once
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   const heard = hearing(readEvents(log))
   assert.equal(heard.fresh('B', 'x'), null)
   const caught: string[] = []
@@ -166,7 +166,7 @@ test('taking the page up hands out what waited there: listen --pad, or the chann
     interval: 20,
     signal: stop.signal,
   })
-  const later = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'back again' } }, 'cli', 'A')
+  const later = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'back again' } }, 'cli', 'A')
   for (let i = 0; i < 100 && !live.includes(later.id); i++) await new Promise(r => setTimeout(r, 20))
   stop.abort()
   await following
@@ -176,12 +176,12 @@ test('taking the page up hands out what waited there: listen --pad, or the chann
 test('a catch-up ends where the page was taken up: an agent’s message written after, before the hand-out read the log, comes', async () => {
   const { log } = board()
   const { message, comment } = sessionALeft(log)
-  const before = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
+  const before = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'done, see above' } }, 'cli', 'A')
   confirm(log)
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   // B takes x up here; A answers before B's hand-out has read the log
   const takenAt = readEvents(log).at(-1)!.id
-  const after = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'and one more' } }, 'cli', 'A')
+  const after = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'and one more' } }, 'cli', 'A')
   const heard = hearing(readEvents(log))
   const caught: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => caught.push(e.id), {
@@ -207,7 +207,7 @@ test("the new session's turn-end check names only what it was handed, not what t
   const forA = await stopReminder(ctx, 'A')
   assert.match(forA!.reason, /On your pad x/)
   // an answer after the confirm is B's to see to
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'pick', text: 'now?' } })
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pick', text: 'now?' } })
   const forB = await stopReminder(ctx, 'B')
   assert.match(forB!.reason, /On your pad x: 1 answer no agent received/)
   assert.doesNotMatch(forB!.reason, /comment/, 'the old comment is not B’s')
@@ -215,18 +215,18 @@ test("the new session's turn-end check names only what it was handed, not what t
 
 test('a quiet message of the agent’s is no reply: the turn-end check still asks for one in its chat', async () => {
   const { log, ctx } = board()
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
-  const message = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'why?' } })
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
+  const message = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'why?' } })
   receive(log, message, 'A')
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'Read src/a.ts', quiet: true } }, 'cli', 'A')
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'Read src/a.ts', quiet: true } }, 'cli', 'A')
   const left = await stopReminder(ctx, 'A')
   assert.match(left!.reason, /reply in the chat talk/)
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'because' } }, 'cli', 'A')
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'because' } }, 'cli', 'A')
   assert.doesNotMatch((await stopReminder(ctx, 'A'))?.reason ?? '', /chat talk/, 'a reply ends it')
 })
 
 test('a quiet message in a form’s chat is no talk about it: the reminder doesn’t mark the form', () => {
-  const quiet = { id: 'q', ts: '2026-12-07T10:00:00Z', page: 'x', type: 'chat:message', action: null, data: { chat: 'pick', text: 'Read a.ts', quiet: true }, from: 'cli' } as WpEvent
+  const quiet = { id: 'q', ts: '2026-12-07T10:00:00Z', pad: 'x', type: 'chat:message', action: null, data: { chat: 'pick', text: 'Read a.ts', quiet: true }, from: 'cli' } as WpEvent
   const said = { ...quiet, id: 's', data: { chat: 'pick', text: 'Pino it is' } } as WpEvent
   assert.deepEqual(talkedForms([quiet], 'x', ['pick'], () => true), [])
   assert.deepEqual(talkedForms([quiet, said], 'x', ['pick'], () => true), ['pick'])
@@ -235,7 +235,7 @@ test('a quiet message in a form’s chat is no talk about it: the reminder doesn
 const at = (id: string, type: string, data: Record<string, unknown>, from?: 'cli'): WpEvent => ({
   id,
   ts: '2026-01-01T00:00:00Z',
-  page: 'w',
+  pad: 'w',
   type,
   action: null,
   data,
@@ -264,7 +264,7 @@ test('describe: a chat no plugin opened about an event of its own says only its 
 })
 
 test("describe: a plugin's event with replyIn says what it holds and the chat to reply in", () => {
-  const comment = { id: 'c1', ts: '', page: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
+  const comment = { id: 'c1', ts: '', pad: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
   assert.equal(describe(comment), 'comments:new (quote: "Plan", block: 2): "typo", reply in chat comment-c1')
 })
 

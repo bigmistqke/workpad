@@ -35,7 +35,7 @@ function said(proj: Project, page: string) {
       { id: 'c1', type: 'chat:message', action: null, data: { chat: 'talk', text: 'a word from the reader' } },
       { id: 'k1', type: 'comments:new', action: null, data: { quote: 'some words', text: 'which words?' } },
     ]
-      .map(e => JSON.stringify({ ts, page, ...e }))
+      .map(e => JSON.stringify({ ts, pad: page, ...e }))
       .join('\n') + '\n',
   )
 }
@@ -66,7 +66,7 @@ test(
     const after = fs.readFileSync(path.join(proj.dir, '.workpad', 'events.ndjson'), 'utf8')
     assert.ok(after.startsWith(before), 'the log only grew')
     assert.deepEqual(
-      proj.events().filter(e => e.type === 'workpad:moved').map(e => [e.page, e.data]),
+      proj.events().filter(e => e.type === 'workpad:moved').map(e => [e.pad, e.data]),
       [['docs/notes', { from: 'scratch/notes' }]],
     )
 
@@ -96,7 +96,7 @@ test(
       .split('\n')
       .map(l => JSON.parse(l))
       .find(e => e.data?.text === 'after the move')
-    assert.equal(heard.page, 'docs/notes')
+    assert.equal(heard.pad, 'docs/notes')
     listen.kill()
     // it stays subscribed: the page is its, under its new id
     const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { pad: string; subscribers: string[] }[]
@@ -125,7 +125,7 @@ test(
     const fresh = (await (await fetch(proj.url('api/wp/events?pad=scratch/notes'))).json()) as { type: string; data: unknown }[]
     assert.deepEqual(
       fresh.map(e => [e.type, e.data]),
-      [['chat:new', { chat: 'page', source: 'document' }]],
+      [['chat:new', { chat: 'pad', source: 'document' }]],
     )
     assert.deepEqual(
       errors.filter(e => !/404/.test(e)),
@@ -158,7 +158,7 @@ test('destroy and archive after a move take everything the page had, from before
   // archived: kept with what was said on it before it moved
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'x1', ts: new Date().toISOString(), page: 'scratch/kept', type: 'quick', action: 'Send', data: { why: 'kept it' } }) + '\n',
+    JSON.stringify({ id: 'x1', ts: new Date().toISOString(), pad: 'scratch/kept', type: 'quick', action: 'Send', data: { why: 'kept it' } }) + '\n',
   )
   proj.cli('mv', 'scratch/kept', 'docs/kept')
   const archived = /kept with its answers in (\S+),/.exec(proj.cli('archive', 'docs/kept'))?.[1]

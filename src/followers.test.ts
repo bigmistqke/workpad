@@ -32,11 +32,11 @@ const followers = async (page: string) => (await (await fetch(`${base}/api/wp/fo
 
 test('followers: the agents subscribed to a page or above it, by name, until unsubscribed', async () => {
   assert.deepEqual(await followers('plan'), [])
-  appendEvent(proj.eventsFile, { page: 'plan', type: SUBSCRIBE, data: { own: true } }, 'cli', 'job')
-  appendEvent(proj.eventsFile, { page: '', type: NAME, data: { name: 'Job' } }, 'cli', 'job')
-  appendEvent(proj.eventsFile, { page: 'notes', type: SUBSCRIBE }, 'cli', 'coord')
+  appendEvent(proj.eventsFile, { pad: 'plan', type: SUBSCRIBE, data: { own: true } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: '', type: NAME, data: { name: 'Job' } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: 'notes', type: SUBSCRIBE }, 'cli', 'coord')
   assert.deepEqual(await followers('plan'), [{ agent: 'job', name: 'Job' }])
   assert.deepEqual(await followers('notes/a'), [{ agent: 'coord' }])
-  appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent: 'job' } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: '', type: UNSUBSCRIBE, data: { agent: 'job' } }, 'cli', 'job')
   assert.deepEqual(await followers('plan'), [])
 })

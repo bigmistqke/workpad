@@ -12,7 +12,7 @@
  *   for (const form of await wp.forms({ state: 'open' }))
  *     console.log(form.project, form.pad, form.question, form.options.map(o => o.label))
  *   await wp.hold({ pad: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
- *   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
+ *   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.pad, e.type, e.data)
  *
  * A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
  *

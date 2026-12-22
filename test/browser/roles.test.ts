@@ -22,7 +22,7 @@ const page = (proj: Project, name: string) => proj.page(name, FORM)
 function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) + '\n',
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) + '\n',
   )
 }
 

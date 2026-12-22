@@ -177,7 +177,7 @@ export function rolesOf(events: WpEvent[]): Map<string, AgentRole> {
         values: (e.data?.values as Record<string, string>) ?? {},
         id: e.id,
       })
-    else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string' && e.data.page === undefined)
+    else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string' && e.data.pad === undefined)
       roles.delete(e.data.agent)
   }
   return roles
@@ -258,7 +258,7 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
     const ownCounts = own === null || own.includes('*') || own.includes('own')
     const why: { id: string; channel: boolean; fresh: boolean }[] = []
     for (const s of subs.get(agent) ?? [])
-      if (covers(s.page, page) && (ownCounts || !s.data?.own))
+      if (covers(s.pad, page) && (ownCounts || !s.data?.own))
         why.push({ id: s.id, channel: !!s.data?.channel, fresh: !!s.data?.fresh })
     const r = assigned.get(agent)
     const by = own?.filter(e => e !== 'own' && entryHears(e, page, () => false)) ?? []

@@ -95,10 +95,10 @@ drawn as the pad draws a timeline: a ticked step with its time, its
 debrief and what was logged on it. It follows the task list live, and stays docked across
 reloads until its ✕ closes it; the card opens it again.
 
-**In a pad.** `::task{id=<id> page=<page>}` draws a task list's window
+**In a pad.** `::task{id=<id> pad=<pad>}` draws a task list's window
 where it stands, the same window the card docks: its title, its progress
 line, its description and its steps, each with its time, its debrief and
-its log, following the task list live. `page` is the pad it was planned
+its log, following the task list live. `pad` is the pad it was planned
 on, by default the pad the block is on; there it has its chat under its
 steps as well. A task list of another pad has its chat on that pad: its
 window here has none, and its title links to it docked there. A job's pad
@@ -107,20 +107,20 @@ can show each of its task lists in its Tasks section so:
 ```md
 ## Tasks
 
-::task{id=import page=importer}
+::task{id=import pad=importer}
 ::task{id=review}
 ```
 
 `workpad check` names a `::task` without an id, or with an id that isn't
 one. It shows task lists of the project's own log only.
 
-A plugin's block places task lists itself with `ctx.task(page, id)`,
+A plugin's block places task lists itself with `ctx.task(pad, id)`,
 which this plugin adds to every block's context: it returns the HTML the
-`::task{id=… page=…}` block renders. `page` left out (`ctx.task(id)`) or
+`::task{id=… pad=…}` block renders. `pad` left out (`ctx.task(id)`) or
 null is the block's own pad.
 
 ```ts
-html: async ctx => (await Promise.all(ids.map(id => ctx.task(page, id)))).join('')
+html: async ctx => (await Promise.all(ids.map(id => ctx.task(pad, id)))).join('')
 ```
 
 `workpad task tick <pad> <id> "<title>" --reflection -` ticks a step, found

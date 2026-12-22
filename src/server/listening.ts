@@ -74,7 +74,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
       const now = rolesOf(readEvents(project.eventsFile)).get(agent)
       const role = given ?? (confirmed && !now ? null : undefined)
       if (role === undefined || sameRole(now, role, given === null ? {} : values)) return
-      appendEvent(project.eventsFile, { page: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
+      appendEvent(project.eventsFile, { pad: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
     }
     if (typeof body.code === 'string') {
       const id = pings.get(body.code)
@@ -196,7 +196,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
 
   // who follows what, as the log said when last looked at: a change is told as the listeners' is
   const followingOf = (log: WpEvent[]) =>
-    JSON.stringify([subscriptions(log).map(e => [e.by, e.page]), [...rolesOf(log)]])
+    JSON.stringify([subscriptions(log).map(e => [e.by, e.pad]), [...rolesOf(log)]])
   let following = followingOf(readEvents(project.eventsFile))
 
   /** Take the agents' names and who follows what from the log `log`: whether either changed since. */

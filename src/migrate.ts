@@ -200,6 +200,9 @@ export class Tree implements MigrationTree {
   private disk: string[] | null = null
   private log: ({ event: WpEvent } | { raw: string })[] | null = null
   private logChanged = false
+  /** a moved file's place → where it was on disk, and the moves as made, for --diff */
+  private origins = new Map<string, string>()
+  private moves: { from: string; to: string; files: number; folder: boolean }[] = []
   notes: Note[] = []
 
   constructor(project: Pick<Project, 'wp' | 'pagesDir'>) {
@@ -286,7 +289,10 @@ export class Tree implements MigrationTree {
       this.logChanged = true
       return
     }
-    for (const sub of [f, ...this.list(f)]) this.entries.set(sub, null)
+    for (const sub of [f, ...this.list(f)]) {
+      this.entries.set(sub, null)
+      this.origins.delete(sub)
+    }
   }
 
   move(from: string, to: string): void {
@@ -295,12 +301,18 @@ export class Tree implements MigrationTree {
     if (f === LOG || t === LOG) throw new Error('the log is changed by events, not moved')
     const files = this.list(f)
     const single = files.length === 0
+    let n = 0
     for (const sub of single ? [f] : files) {
       const e = this.entries.has(sub) ? this.entries.get(sub)! : { disk: path.join(this.wp, sub) }
       if (e === null) continue
-      this.entries.set(single ? t : `${t}/${sub.slice(f.length + 1)}`, e)
+      const to = single ? t : `${t}/${sub.slice(f.length + 1)}`
+      this.entries.set(to, e)
       this.entries.set(sub, null)
+      this.origins.set(to, this.origins.get(sub) ?? sub)
+      this.origins.delete(sub)
+      n++
     }
+    if (n) this.moves.push({ from: f, to: t, files: n, folder: !single })
   }
 
   note(kind: string, what: string): void {
@@ -407,7 +419,7 @@ export class Tree implements MigrationTree {
     for (const entry of this.logEntries()) {
       if (!('event' in entry)) continue
       const e = entry.event
-      if (e.type !== 'workpad:flag' || e.page !== pad || !Array.isArray(e.data?.ids)) continue
+      if (e.type !== 'workpad:flag' || e.pad !== pad || !Array.isArray(e.data?.ids)) continue
       let here = 0
       const ids = (e.data.ids as unknown[]).map(id => (typeof id === 'string' && map.has(id) ? (here++, map.get(id)!) : id))
       n += here
@@ -446,6 +458,33 @@ export class Tree implements MigrationTree {
       if (after !== before) out.push({ file: LOG, before, after, binary: false })
     }
     return out.sort((a, b) => a.file.localeCompare(b.file))
+  }
+
+  /**
+   * What --diff shows of the files: each move as one line, then each file's changed lines, a moved
+   * file's against its text where it was (none when only moved).
+   */
+  fileDiff(): string[] {
+    const movedAway = new Set(this.origins.values())
+    const out = this.moves.map(m => {
+      const slash = m.folder ? '/' : ''
+      return `moved .workpad/${m.from}${slash} → .workpad/${m.to}${slash}${m.folder ? ` (${m.files} file${m.files === 1 ? '' : 's'})` : ''}\n`
+    })
+    for (const c of this.changes()) {
+      if (c.file === LOG) continue
+      // gone from where it was because it moved: the move's line says so
+      if (c.after === null && movedAway.has(c.file)) continue
+      const origin = this.origins.get(c.file)
+      if (origin !== undefined) {
+        if (c.binary) continue
+        const before = fs.readFileSync(path.join(this.wp, origin), 'utf8')
+        const diff = unifiedDiff(`.workpad/${c.file}`, before, c.after ?? '')
+        if (diff) out.push(diff.replace(/^--- .*$/m, `--- .workpad/${origin}`))
+        continue
+      }
+      out.push(c.binary ? `${c.after === null ? 'removed' : 'written'}: .workpad/${c.file}\n` : unifiedDiff(`.workpad/${c.file}`, c.before ?? '', c.after ?? ''))
+    }
+    return out
   }
 
   /** The events whose line changes in the log, as pairs (null: added or dropped), for --diff. */
@@ -702,6 +741,7 @@ function runFiles(tree: Tree, files: Record<string, FileChange>) {
     const there = folder ? tree.list(name).length > 0 : tree.exists(name) && !tree.list(name).length
     const matches = glob ? tree.list().filter(f => re!.test(f)) : there ? [name] : []
     if (typeof change === 'function') {
+      const edited: string[] = []
       for (const file of matches) {
         if (tree.list(file).length) continue // a folder: a function changes files
         const text = tree.read(file)!
@@ -721,8 +761,11 @@ function runFiles(tree: Tree, files: Record<string, FileChange>) {
           if (typeof after !== 'string' || after === text) continue
           tree.write(file, after)
         }
-        tree.note('edit', `.workpad/${file}`)
+        edited.push(file)
       }
+      // a glob's files in one line, as a move's
+      if (edited.length === 1) tree.note('edit', `.workpad/${edited[0]}`)
+      else if (edited.length) tree.note('edit', `.workpad/${name} (${edited.length} files)`)
     } else if ('moveTo' in change) {
       if (glob) throw new Error(`files: ${key}: moveTo takes a file or folder, not a glob`)
       if (!matches.length) continue
@@ -966,10 +1009,7 @@ export function describe(p: Plan, { diff = false }: { diff?: boolean } = {}): st
     for (const s of p.machine.steps) out.push(`  ${pad(ownerAt(WORKPAD, s.step.version), 12)}${s.step.title}${s.changed ? '' : ': nothing to change here'}`)
   }
   if (diff) {
-    const diffs = p.tree
-      .changes()
-      .filter(c => c.file !== LOG)
-      .map(c => (c.binary ? `${c.after === null ? 'removed' : 'written'}: .workpad/${c.file}\n` : unifiedDiff(`.workpad/${c.file}`, c.before ?? '', c.after ?? '')))
+    const diffs = p.tree.fileDiff()
     const parts = [...diffs, p.tree.logDiff(), p.machine ? unifiedDiff(p.machine.file, p.machine.before, p.machine.after) : ''].filter(Boolean)
     if (parts.length) out.push('', ...parts.map(d => d.replace(/\n$/, '')))
   }

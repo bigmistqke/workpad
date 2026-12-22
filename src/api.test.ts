@@ -69,15 +69,15 @@ const log = proj.eventsFile
 const message = appendEvent(
   log,
   {
-    page: 'plan',
+    pad: 'plan',
     type: 'chat:message',
     data: { chat: 'merge', text: 'Checks pass.\n\n:::form{name=check}\n**Ready to merge?**\n\n:button[Yes]\n:::\n' },
   },
   'cli',
   'lead',
 )
-appendEvent(log, { page: '', type: 'workpad:name', data: { name: 'Lead' } }, 'cli', 'lead')
-appendEvent(log, { page: 'plan', type: 'workpad:subscribe' }, 'cli', 'lead')
+appendEvent(log, { pad: '', type: 'workpad:name', data: { name: 'Lead' } }, 'cli', 'lead')
+appendEvent(log, { pad: 'plan', type: 'workpad:subscribe' }, 'cli', 'lead')
 
 const get = async (route: string) => {
   const res = await fetch(`${base}${route}`)
@@ -217,8 +217,8 @@ test('POST /api/wp/archive and /destroy: the token needed, archived kept in arch
   const pages = path.join(dir, '.workpad/pads')
   fs.writeFileSync(path.join(pages, 'old.md'), '# Old\n\n:::form{name=why}\n:text[Why]{name=why}\n:::\n')
   fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
-  appendEvent(log, { page: 'old', type: 'why', data: { why: 'kept' } })
-  appendEvent(log, { page: 'spent', type: 'chat:message', data: { chat: 'page', text: 'gone' } })
+  appendEvent(log, { pad: 'old', type: 'why', data: { why: 'kept' } })
+  appendEvent(log, { pad: 'spent', type: 'chat:message', data: { chat: 'pad', text: 'gone' } })
 
   // without the token, or from another site with it: refused, nothing touched
   assert.equal((await post('/api/wp/archive', { pad: 'old' }, false)).status, 403)
@@ -246,13 +246,13 @@ test('POST /api/wp/archive and /destroy: the token needed, archived kept in arch
   assert.equal(path.dirname(archived.body.archive), path.join(dir, '.workpad/archive'))
   assert.match(fs.readFileSync(archived.body.archive, 'utf8'), /# Old[\s\S]*# Archived[\s\S]*why: kept/)
   assert.ok(!fs.existsSync(path.join(pages, 'old.md')), 'its file left the pages')
-  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"old"'), 'its events left the log')
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"pad":"old"'), 'its events left the log')
 
   const destroyed = await post('/api/wp/destroy', { pad: 'spent' })
   assert.equal(destroyed.status, 200)
   assert.deepEqual(destroyed.body, { pad: 'spent', how: 'destroy', file: true, archive: null, events: 1 })
   assert.ok(!fs.existsSync(path.join(pages, 'spent.md')))
-  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"spent"'))
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"pad":"spent"'))
   assert.ok(!fs.readdirSync(path.join(dir, '.workpad/archive')).some(f => f.startsWith('spent')), 'nothing kept')
   assert.ok(fs.existsSync(path.join(pages, 'plan.md')), 'the other page stays')
   fs.rmSync(path.join(dir, '.workpad/archive'), { recursive: true })
@@ -339,7 +339,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'scope', data: { what: ['Pages'] } }),
+      body: JSON.stringify({ pad: 'plan', type: 'scope', data: { what: ['Pages'] } }),
     })
   ).json()
   await reading
@@ -461,8 +461,8 @@ test('the shared server: one stream of every project, each event with its projec
     }
   })()
   await new Promise(r => setTimeout(r, 300))
-  appendEvent(path.join(a, '.workpad', 'events.ndjson'), { page: 'plan', type: 'merge', data: { go: 'yes' } })
-  appendEvent(path.join(b, '.workpad', 'events.ndjson'), { page: 'other', type: 'ok', data: {} })
+  appendEvent(path.join(a, '.workpad', 'events.ndjson'), { pad: 'plan', type: 'merge', data: { go: 'yes' } })
+  appendEvent(path.join(b, '.workpad', 'events.ndjson'), { pad: 'other', type: 'ok', data: {} })
   await reading
   stop.abort()
   const projects = (await wp.projects()).map(p => [p.dir, p.base])

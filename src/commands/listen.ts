@@ -86,12 +86,12 @@ export default async function (c: Ctx): Promise<number | void> {
         isForAgent(e.type) &&
         !handled.has(e.id) &&
         !had.has(e.id) &&
-        on(e.page),
+        on(e.pad),
     )
     const where = pages.length ? pages.join(', ') : 'every pad, also those made later'
     console.log(`the channel brings the answers on ${where}: your answers waiting there first, then each as it comes`)
     if (skipped.length) {
-      const at = [...new Set(skipped.map(e => e.page))]
+      const at = [...new Set(skipped.map(e => e.pad))]
       console.log(
         `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --pad <pad>\` reads them`,
       )
@@ -160,7 +160,7 @@ export default async function (c: Ctx): Promise<number | void> {
   async function channelUnfollowed(proj: Project, agent: string | null) {
     const me = await confirmedChannel(agent)
     if (!takesUnfollowed(readEvents(proj.eventsFile), me))
-      appendEvent(proj.eventsFile, { page: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
+      appendEvent(proj.eventsFile, { pad: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
     const entry = isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
     console.log(
       `the channel brings the answers on the pads no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a pad drops out while someone else follows it`,
@@ -201,7 +201,7 @@ export default async function (c: Ctx): Promise<number | void> {
           proj.eventsFile,
           { type: f.type },
           e => {
-            console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
+            console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.pad)}` }))
             if (++total >= count) done.abort()
           },
           { forAgent: isForAgent, agent, aliases, signal: AbortSignal.any([signal, done.signal]) },
@@ -214,7 +214,7 @@ export default async function (c: Ctx): Promise<number | void> {
         origin = (await sharedServer(file))?.origin ?? ''
         return origin || null
       },
-      query: { entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
+      query: { server: entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
       onSnapshot: update,
     })
     // keeps the command running: the connection does not

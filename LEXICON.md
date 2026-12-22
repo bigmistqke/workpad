@@ -19,8 +19,8 @@ changes, change it here in the same commit.
   project's token as a cookie. What runs code (the terminal drawer, starting agents) needs it, once
   per project in each browser.
 - **Pad:** a markdown file in a project's `.workpad/pads/`, drawn live in the browser. Its id is its
-  file name without `.md`. Say pad everywhere in prose, commands (`--pad`) and the API (`/api/wp/pads`, `?pad=`); `page`
-  stays in fields (an event's `page`) until they are renamed.
+  file name without `.md`. Say pad everywhere: in prose, commands (`--pad`), the API (`/api/wp/pads`, `?pad=`) and the
+  log (an event's `pad`).
 - **Served file:** a markdown file of the project outside `.workpad/pads/`, drawn at
   `/-/<path>.md`. Once it has been opened or answered it counts as a pad, with the id `-/<path>.md`.
   The overview lists these as a project's **documents**.
@@ -53,7 +53,7 @@ changes, change it here in the same commit.
   answer, and its name is the answer's event type.
 - **Action:** a `:action` button that has the agent do something now. It is never a question and
   never waits for the reader; it can be pressed again, and each press is an answer to handle.
-- **Chat:** a conversation on a pad, found by its name: the pad's own (`page`), one under each
+- **Chat:** a conversation on a pad, found by its name: the pad's own (`pad`), one under each
   form (the form's name), one in a form (`logger/speed`), a task list's (`task-<id>`) and a
   comment's thread (`comment-<id>`).
 - **Message:** one entry in a chat, `chat:message`. The reader's are plain markdown; an agent's are
@@ -230,8 +230,7 @@ changes, change it here in the same commit.
 
 ## Words not used
 
-- **Page:** say **pad**. `page` stays in paths and fields until they are renamed. It
-  means only a browser page or an HTML page.
+- **Page:** say **pad**. It means only a browser page or an HTML page.
 - **Board:** not a workpad word. Say what is meant: the **overview**, a **project**, or a **server**
   (another machine's: a **remote**).
 - **Entry:** root's old name. Say root.

@@ -63,7 +63,7 @@ export {
 export interface EventInput {
   /** the id the browser gave it, so a send it retries is appended once (see isEventId); else a new one */
   id?: unknown
-  page?: unknown
+  pad?: unknown
   type?: unknown
   action?: string | null
   data?: Record<string, unknown>
@@ -115,7 +115,7 @@ export function appendEvent(
   const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
-    page: writtenFor(file, checkedPageId(String(input.page ?? ''))),
+    pad: writtenFor(file, checkedPageId(String(input.pad ?? ''))),
     type: String(input.type ?? ''),
     action: input.action ?? null,
     data: input.data ?? {},
@@ -370,7 +370,7 @@ export function pruneWithRaw(
     raws = []
     return raw => {
       const e = now.get(raw.id) ?? raw
-      if (e.page !== page || !which(e)) return raw
+      if (e.pad !== page || !which(e)) return raw
       events.push(e)
       raws.push(raw)
       return null
@@ -430,11 +430,11 @@ export function chatNew(
   const keys = new Set(
     read(file)
       .events.filter(e => e.type === CHAT_NEW && typeof e.data?.chat === 'string')
-      .map(e => `${e.page}\0${e.data.chat}`),
+      .map(e => `${e.pad}\0${e.data.chat}`),
   )
   const written = [...new Set(chats)]
     .filter(chat => !keys.has(key(chat)))
-    .map(chat => appendEvent(file, { page, type: CHAT_NEW, data: { chat, source } }, 'cli', by))
+    .map(chat => appendEvent(file, { pad: page, type: CHAT_NEW, data: { chat, source } }, 'cli', by))
   for (const chat of chats) keys.add(key(chat))
   born.set(file, { ino: inodeOf(file), keys })
   return written
@@ -442,7 +442,7 @@ export function chatNew(
 
 /** `page` matches the page itself and every page below it, unless `exact`. */
 const onPage = (event: WpEvent, page: string, exact?: boolean) =>
-  event.page === page || (!exact && event.page.startsWith(page + '/'))
+  event.pad === page || (!exact && event.pad.startsWith(page + '/'))
 
 export function matches(event: WpEvent, { page, pages, type, exact }: EventFilter = {}): boolean {
   if (page && !onPage(event, page, exact)) return false
@@ -457,12 +457,12 @@ export function matches(event: WpEvent, { page, pages, type, exact }: EventFilte
 
 /** Record that an agent (`by`, when it is known) received `event`. */
 export function receive(file: string, event: WpEvent, by: string | null = null): WpEvent {
-  return appendEvent(file, { page: event.page, type: RECEIVED, data: { event: event.id } }, 'cli', by)
+  return appendEvent(file, { pad: event.pad, type: RECEIVED, data: { event: event.id } }, 'cli', by)
 }
 
 /** Record that an agent (`by`) handled `event` (`workpad handled`): it is no longer handed out. */
 export function handle(file: string, event: WpEvent, by: string | null = null): WpEvent {
-  return appendEvent(file, { page: event.page, type: HANDLED, data: { event: event.id } }, 'cli', by)
+  return appendEvent(file, { pad: event.pad, type: HANDLED, data: { event: event.id } }, 'cli', by)
 }
 
 // ---- handing out ---------------------------------------------------------------------------------

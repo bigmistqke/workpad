@@ -61,7 +61,7 @@ const ev = (n: number, data: Record<string, unknown>) =>
   ({
     id: String(n),
     ts: new Date(Date.UTC(2026, 11, 16, 10, n)).toISOString(),
-    page: 'p',
+    pad: 'p',
     type: PLAN,
     action: null,
     data: { id: 'x', ...data },
@@ -127,7 +127,7 @@ test('tasks: the window draws the title, the description, and each step with its
     ({
       id: `u${n}`,
       ts: new Date(Date.UTC(2026, 11, 16, 10, n)).toISOString(),
-      page: 'p',
+      pad: 'p',
       type: 'task:update',
       action: null,
       from: 'cli',
@@ -233,7 +233,7 @@ const file = (p: { dir: string }, name: string, text: string) => {
 
 /** PLAN_DATA planned as task list `faster` on goldens, as `task new` appends it. */
 const seed = (p: { file: string }) =>
-  appendEvent(p.file, { page: 'goldens', type: PLAN, data: { id: 'faster', ...PLAN_DATA } }, 'cli', 'agent-1')
+  appendEvent(p.file, { pad: 'goldens', type: PLAN, data: { id: 'faster', ...PLAN_DATA } }, 'cli', 'agent-1')
 
 const of = (p: { file: string }, type: string) => readEvents(p.file).filter((e: WpEvent) => e.type === type)
 
@@ -246,7 +246,7 @@ test('task new: appends the plan as data; a problem exits 1 with nothing appende
     assert.equal(planned.exit, 0)
     assert.match(planned.out, /^planned faster on goldens: 0 \/ 2 ticked/)
     const [plan] = of(p, PLAN)
-    assert.equal(plan!.page, 'goldens')
+    assert.equal(plan!.pad, 'goldens')
     assert.equal(plan!.by, 'agent-1')
     assert.deepEqual(plan!.data, {
       id: 'faster',
@@ -261,7 +261,7 @@ test('task new: appends the plan as data; a problem exits 1 with nothing appende
       { id: 'faster', n: 0, total: 2, note: '', state: 'running', eta: null, plan: { title: 'Faster tests', step: 'Baseline' } },
     ])
     // its chat's birth (state.ts chatOf): the task plugin's own, so never gone from the page; once
-    const born = () => of(p, 'chat:new').map(e => [e.page, e.data])
+    const born = () => of(p, 'chat:new').map(e => [e.pad, e.data])
     assert.deepEqual(born(), [['goldens', { chat: 'task-faster', source: 'task' }]])
 
     // the plan's problems
@@ -360,7 +360,7 @@ test('task log: its count is the ticked steps; without a plan it is refused', as
     JSON.stringify({
       id: 'x1',
       ts: new Date().toISOString(),
-      page: 'goldens',
+      pad: 'goldens',
       type: PLAN,
       action: null,
       data: { id: 'faster', ...PLAN_DATA },
@@ -417,7 +417,7 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
 
     const { out } = await run(p, cmd, ['goldens', 'faster', 'setup', 'in-process'], { reflection })
     const [tick] = of(p, TICK)
-    assert.equal(tick!.page, 'goldens')
+    assert.equal(tick!.pad, 'goldens')
     assert.equal(tick!.by, 'agent-1')
     assert.deepEqual(tick!.data, { id: 'faster', step: 'Setup in-process', reflection: REFLECTION })
     const e = readEvents(p.file).at(-1)!
@@ -472,7 +472,7 @@ test('tasks: a log line that sets the ETA has it, the old one too when it moved 
     ({
       id: ts,
       ts,
-      page: 'p',
+      pad: 'p',
       type: 'task:update',
       from: 'cli',
       data: { id: 'x', plan: { step: 'One' }, ...data },

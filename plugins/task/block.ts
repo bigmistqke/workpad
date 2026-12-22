@@ -11,13 +11,13 @@ import type { Mount, WpEvent } from '../../src/define.ts'
 import { PLAN, TICK, UPDATE, taskListsOn } from './state.ts'
 import { barOf, taskListWindow } from './window.ts'
 
-/** The block's props (index.ts): the task list's id and the page it was planned on. */
+/** The block's props (index.ts): the task list's id and the pad it was planned on. */
 export interface TaskBlockProps {
   id: string
-  page: string
+  pad: string
 }
 
-const mount: Mount<TaskBlockProps> = (el, { id, page }, api) => {
+const mount: Mount<TaskBlockProps> = (el, { id, pad: page }, api) => {
   const own = page === api.pad
   let elsewhere: WpEvent[] = []
   const events = own ? () => api.events() : () => elsewhere

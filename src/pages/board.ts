@@ -30,7 +30,7 @@ export interface Waiting {
 export const waitingOn = (p: IndexPad): Waiting => ({
   open: p.open.length,
   unread: p.unread,
-  unreceived: p.unreceived,
+  unreceived: p.notReceived,
 })
 
 /** What waits for the reader: not the answers no agent received, which wait for an agent. */

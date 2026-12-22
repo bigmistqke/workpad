@@ -10,7 +10,7 @@ const MIN = 60_000
 function page(
   name: string,
   minutesAgo: number,
-  waits: Partial<Pick<IndexPad, 'open' | 'unread' | 'unreceived' | 'labels'>> = {},
+  waits: Partial<Pick<IndexPad, 'open' | 'unread' | 'notReceived' | 'labels'>> = {},
   updatedAgo = minutesAgo,
 ) {
   return {
@@ -23,8 +23,8 @@ function page(
     updated: NOW - Math.min(minutesAgo, updatedAgo) * MIN,
     open: [],
     unread: 0,
-    unreceived: 0,
-    first: { question: null, unreceived: null, unread: null, any: null },
+    notReceived: 0,
+    first: { question: null, notReceived: null, unread: null, any: null },
     ...waits,
   } satisfies IndexPad
 }
@@ -52,7 +52,7 @@ const develop = project('develop', [
 const job = project('jobs › retry', [
   page('retry-requests', 120, { unread: 1 }),
   page('retry-state', 150),
-  page('handed-in', 400, { unreceived: 1 }),
+  page('handed-in', 400, { notReceived: 1 }),
 ])
 const quiet = project('jobs › tel-watch', [page('tel-watch', 60 * 5)])
 const bare = project('worktrees › bare', [])

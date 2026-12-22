@@ -150,7 +150,7 @@ export interface SharedServer {
   origin: string
   pid: number
   version: string
-  projects: { entry: string; dir: string; base: string }[]
+  projects: { server: string; dir: string; base: string }[]
 }
 
 /** The port the shared server recorded in the machine folder, or null. */

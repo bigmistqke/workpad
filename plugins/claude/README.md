@@ -64,7 +64,7 @@ to later), as a `listen` does, and pushes each answer you give there into the se
 message:
 
 ```text
-<channel source="workpad" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
+<channel source="workpad" pad="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
 ```
 
 No `listen` needs to run for the agent, and it gets your answer while it

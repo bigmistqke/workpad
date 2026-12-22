@@ -13,7 +13,7 @@ const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::
 const readerSays = (dir: string, page: string, chat: string, id: string) =>
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
       '\n',
   )
 
@@ -66,7 +66,7 @@ test(
       JSON.stringify({
         id: 'c1',
         ts: new Date().toISOString(),
-        page: 'mine',
+        pad: 'mine',
         type: 'chat:message',
         action: null,
         data: { chat: 'talk', text: '?' },
@@ -99,7 +99,7 @@ test('the Stop hook: open forms whose chat talked this turn are marked, once per
     input: 'Pino, then?\n',
   })
   assert.equal(said.status, 0, said.stderr)
-  readerSays(proj.dir, 'mine', 'page', 'c1')
+  readerSays(proj.dir, 'mine', 'pad', 'c1')
   const first = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
   assert.match(first, MARK)
   assert.doesNotMatch(first, /cache \(its chat/)
@@ -243,8 +243,8 @@ test('the Stop hook: an answer the channel sent that the conversation does not h
   fs.writeFileSync(transcript, '{"type":"user","message":"hi"}\n')
   const now = () => new Date().toISOString()
   // the reader writes; the session's channel sent it, and Claude Code holds it till the turn ends
-  fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), page: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
-  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), page: 'mine', type: 'workpad:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), pad: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), pad: 'mine', type: 'workpad:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
   const stop = () =>
     proj.run(['claude', 'hook', 'stop'], {
       input: JSON.stringify({ session_id: session, stop_hook_active: false, transcript_path: transcript }),

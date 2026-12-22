@@ -212,13 +212,13 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const opened = new Map<string, Set<string>>()
     for (const e of events) {
       if (e.type === CHAT_NEW && typeof e.data?.chat === 'string' && e.data.source !== DOCUMENT) {
-        opened.set(e.page, (opened.get(e.page) ?? new Set()).add(e.data.chat))
+        opened.set(e.pad, (opened.get(e.pad) ?? new Set()).add(e.data.chat))
         continue
       }
       if (!isAgentMessage(e)) continue
-      const own = messages.get(e.page)
+      const own = messages.get(e.pad)
       if (own) own.push(e)
-      else messages.set(e.page, [e])
+      else messages.set(e.pad, [e])
     }
     const pages = await Promise.all(
       listed.map(async p => {
@@ -254,7 +254,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const p = listed.find(x => x.id === id) ?? listed[0]
     if (!p) return { items: [], upTo: null }
     const items = (await snapshot([p], events)).pages[0]?.attention ?? []
-    return { items, upTo: events.findLast(e => e.page === p.id)?.id ?? null }
+    return { items, upTo: events.findLast(e => e.pad === p.id)?.id ?? null }
   }
 
   /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */

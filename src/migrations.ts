@@ -23,7 +23,23 @@ export const migrations: Step[] = [
       '.gitignore': (text: string) => text.replace(/^pages\/$/m, 'pads/'),
     },
   }),
+  step(2, 'the log says pad', {
+    files: {
+      // a pad archived because its file went keeps its id beside its events (src/gone.ts)
+      'archive/.gone/**/*.json': (record: Record<string, unknown>) => withKey(record, 'page', 'pad'),
+    },
+    events: {
+      '*': e => withKey(e, 'page', 'pad'),
+      'workpad:unsubscribe': e => ({ ...e, data: withKey(e.data, 'page', 'pad') }),
+    },
+  }),
 ]
+
+/** `value` with its key `from` named `to`, in its place among the others; as it is without one. */
+function withKey<T extends object>(value: T, from: string, to: string): T {
+  if (!(from in value)) return value
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k === from ? to : k, v])) as T
+}
 
 /** The machine config's (`~/.config/workpad/config.json`), with a record of their own beside it. */
 export const machineMigrations: MachineStep[] = []

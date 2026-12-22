@@ -1,6 +1,6 @@
 // The `::task` block: a task list's window in the page, the one its card docks. Of the page it is on,
 // with its chat, following ticks live; of another page (`page=`), its steps live too, no chat, its
-// title a link to it docked on its own page. A plugin's block places one with `ctx.task(page, id)`.
+// title a link to it docked on its own page. A plugin's block places one with `ctx.task(pad, id)`.
 import { test } from 'node:test'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -31,7 +31,7 @@ const JOB = `# Job
 
 ## Tasks
 
-::task{id=faster page=goldens}
+::task{id=faster pad=goldens}
 
 ::task{id=here}
 

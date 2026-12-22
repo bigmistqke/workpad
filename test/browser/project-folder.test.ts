@@ -42,7 +42,7 @@ test(
     ])
     assert.equal(appended.status, 0, appended.stderr)
     assert.equal(b.logged(appended.stdout).data.text, 'from A')
-    assert.ok(!a.events().some(e => e.page === 'plan'), 'nothing in A’s log')
+    assert.ok(!a.events().some(e => e.pad === 'plan'), 'nothing in A’s log')
 
     const shown = a.run(['-C', toB, 'show', 'plan'])
     assert.equal(shown.stdout.trim(), b.url('plan'), shown.stderr)

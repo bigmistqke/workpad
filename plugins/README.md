@@ -104,7 +104,7 @@ export default function votes() {
         description: 'print the votes per page',
         run(ctx) {
           const counts = new Map<string, number>()
-          for (const e of read(ctx.eventsFile).events) if (e.type === 'votes:up') counts.set(e.page, (counts.get(e.page) ?? 0) + 1)
+          for (const e of read(ctx.eventsFile).events) if (e.type === 'votes:up') counts.set(e.pad, (counts.get(e.pad) ?? 0) + 1)
           for (const [page, n] of counts) console.log(`${page}: ${n}`)
         },
       },

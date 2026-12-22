@@ -16,7 +16,7 @@
  *   GET  /api/wp/status | listeners | followers | attention | channels | stamps | handed-out | docs
  *   POST /api/wp/markdown                  readers' messages as HTML
  *   GET  /api/wp/pad | render | anchors    a page as stored, rendered, its anchors (?pad=<id>)
- *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
+ *   POST /api/wp/render                    a source rendered as a pad would be: { pad, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
  *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
  *   POST /api/wp/forms/hold | release | settle, handled, append, pad, move, archive, destroy, ping   the writes (the token)
@@ -106,7 +106,7 @@ export interface Core {
   /** the API's writes, by who writes (`by`, the body's `agent`); each throws a failure with why */
   forms(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null): Promise<unknown>
   handled(body: Record<string, unknown>, by: string | null): unknown
-  /** an agent's event, as `workpad append` writes it: { page, type, data, session? } */
+  /** an agent's event, as `workpad append` writes it: { pad, type, data, session? } */
   agentAppend(body: Record<string, unknown>, by: string | null): Promise<WpEvent>
   writePage(body: Record<string, unknown>, by: string | null): unknown
   move(body: Record<string, unknown>, by: string | null): unknown
@@ -351,7 +351,7 @@ export function workpadPlugin(core: Core): Plugin {
           },
         ),
         // what the browser writes, open as the pages are: an event appended once, though sent again
-        'POST /events': open('append an event: { type, page, data, id? } → the event as appended', async req =>
+        'POST /events': open('append an event: { type, pad, data, id? } → the event as appended', async req =>
           core.append(await bodyOf(req)),
         ),
         // an agent shows the reader a place on a page: every tab with it open scrolls there
@@ -395,7 +395,7 @@ export function workpadPlugin(core: Core): Plugin {
         // what `workpad append` writes, for an agent whose commands run on another machine (its
         // shared server relays the reply): the agent's own, by `agent`
         'POST /append': write(
-          "append an agent's event, as `workpad append` does: { page, type, data, agent, session? } → the event",
+          "append an agent's event, as `workpad append` does: { pad, type, data, agent, session? } → the event",
           (body, by) => core.agentAppend(body, by),
         ),
         'POST /pad': write('write a pad: { pad, markdown, agent? } → { pad, file, url, created }', (body, by) =>

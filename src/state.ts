@@ -222,7 +222,7 @@ export function pagesOf(s: StateSource): PadInfo[] {
 export function formsOf(s: StateSource): FormInfo[] {
   const marks = { received: () => false, handled: () => false }
   return s.statuses.flatMap(p => {
-    const own = s.events.filter(e => e.page === p.pad)
+    const own = s.events.filter(e => e.pad === p.pad)
     const details = s.details(p.pad)
     const url = pageUrl(s.base, p.pad)
     return p.questions.map(({ name, state }): FormInfo => {
@@ -279,10 +279,10 @@ export function chatsOf(s: StateSource): ChatInfo[] {
   const replaced = new Set<string>()
   for (const e of s.events) {
     // a chat's birth (chat-new.ts) is no message in it
-    if (!pages.has(e.page) || e.type.startsWith('workpad:') || e.type === CHAT_NEW || typeof e.data?.chat !== 'string')
+    if (!pages.has(e.pad) || e.type.startsWith('workpad:') || e.type === CHAT_NEW || typeof e.data?.chat !== 'string')
       continue
     if (e.data.replaces) replaced.add(String(e.data.replaces))
-    const key = `${e.page}\n${e.data.chat}`
+    const key = `${e.pad}\n${e.data.chat}`
     byChat.set(key, [...(byChat.get(key) ?? []), e])
   }
   return [...byChat].map(([key, messages]) => {
@@ -302,7 +302,7 @@ export function subscriptionsOf(s: Pick<StateSource, 'base' | 'events'>): Subscr
   return subscriptions(s.events).map(e => ({
     project: s.base,
     agent: e.by!,
-    pad: e.page,
+    pad: e.pad,
     since: e.ts,
     channel: !!e.data?.channel,
     ...(e.data?.unfollowed ? { unfollowed: true as const } : {}),

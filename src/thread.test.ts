@@ -15,7 +15,7 @@ const ev = (
 ): WpEvent => ({
   id,
   ts,
-  page: 'decisions',
+  pad: 'decisions',
   type,
   action: null,
   data,

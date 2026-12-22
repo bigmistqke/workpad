@@ -79,18 +79,18 @@ export function createMessages({ project, config }: ServerContext, deps: Message
     const chats = new Map<string, { firsts: Map<string, number>; next: number }>()
     const firstOf = (e: WpEvent) => {
       const chat = String(e.data.chat)
-      const at = `${e.page}\0${chat}`
+      const at = `${e.pad}\0${chat}`
       let numbered = chats.get(at)
       if (!numbered) {
         const firsts = new Map<string, number>()
         let next = 1
-        for (const x of agentMessagesIn(events, e.page, chat)) {
+        for (const x of agentMessagesIn(events, e.pad, chat)) {
           firsts.set(x.id, next)
           next += formsIn(String(x.data.text ?? '')).filter(f => !f.name).length
         }
         // the messages another replaced are no longer asked for
         for (const x of events)
-          if (x.page === e.page && isAgentMessage(x) && x.data.chat === chat && !firsts.has(x.id)) agentRenders.delete(x.id)
+          if (x.pad === e.pad && isAgentMessage(x) && x.data.chat === chat && !firsts.has(x.id)) agentRenders.delete(x.id)
         chats.set(at, (numbered = { firsts, next }))
       }
       // a replaced message asked for all the same: numbered after the chat's others
@@ -102,13 +102,13 @@ export function createMessages({ project, config }: ServerContext, deps: Message
       const chat = String(e.data.chat)
       const text = String(e.data.text ?? '')
       const first = firstOf(e)
-      const key = JSON.stringify([text, e.page, chat, first, deps.files(), deps.filter().key])
+      const key = JSON.stringify([text, e.pad, chat, first, deps.files(), deps.filter().key])
       const kept = agentRenders.get(e.id)
       if (kept?.key === key) return kept.got
-      const file = e.page.startsWith('-/')
-        ? path.join(project.dir, e.page.slice(2))
-        : path.join(project.pagesDir, `${e.page}.md`)
-      const got = pages.agentMessage(text, deps.context(), { page: e.page, file, chat, first, prefix: `m${e.id}-` })
+      const file = e.pad.startsWith('-/')
+        ? path.join(project.dir, e.pad.slice(2))
+        : path.join(project.pagesDir, `${e.pad}.md`)
+      const got = pages.agentMessage(text, deps.context(), { page: e.pad, file, chat, first, prefix: `m${e.id}-` })
       keep(agentRenders, e.id, { key, got }, got)
       return got
     })
@@ -137,8 +137,8 @@ export function createMessages({ project, config }: ServerContext, deps: Message
       const key = `${e.id}\0${show}`
       let got = contextRenders.get(key)
       if (!got) {
-        const file = e.page.startsWith('-/') ? path.join(project.dir, e.page.slice(2)) : path.join(project.pagesDir, `${e.page}.md`)
-        got = pages.blocks(show, deps.context(), { page: e.page, file, prefix: `c${e.id}-` })
+        const file = e.pad.startsWith('-/') ? path.join(project.dir, e.pad.slice(2)) : path.join(project.pagesDir, `${e.pad}.md`)
+        got = pages.blocks(show, deps.context(), { page: e.pad, file, prefix: `c${e.id}-` })
         keep(contextRenders, key, got, got)
       }
       const shown = await got

@@ -478,7 +478,7 @@ function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
   const pill = (kind: 'question' | 'unread' | 'unreceived', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${toAnchor(url, first?.[kind], kind === 'unread' ? first?.views?.unread : undefined)}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${toAnchor(url, first?.[kind === 'unreceived' ? 'notReceived' : kind], kind === 'unread' ? first?.views?.unread : undefined)}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet

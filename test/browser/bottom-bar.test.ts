@@ -76,7 +76,7 @@ test(
   async t => {
     const { proj, page, errors } = await setUp(t)
     say(proj, 'w', 'strategy', 'A is closest to what you said yesterday.')
-    say(proj, 'w', 'page', 'I built the bar, have a look.')
+    say(proj, 'w', 'pad', 'I built the bar, have a look.')
     await page.goto(proj.url('w'))
     const bar = page.locator('#wp-bar')
     const questions = bar.locator('[data-pill=questions]')
@@ -136,7 +136,7 @@ test(
     const { proj, page, errors } = await setUp(t)
     say(proj, 'w', 'strategy', 'A is closest to what you said yesterday.')
     say(proj, 'w', 'strategy', 'B keeps a window per chat.')
-    say(proj, 'w', 'page', 'I built the bar, have a look.')
+    say(proj, 'w', 'pad', 'I built the bar, have a look.')
     await page.goto(proj.url('w'))
     await page.locator('form[name=strategy] .wp-chat-message').first().waitFor()
     // one settled with nothing unread

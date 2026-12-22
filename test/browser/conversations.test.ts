@@ -53,11 +53,11 @@ test(
     })
     // on B the reader asked in the form's chat a while ago; an agent hears B
     seed(proj, [
-      { page: 'b', type: 'workpad:subscribe', by: 'ab57', from: 'cli', data: {}, minutesAgo: 30 },
-      { page: 'b', type: 'chat:message', data: { chat: 'pick', text: 'why left?\nmore below' }, minutesAgo: 20 },
+      { pad: 'b', type: 'workpad:subscribe', by: 'ab57', from: 'cli', data: {}, minutesAgo: 30 },
+      { pad: 'b', type: 'chat:message', data: { chat: 'pick', text: 'why left?\nmore below' }, minutesAgo: 20 },
     ])
     // on A the agent said something just now, not read yet
-    say(proj, 'a', 'page', 'Done: **one line** per tool call.\n\nAnd more after it.')
+    say(proj, 'a', 'pad', 'Done: **one line** per tool call.\n\nAnd more after it.')
 
     await page.goto(proj.url(''))
     await page.waitForSelector('[data-board=state] .wp-convos')
@@ -100,16 +100,16 @@ test('conversations: a click lands on the chat on its page, and once read the pi
     await b.close()
     await proj.close()
   })
-  say(proj, 'a', 'page', 'Read me.')
+  say(proj, 'a', 'pad', 'Read me.')
   await page.setViewportSize({ width: 1100, height: 700 })
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo .wp-count-pill')
-  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/a#chat:page')
+  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/a#chat:pad')
   // a click anywhere on the row goes there: on its last line, which the title's link covers
   await page.click('.wp-convo .wp-convo-last', { force: true })
-  await page.waitForURL(/\/a#chat:page$/)
+  await page.waitForURL(/\/a#chat:pad$/)
   const inView = await until('the chat in view', () =>
-    page.$eval('[id="chat:page"]', el => {
+    page.$eval('[id="chat:pad"]', el => {
       const r = el.getBoundingClientRect()
       return r.top < innerHeight && r.bottom > 0 ? true : null
     }),
@@ -134,14 +134,14 @@ test('conversations: a message that comes while the overview is open shows at on
     await b.close()
     await proj.close()
   })
-  seed(proj, [{ page: 'a', type: 'chat:message', data: { chat: 'page', text: 'earlier on A' }, minutesAgo: 5 }])
+  seed(proj, [{ pad: 'a', type: 'chat:message', data: { chat: 'pad', text: 'earlier on A' }, minutesAgo: 5 }])
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo')
   await becomes(
     async () => (await rows(page)).map(r => r.page),
     ['Page A'],
   )
-  say(proj, 'b', 'page', 'new on B')
+  say(proj, 'b', 'pad', 'new on B')
   await until('B at the top', async () => {
     const r = await rows(page)
     return r[0]?.page === 'Page B' && r[0].last === 'new on B' && r[0].unread === '1' ? true : null
@@ -150,7 +150,7 @@ test('conversations: a message that comes while the overview is open shows at on
     async () => (await rows(page)).map(r => r.page),
     ['Page B', 'Page A'],
   )
-  say(proj, 'a', 'page', 'and A again')
+  say(proj, 'a', 'pad', 'and A again')
   await until('A back at the top', async () => {
     const r = await rows(page)
     return r[0]?.page === 'Page A' && r[0].last === 'and A again' ? true : null
@@ -169,9 +169,9 @@ test("conversations: every chat is listed, the column scrolling; an archived pag
   seed(
     proj,
     Array.from({ length: 10 }, (_, i) => ({
-      page: `p${i}`,
+      pad: `p${i}`,
       type: 'chat:message',
-      data: { chat: 'page', text: `line ${i}` },
+      data: { chat: 'pad', text: `line ${i}` },
       minutesAgo: i + 1,
     })),
   )
@@ -192,8 +192,8 @@ test("conversations: a folder's overview lists its own folder's chats", { timeou
     await b.close()
     await proj.close()
   })
-  say(proj, 'f/x', 'page', 'in the folder')
-  say(proj, 'top', 'page', 'outside it')
+  say(proj, 'f/x', 'pad', 'in the folder')
+  say(proj, 'top', 'pad', 'outside it')
   await page.goto(proj.url('f/'))
   await page.waitForSelector('.wp-convos')
   await becomes(
@@ -201,6 +201,6 @@ test("conversations: a folder's overview lists its own folder's chats", { timeou
     (await rows(page, '')).map(r => [r.page, r.last]),
     [['In f', 'in the folder']],
   )
-  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/f/x#chat:page')
+  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/f/x#chat:pad')
   assert.deepEqual(errors, [])
 })

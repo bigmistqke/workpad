@@ -14,7 +14,7 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   const answer = (id: string, data: Record<string, unknown> = {}, type = 'q') =>
     fs.appendFileSync(
       log,
-      JSON.stringify({ id, ts: new Date().toISOString(), page: 'p', type, action: 'Go', data }) + '\n',
+      JSON.stringify({ id, ts: new Date().toISOString(), pad: 'p', type, action: 'Go', data }) + '\n',
     )
   answer('a1')
   answer('a2')
@@ -112,7 +112,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
   // the reader answers: both hear it
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'r1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
+    JSON.stringify({ id: 'r1', ts: new Date().toISOString(), pad: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
   // a writes in a chat: b hears it, a does not
   proj.cli('append', '--agent', 'a', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'b?' }))
@@ -153,7 +153,7 @@ test(
     const answer = (id: string, page: string) =>
       fs.appendFileSync(
         log,
-        JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n',
+        JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Go', data: {} }) + '\n',
       )
     answer('onc', 'c')
     answer('onb', 'b')
@@ -180,7 +180,7 @@ test('listen runs on, printing each as it comes; --follow and a --timeout withou
   t.after(() => proj.close())
   const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const answer = (id: string) =>
-    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n')
+    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), pad: 'p', type: 'q', action: 'Go', data: {} }) + '\n')
 
   const follow = proj.run(['listen', '--pad', 'p', '--follow'])
   assert.equal(follow.status, 1)

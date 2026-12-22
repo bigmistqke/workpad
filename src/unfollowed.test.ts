@@ -107,7 +107,7 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   const u = hold('unfollowed=1&agent=lead')
   await told(u, ['notes/a', 'plan'])
   // the session's channel is open, never confirmed, and the session is subscribed to the page
-  appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: 'plan', type: SUBSCRIBE }, 'cli', 's1')
+  appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { pad: 'plan', type: SUBSCRIBE }, 'cli', 's1')
   const channel = new AbortController()
   const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
   void fetch(`${base}/api/wp/channel?id=c1&session=s1`, { signal: channel.signal, headers: { 'x-workpad-token': token } }).catch(
@@ -131,7 +131,7 @@ test('a served file joins once the log names it (an answer on its form), as a pa
   fs.writeFileSync(path.join(dir, 'job', 'job.md'), '# Job\n\n:::form{name=go}\n:button[Go]\n:::\n')
   await new Promise(r => setTimeout(r, 200))
   assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'a file no one opened or answered is no page')
-  appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: '-/job/job.md', type: 'go', data: {} })
+  appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { pad: '-/job/job.md', type: 'go', data: {} })
   await told(u, ['-/job/job.md', 'notes/a', 'plan'])
   u.stop()
 })

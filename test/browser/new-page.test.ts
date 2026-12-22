@@ -26,7 +26,7 @@ test(
     assert.match(refused.stdout, /a link to `other#form:nope`, which other doesn't have/)
     assert.match(refused.stderr, /nothing was written/)
     assert.equal(fs.existsSync(file('design/plan')), false, 'no file')
-    assert.equal(proj.events().filter(e => e.page === 'design/plan').length, 0, 'nothing in the log for it')
+    assert.equal(proj.events().filter(e => e.pad === 'design/plan').length, 0, 'nothing in the log for it')
 
     // the same name again, from standard input: it is still free
     const made = proj.run(['new', 'design/plan', '--file', '-'], { input: GOOD })
@@ -85,7 +85,7 @@ test(
     // nothing in the log: a name with events stays taken, and the page would be made as later-2
     await waiting.waitForTimeout(1500)
     assert.deepEqual(
-      proj.events().filter(e => e.page === 'later'),
+      proj.events().filter(e => e.pad === 'later'),
       [],
       'nothing in the log for a page not made yet',
     )

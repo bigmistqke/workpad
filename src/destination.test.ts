@@ -15,7 +15,7 @@ registerPlugins([chatPlugin(), taskPlugin()])
 const agentSays = (id: string, chat: string, text: string): WpEvent => ({
   id,
   ts: `2026-12-01T10:00:0${id.length}.000Z`,
-  page: 'work',
+  pad: 'work',
   type: 'chat:message',
   action: null,
   data: { chat, text },
@@ -82,7 +82,7 @@ test('a chat gone from its page is dangling: not unread, not in the attention li
   const born = (id: string, chat: string, source: string): WpEvent => ({
     id,
     ts: '2026-12-01T10:00:00.000Z',
-    page: 'work',
+    pad: 'work',
     type: 'chat:new',
     action: null,
     data: { chat, source },
@@ -94,7 +94,7 @@ test('a chat gone from its page is dangling: not unread, not in the attention li
     agentSays('m2', 'notes', 'A chat on the page: waits.'),
     agentSays('m3', 'removed', 'A chat whose block is gone.'),
     agentSays('m4', 'pick', 'A form chat: waits.'),
-    agentSays('m5', 'page', 'The page chat: waits.'),
+    agentSays('m5', 'pad', 'The pad chat: waits.'),
   ]
   const s = projectStatus({
     pages: [{ id: 'work', file: '/p/work.md', title: 'Work', asks: ['pick'], chats: ['notes', 'pick'] }],
@@ -108,7 +108,7 @@ test('a chat gone from its page is dangling: not unread, not in the attention li
   assert.deepEqual(page.unread.map(e => e.id).sort(), ['m1', 'm2', 'm4', 'm5'])
   assert.deepEqual(page.attention.map(i => i.id).sort(), ['form:pick', 'm1', 'm2', 'm4', 'm5'])
   const lines = conversationsOf({ base: '', statuses: s.pages, events: log, details: () => [] })
-  assert.deepEqual(lines.map(l => l.chat).sort(), ['notes', 'page', 'pick', 'task-faster'])
+  assert.deepEqual(lines.map(l => l.chat).sort(), ['notes', 'pad', 'pick', 'task-faster'])
   // a page whose chats are not known (no config) has none dangling
   const unknown = projectStatus({
     pages: [{ id: 'work', file: '/p/work.md', title: 'Work', asks: [] }],

@@ -51,7 +51,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     JSON.stringify({
       id: 'mx4uzhxq-2be4b1',
       ts: new Date().toISOString(),
-      page: 'p',
+      pad: 'p',
       type: 'chat:message',
       action: null,
       data: {},
@@ -79,7 +79,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     const r = await fetch('/api/wp/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'p', type: 'chat:message', data: {} }),
+      body: JSON.stringify({ pad: 'p', type: 'chat:message', data: {} }),
     })
     return { status: r.status, body: await r.json() }
   })

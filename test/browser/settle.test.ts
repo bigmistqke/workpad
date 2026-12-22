@@ -229,7 +229,7 @@ test('settle --replace-with refuses while the form chat waits for an answer; onc
   // the reader's message: not from the command line
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), page: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why pino?' } }) +
+    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), pad: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why pino?' } }) +
       '\n',
   )
   const before = fs.readFileSync(file, 'utf8')
@@ -253,7 +253,7 @@ test('settle without --replace-with still settles a form whose chat waits for an
   t.after(() => proj.close())
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), page: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why?' } }) + '\n',
+    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), pad: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why?' } }) + '\n',
   )
   const r = proj.run(['settle', 'p', 'logger'])
   assert.equal(r.status, 0, r.stderr)

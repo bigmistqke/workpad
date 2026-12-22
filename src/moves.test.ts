@@ -13,14 +13,14 @@ import type { WpEvent } from './define.ts'
 const ev = (id: string, page: string, type = 'pick', extra: Partial<WpEvent> = {}): WpEvent => ({
   id,
   ts: '1',
-  page,
+  pad: page,
   type,
   action: null,
   data: {},
   ...extra,
 })
 const mv = (id: string, from: string, to: string): WpEvent => ev(id, to, MOVED, { data: { from }, from: 'cli' })
-const pages = (events: WpEvent[]) => Object.fromEntries(followMoves(events).map(e => [e.id, e.page]))
+const pages = (events: WpEvent[]) => Object.fromEntries(followMoves(events).map(e => [e.id, e.pad]))
 
 test('followMoves: the events before a move follow it, along a chain; those after stay with the old id', () => {
   const log = [ev('1', 'a'), mv('m1', 'a', 'b'), ev('2', 'b'), mv('m2', 'b', 'c'), ev('3', 'c'), ev('4', 'other')]
@@ -64,15 +64,15 @@ test('followMoves: a cycle is no loop; each move applies once, in order', () => 
 
 test('followMoves: an unsubscribe from the old id is from the page, wherever it went', () => {
   const sub = ev('s', 'a', 'workpad:subscribe', { from: 'cli', by: 'lead' })
-  const unsub = ev('u', '', 'workpad:unsubscribe', { from: 'cli', by: 'lead', data: { agent: 'lead', page: 'a' } })
-  const live = (events: WpEvent[]) => subscriptions(followMoves(events)).map(e => `${e.by}@${e.page}`)
+  const unsub = ev('u', '', 'workpad:unsubscribe', { from: 'cli', by: 'lead', data: { agent: 'lead', pad: 'a' } })
+  const live = (events: WpEvent[]) => subscriptions(followMoves(events)).map(e => `${e.by}@${e.pad}`)
   assert.deepEqual(live([sub, mv('m', 'a', 'b')]), ['lead@b'])
   assert.deepEqual(live([sub, unsub, mv('m', 'a', 'b')]), [])
 })
 
 test('status and unread across a move: the answer and the agent\'s unread message count on the new id', () => {
   const answer = ev('a1', 'scratch/x', 'pick')
-  const message = ev('c1', 'scratch/x', 'chat:message', { from: 'cli', data: { chat: 'page', text: 'hi' } })
+  const message = ev('c1', 'scratch/x', 'chat:message', { from: 'cli', data: { chat: 'pad', text: 'hi' } })
   const sub = ev('s1', 'scratch/x', 'workpad:subscribe', { from: 'cli', by: 'lead' })
   const events = followMoves([sub, answer, message, mv('m', 'scratch/x', 'docs/x')])
   const s = projectStatus({
@@ -113,11 +113,11 @@ test('movePage: the file moves, one event is appended, the log is not rewritten;
   const { proj, page } = tmpProject(t)
   page('scratch/notes')
   page('taken')
-  appendEvent(proj.eventsFile, { page: 'scratch/notes', type: 'pick', data: { why: 'x' } })
-  appendEvent(proj.eventsFile, { page: 'scratch/notes', type: 'pick', data: { why: 'y' } })
-  appendEvent(proj.eventsFile, { page: 'scratch/notes', type: 'comments:new', data: { quote: 'a', text: 'b' } })
-  appendEvent(proj.eventsFile, { page: 'scratch/notes', type: 'chat:message', data: { chat: 'page', text: 'c' } })
-  appendEvent(proj.eventsFile, { page: 'scratch/notes', type: 'chat:message', data: { chat: 'page', text: 'd' } }, 'cli')
+  appendEvent(proj.eventsFile, { pad: 'scratch/notes', type: 'pick', data: { why: 'x' } })
+  appendEvent(proj.eventsFile, { pad: 'scratch/notes', type: 'pick', data: { why: 'y' } })
+  appendEvent(proj.eventsFile, { pad: 'scratch/notes', type: 'comments:new', data: { quote: 'a', text: 'b' } })
+  appendEvent(proj.eventsFile, { pad: 'scratch/notes', type: 'chat:message', data: { chat: 'pad', text: 'c' } })
+  appendEvent(proj.eventsFile, { pad: 'scratch/notes', type: 'chat:message', data: { chat: 'pad', text: 'd' } }, 'cli')
   const before = fs.readFileSync(proj.eventsFile, 'utf8')
   const moved = movePage(proj, 'scratch/notes', 'docs/notes', 'lead')
   assert.equal(movedLine(moved.from, moved.to, moved.follows), 'moved scratch/notes → docs/notes: 1 comment, 1 chat, 2 answers follow it')
@@ -127,7 +127,7 @@ test('movePage: the file moves, one event is appended, the log is not rewritten;
   assert.ok(after.startsWith(before), 'the log only grew')
   assert.equal(after.slice(before.length).trim().split('\n').length, 1, 'by one event')
   assert.deepEqual(JSON.parse(after.slice(before.length)).data, { from: 'scratch/notes' })
-  assert.ok(read(proj.eventsFile).events.every(e => e.page === 'docs/notes'))
+  assert.ok(read(proj.eventsFile).events.every(e => e.pad === 'docs/notes'))
   // refused: onto a page, from no page, a repository file
   assert.throws(() => movePage(proj, 'docs/notes', 'taken'), /there is a pad taken already/)
   assert.throws(() => movePage(proj, 'scratch/notes', 'x'), /there is no pad scratch\/notes/)
@@ -140,11 +140,11 @@ test('appending for the old id reaches the moved page, until a page is made ther
   const { proj, page } = tmpProject(t)
   page('a')
   movePage(proj, 'a', 'b')
-  assert.equal(appendEvent(proj.eventsFile, { page: 'a', type: 'pick' }).page, 'b')
+  assert.equal(appendEvent(proj.eventsFile, { pad: 'a', type: 'pick' }).pad, 'b')
   page('a')
-  assert.equal(appendEvent(proj.eventsFile, { page: 'a', type: 'pick' }).page, 'a')
+  assert.equal(appendEvent(proj.eventsFile, { pad: 'a', type: 'pick' }).pad, 'a')
   assert.deepEqual(
-    read(proj.eventsFile).events.map(e => e.page),
+    read(proj.eventsFile).events.map(e => e.pad),
     ['b', 'b', 'a'],
   )
 })
@@ -152,14 +152,14 @@ test('appending for the old id reaches the moved page, until a page is made ther
 test('prune after a move takes what the page had before it moved, and the move; a new page at the old id keeps its own', t => {
   const { proj, page } = tmpProject(t)
   page('a')
-  appendEvent(proj.eventsFile, { page: 'a', type: 'pick' })
+  appendEvent(proj.eventsFile, { pad: 'a', type: 'pick' })
   movePage(proj, 'a', 'b')
   page('a')
-  appendEvent(proj.eventsFile, { page: 'a', type: 'other' })
-  appendEvent(proj.eventsFile, { page: 'b', type: 'pick' })
+  appendEvent(proj.eventsFile, { pad: 'a', type: 'other' })
+  appendEvent(proj.eventsFile, { pad: 'b', type: 'pick' })
   assert.equal(prune(proj.eventsFile, 'b'), 3)
   assert.deepEqual(
-    read(proj.eventsFile).events.map(e => [e.page, e.type]),
+    read(proj.eventsFile).events.map(e => [e.pad, e.type]),
     [['a', 'other']],
   )
 })
@@ -169,16 +169,16 @@ test('handOut on the old id goes on to the new one when the page moves while it 
   page('a')
   const got: string[] = []
   const stop = new AbortController()
-  const done = handOut(proj.eventsFile, { page: 'a', exact: true }, e => void got.push(`${e.page}:${e.data.n}`), {
+  const done = handOut(proj.eventsFile, { page: 'a', exact: true }, e => void got.push(`${e.pad}:${e.data.n}`), {
     interval: 20,
     signal: stop.signal,
     mark: false,
   })
-  appendEvent(proj.eventsFile, { page: 'a', type: 'pick', data: { n: 1 } })
+  appendEvent(proj.eventsFile, { pad: 'a', type: 'pick', data: { n: 1 } })
   await new Promise(r => setTimeout(r, 100))
   movePage(proj, 'a', 'b')
   await new Promise(r => setTimeout(r, 100))
-  appendEvent(proj.eventsFile, { page: 'b', type: 'pick', data: { n: 2 } })
+  appendEvent(proj.eventsFile, { pad: 'b', type: 'pick', data: { n: 2 } })
   await new Promise(r => setTimeout(r, 100))
   stop.abort()
   await done

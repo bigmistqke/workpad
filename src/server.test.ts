@@ -116,7 +116,7 @@ test("the browser's id is kept, and the same send again is appended once", async
     fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id, page: 'retry', type: 'note', data: { n: 1 } }),
+      body: JSON.stringify({ id, pad: 'retry', type: 'note', data: { n: 1 } }),
     }).then(r => r.json())
   const first = await send('m0abc12-0123456789ab')
   assert.equal(first.id, 'm0abc12-0123456789ab')
@@ -132,7 +132,7 @@ test('a send retried after the server restarted is appended once: the server kno
   const first = {
     id: 'm0abc12-00000000000a',
     ts: '2026-12-01T10:00:00.000Z',
-    page: 'q',
+    pad: 'q',
     type: 'pick',
     action: null,
     data: { x: 'A' },
@@ -142,7 +142,7 @@ test('a send retried after the server restarted is appended once: the server kno
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: first.id, page: 'q', type: 'pick', data: { x: 'A' } }),
+      body: JSON.stringify({ id: first.id, pad: 'q', type: 'pick', data: { x: 'A' } }),
     })
   ).json()
   assert.deepEqual(again, first, 'answered with what the log has')
@@ -157,13 +157,13 @@ test('events say who received them: the name the agent gave itself, else its id 
   const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, data: {}, ...e }) + '\n'
   const { base } = await serve({
     'events.ndjson':
-      line({ id: 'm0abc12-00000000000a', ts: '2026-12-01T10:00:00.000Z', page: 'q', type: 'pick' }) +
-      line({ id: 'm0abc12-00000000000b', ts: '2026-12-01T10:00:01.000Z', page: 'q', type: 'pick' }) +
-      line({ id: 'm0abc12-00000000000c', ts: '2026-12-01T10:00:02.000Z', page: 'q', type: 'pick' }) +
+      line({ id: 'm0abc12-00000000000a', ts: '2026-12-01T10:00:00.000Z', pad: 'q', type: 'pick' }) +
+      line({ id: 'm0abc12-00000000000b', ts: '2026-12-01T10:00:01.000Z', pad: 'q', type: 'pick' }) +
+      line({ id: 'm0abc12-00000000000c', ts: '2026-12-01T10:00:02.000Z', pad: 'q', type: 'pick' }) +
       line({
         id: 'm0abc12-00000000000d',
         ts: '2026-12-01T10:00:03.000Z',
-        page: '',
+        pad: '',
         type: 'workpad:name',
         data: { name: 'Helper' },
         from: 'cli',
@@ -172,7 +172,7 @@ test('events say who received them: the name the agent gave itself, else its id 
       line({
         id: 'm0abc12-00000000000e',
         ts: '2026-12-01T10:00:04.000Z',
-        page: 'q',
+        pad: 'q',
         type: 'workpad:received',
         data: { event: 'm0abc12-00000000000a' },
         from: 'cli',
@@ -181,7 +181,7 @@ test('events say who received them: the name the agent gave itself, else its id 
       line({
         id: 'm0abc12-00000000000f',
         ts: '2026-12-01T10:00:05.000Z',
-        page: 'q',
+        pad: 'q',
         type: 'workpad:received',
         data: { event: 'm0abc12-00000000000b' },
         from: 'cli',
@@ -217,7 +217,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
       await fetch(`${base}/api/wp/events`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: 'q', type: 'chat:message', data }),
+        body: JSON.stringify({ pad: 'q', type: 'chat:message', data }),
       })
     ).json()
   const first = await post({ chat: 'c', text: 'one' })
@@ -235,7 +235,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     JSON.stringify({
       id: 'm0abc12-0000000000aa',
       ts: new Date().toISOString(),
-      page: 'q',
+      pad: 'q',
       type: 'workpad:received',
       action: null,
       data: { event: first.id },
@@ -267,7 +267,7 @@ test('events go into the log and come back filtered, picked ones marked', async 
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'q', type: 'note', data: { a: 1 } }),
+      body: JSON.stringify({ pad: 'q', type: 'note', data: { a: 1 } }),
     })
   ).json()
   assert.equal(posted.type, 'note')
@@ -468,7 +468,7 @@ test('.workpad/ watched folder by folder (as on Linux), only what the server rea
   // the log
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'e1', ts: Date.now(), page: 'q', type: 'comment', data: {} }) + '\n',
+    JSON.stringify({ id: 'e1', ts: Date.now(), pad: 'q', type: 'comment', data: {} }) + '\n',
   )
   await until('the log', () => q.seen.includes('events'))
   // a file the config imports from a folder of .workpad/ of its own: the config loads again
@@ -595,17 +595,17 @@ test('every page ends with a chat, unless it says not to or has one of that name
   const pages = path.join(dir, '.workpad', 'pads')
   fs.writeFileSync(path.join(pages, 'plain.md'), '# Plain\n\nText.\n')
   fs.writeFileSync(path.join(pages, 'off.md'), '---\nplugins:\n  chat: false\n---\n# Off\n')
-  fs.writeFileSync(path.join(pages, 'own.md'), '# Own\n\n:::chat{name=page}\nAsk here.\n:::\n')
+  fs.writeFileSync(path.join(pages, 'own.md'), '# Own\n\n:::chat{name=pad}\nAsk here.\n:::\n')
   fs.writeFileSync(path.join(pages, 'id.md'), '# Id\n\n::chat{#page}\n')
-  fs.writeFileSync(path.join(pages, 'shown.md'), '# Shown\n\n```md\n:::chat{name=page}\n:::\n```\n')
+  fs.writeFileSync(path.join(pages, 'shown.md'), '# Shown\n\n```md\n:::chat{name=pad}\n:::\n```\n')
   fs.writeFileSync(path.join(dir, 'README.md'), '# Readme\n')
   const main = async (p: string) => {
     const page = await (await fetch(`${base}/${p}`)).text()
     return page.slice(page.indexOf('id="wp-main"'), page.indexOf('</main>'))
   }
-  const chats = (html: string) => [...html.matchAll(/data-chat="page"/g)].length
+  const chats = (html: string) => [...html.matchAll(/data-chat="pad"/g)].length
   assert.equal(chats(await main('plain')), 1, 'at the bottom of a page')
-  assert.match(await main('plain'), /Text\.<\/p>[\s\S]*data-chat="page"/, 'after its content')
+  assert.match(await main('plain'), /Text\.<\/p>[\s\S]*data-chat="pad"/, 'after its content')
   assert.equal(chats(await main('off')), 0, 'the page turns it off')
   assert.equal(chats(await main('own')), 1, 'one of its own: not a second')
   assert.equal(chats(await main('id')), 1, 'one named by its id: not a second')
@@ -686,7 +686,7 @@ test("an open write from another site is refused: the page's own and the command
     fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ page: 'q', type: 'chat:message', data: { chat: 'talk', text } }),
+      body: JSON.stringify({ pad: 'q', type: 'chat:message', data: { chat: 'talk', text } }),
     })
   const json = { 'content-type': 'application/json' }
   // the command line: no Origin, no Sec-Fetch-Site
@@ -1118,7 +1118,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
     JSON.stringify({
       id,
       ts: '2026-01-01T00:00:00Z',
-      page: 'q',
+      pad: 'q',
       type: 'chat:message',
       action: null,
       data: { chat: 'talk', text },
@@ -1187,7 +1187,7 @@ test("status: the forms in the agent's messages are the page's questions, in a c
     JSON.stringify({
       id,
       ts: '2026-01-01T00:00:00Z',
-      page: 'talks',
+      pad: 'talks',
       type: 'chat:message',
       action: null,
       data: { chat, text },
@@ -1201,7 +1201,7 @@ test("status: the forms in the agent's messages are the page's questions, in a c
         JSON.stringify({
           id: 'r1',
           ts: '2026-01-01T00:00:01Z',
-          page: 'talks',
+          pad: 'talks',
           type: 'talk/way',
           action: 'Send',
           data: {},
@@ -1274,11 +1274,11 @@ test('two plugins bringing the same block is a config error, shown on the page',
 test("status counts the reader's events for an agent: answers and declared ones, not other plugin events", async () => {
   const { base, server } = await serve()
   const post = (type: string, data = {}) =>
-    fetch(`${base}/api/wp/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ page: 'q', type, data }) })
+    fetch(`${base}/api/wp/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pad: 'q', type, data }) })
   await post('votes:up')
   await post('chat:message', { chat: 'talk', text: 'hi' }) // the chat plugin declares it handOut
   await post('pick', { x: 'A' })
-  const types = answersFor((await server.status('q'))[0]!, 'unreceived').map(e => e.type)
+  const types = answersFor((await server.status('q'))[0]!, 'not-received').map(e => e.type)
   assert.deepEqual(types.sort(), ['chat:message', 'pick'])
 })
 
@@ -1372,10 +1372,10 @@ test("the overview's unread pill links the first unread message's own anchor: a 
     'pads/r.md': '# R\n\n:::chat{name=talk}\n:::\n',
     'pads/s.md': '# S\n\nA passage to talk about.\n',
     'events.ndjson':
-      line({ id: 'm1', ts: '2026-01-01T00:00:00Z', page: 'r', type: 'chat:message', data: { chat: 'talk', text: 'hi' }, from: 'cli' }) +
-      line({ id: 'c1', ts: '2026-01-01T00:00:01Z', page: 's', type: 'comments:new', data: { quote: 'passage', text: 'why?' } }) +
-      line({ id: 'b1', ts: '2026-01-01T00:00:01Z', page: 's', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }) +
-      line({ id: 'x1', ts: '2026-01-01T00:00:02Z', page: 's', type: 'chat:message', data: { chat: 'comment-c1', text: 'because' }, from: 'cli' }),
+      line({ id: 'm1', ts: '2026-01-01T00:00:00Z', pad: 'r', type: 'chat:message', data: { chat: 'talk', text: 'hi' }, from: 'cli' }) +
+      line({ id: 'c1', ts: '2026-01-01T00:00:01Z', pad: 's', type: 'comments:new', data: { quote: 'passage', text: 'why?' } }) +
+      line({ id: 'b1', ts: '2026-01-01T00:00:01Z', pad: 's', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }) +
+      line({ id: 'x1', ts: '2026-01-01T00:00:02Z', pad: 's', type: 'chat:message', data: { chat: 'comment-c1', text: 'because' }, from: 'cli' }),
   })
   // the page draws its chat once, so the chat is on it (chat:new)
   await fetch(`${base}/r`)
@@ -1426,7 +1426,7 @@ test('an event on a page id with `..` is refused (400), and the log keeps nothin
   const res = await fetch(`${base}/api/wp/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: '../../outside', type: 'note', data: { n: 1 } }),
+    body: JSON.stringify({ pad: '../../outside', type: 'note', data: { n: 1 } }),
   })
   assert.equal(res.status, 400)
   assert.match((await res.json()).error, /\.\./)

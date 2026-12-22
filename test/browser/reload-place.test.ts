@@ -25,7 +25,7 @@ test('a reload keeps the reader where they were, typing in a chat, over the link
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
     Array.from({ length: 12 }, (_, i) =>
-      JSON.stringify({ id: `m${i}`, ts: ts(i), page: 'q', type: 'chat:message', from: 'cli', data: { chat: 'pick', text: `Message ${i}: a line of talk, long enough to wrap once or twice in the chat's column.` } }),
+      JSON.stringify({ id: `m${i}`, ts: ts(i), pad: 'q', type: 'chat:message', from: 'cli', data: { chat: 'pick', text: `Message ${i}: a line of talk, long enough to wrap once or twice in the chat's column.` } }),
     ).join('\n') + '\n',
   )
   await page.setViewportSize({ width: 1000, height: 800 })

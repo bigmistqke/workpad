@@ -160,7 +160,7 @@ test('a form in a message under a form closes once that form is decided: no long
   // the reader answers the outer form, and the agent decides it
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'o1', ts: new Date().toISOString(), page: 'p', type: 'ask', action: 'Send', data: { pick: 'Yes' } }) + '\n',
+    JSON.stringify({ id: 'o1', ts: new Date().toISOString(), pad: 'p', type: 'ask', action: 'Send', data: { pick: 'Yes' } }) + '\n',
   )
   proj.cli('handled', 'o1')
   await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wp-settled') || null))

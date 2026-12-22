@@ -20,7 +20,7 @@ export function pageOf(proj: Project, session: string, name: string) {
 export function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
       '\n',
   )
 }
@@ -69,7 +69,7 @@ export async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof chan
 
 /** An agent's chat message on `page`, appended with `env` (its session, its WORKPAD_AGENT). */
 export function say(proj: Project, page: string, text: string, env: Record<string, string>) {
-  const r = proj.run(['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text })], {
+  const r = proj.run(['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'pad', text })], {
     env,
   })
   assert.equal(r.status, 0, r.stderr)

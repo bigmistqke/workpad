@@ -47,7 +47,7 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
     Array.from({ length: 25 }, (_, i) =>
       [
         ['talk', `Talk ${i}: a line from the agent.`],
-        ['page', `Page ${i}: a line from the agent.`],
+        ['pad', `Page ${i}: a line from the agent.`],
         ['glimpse', `Glimpse ${i}: a line from the agent.`],
       ] as [string, string][],
     ).flat(),
@@ -57,7 +57,7 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const grown = page.locator('.wp-chat-window[data-chat=talk]')
-  const pageChat = page.locator('.wp-chat-window[data-chat=page]')
+  const pageChat = page.locator('.wp-chat-window[data-chat=pad]')
   const glimpse = page.locator('.wp-chat-window[data-chat=glimpse]')
   for (const win of [grown, pageChat, glimpse])
     await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 25 || null)
@@ -214,9 +214,9 @@ test("the page's own chat grows, at its end and written anywhere else", { timeou
   const proj = await project({
     pages: {
       // written by the page as its last block, a comment after it
-      end: `# End\n\n${filler}\n\n:::chat[Talk here]{name=page}\n:::\n\n<!-- nothing to show -->\n`,
+      end: `# End\n\n${filler}\n\n:::chat[Talk here]{name=pad}\n:::\n\n<!-- nothing to show -->\n`,
       // written in the middle
-      middle: `# Middle\n\n:::chat{name=page}\n:::\n\n${filler}\n`,
+      middle: `# Middle\n\n:::chat{name=pad}\n:::\n\n${filler}\n`,
     },
   })
   const { browser: b, page, errors } = await browser()
@@ -227,7 +227,7 @@ test("the page's own chat grows, at its end and written anywhere else", { timeou
   for (const p of ['end', 'middle'])
     sayAll(
       proj,
-      Array.from({ length: 25 }, (_, i) => ['page', `Line ${i}.`] as [string, string]),
+      Array.from({ length: 25 }, (_, i) => ['pad', `Line ${i}.`] as [string, string]),
       p,
     )
   await page.setViewportSize({ width: 1000, height: 900 })
@@ -236,7 +236,7 @@ test("the page's own chat grows, at its end and written anywhere else", { timeou
     ['middle', 'auto'],
   ] as const) {
     await page.goto(proj.url(p))
-    const win = page.locator('.wp-chat-window[data-chat=page]')
+    const win = page.locator('.wp-chat-window[data-chat=pad]')
     await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 25 || null)
     await becomes(() => win.count(), 1, `${p}: one page chat`)
     await becomes(() => win.getAttribute('data-wp-height'), height, p)

@@ -21,6 +21,8 @@ import path from 'node:path'
 import {
   definePlugin,
   html,
+  renameAttribute,
+  step,
   type Block,
   type Command,
   type CommandContext,
@@ -121,42 +123,48 @@ const end = (state: 'done' | 'failed'): Command => ({
 })
 
 /**
- * `ctx.task(page, id)` in any plugin's block (Plugin.context): the HTML the `::task` block renders
- * for task list `id` on `page`. `page` null, undefined or left out (`ctx.task(id)`) is the block's own page.
+ * `ctx.task(pad, id)` in any plugin's block (Plugin.context): the HTML the `::task` block renders
+ * for task list `id` on `pad`. `pad` null, undefined or left out (`ctx.task(id)`) is the block's own pad.
  */
 declare module '@bigmistqke/workpad' {
   interface DirectiveContext {
     task(id: string): Promise<string>
-    task(page: string | null | undefined, id: string): Promise<string>
+    task(pad: string | null | undefined, id: string): Promise<string>
   }
   interface FenceContext {
     task(id: string): Promise<string>
-    task(page: string | null | undefined, id: string): Promise<string>
+    task(pad: string | null | undefined, id: string): Promise<string>
   }
 }
 
+/** The plugin's migration steps (src/steps.ts). */
+export const migrations = [
+  // `::task{page=}` is `pad=`, once the pads are in pads/
+  step(1, '::task{page=} is pad=', { after: { workpad: 1 }, blocks: { task: b => renameAttribute(b, 'page', 'pad') } }),
+]
+
 const quote = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
-/** Plugin.context's `task`: the `::task` block for `id` on `page` (the block's own when left out), rendered by the block's context. */
+/** Plugin.context's `task`: the `::task` block for `id` on `pad` (the block's own when left out), rendered by the block's context. */
 function taskHtml(ctx: ServerContext, ...args: [string] | [string | null | undefined, string]): Promise<string> {
-  const [page, id] = args.length === 1 ? [null, args[0]] : args
-  return ctx.markdown(`::task{id="${quote(id ?? '')}"${page ? ` page="${quote(page)}"` : ''}}`)
+  const [pad, id] = args.length === 1 ? [null, args[0]] : args
+  return ctx.markdown(`::task{id="${quote(id ?? '')}"${pad ? ` pad="${quote(pad)}"` : ''}}`)
 }
 
 /**
- * `::task{id=<id> page=<page>}`: task list `id`'s window in the page, the one its card docks, live
- * (block.ts); `page` the page it was planned on, by default the block's own. An island: the server
+ * `::task{id=<id> pad=<pad>}`: task list `id`'s window in the pad, the one its card docks, live
+ * (block.ts); `pad` the pad it was planned on, by default the block's own. An island: the server
  * renders nothing of it, the browser draws it from the log.
  */
 const taskBlock: Block<TaskBlockProps> = {
   menu: { group: 'show', summary: "a task list's window, live" },
-  attrs: ['id', 'page'],
+  attrs: ['id', 'pad'],
   props: ctx => {
     const c = ctx as DirectiveContext
     const id = c.attrs.id ?? ''
     if (!id) c.problem('`::task` needs the task list\'s id: `::task{id=<id>}`')
     else if (!isTaskId(id)) c.problem(`\`::task\` reads ${ID_RULE(id)}`)
-    return { id, page: c.attrs.page || c.pad }
+    return { id, pad: c.attrs.pad || c.pad }
   },
   html: () => '',
   client: 'block.js',
@@ -316,7 +324,7 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(`nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
           appendEvent(
             ctx.eventsFile,
-            { page, type: PLAN, data: { id, ...json.plan } },
+            { pad: page, type: PLAN, data: { id, ...json.plan } },
             'cli',
             ctx.agent,
           )
@@ -329,7 +337,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           if (!taskListsOf(events).has(keyOf(page, id)))
             appendEvent(
               ctx.eventsFile,
-              { page, type: UPDATE, data: { id, ...planned(taskOf(events, page, id)!) } },
+              { pad: page, type: UPDATE, data: { id, ...planned(taskOf(events, page, id)!) } },
               'cli',
               ctx.agent,
             )
@@ -377,7 +385,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           if (plan.ticks.has(titleKey(step))) throw new Error(`"${step}" is ticked already`)
           appendEvent(
             ctx.eventsFile,
-            { page, type: TICK, data: { id, step, reflection: reflection.trim() } },
+            { pad: page, type: TICK, data: { id, step, reflection: reflection.trim() } },
             'cli',
             ctx.agent,
           )
@@ -405,6 +413,7 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
+    migrations,
   })
 }
 
@@ -419,7 +428,7 @@ async function move(ctx: CommandContext, page: string, id: string, data: Record<
   const steps = taskOf(before, page, id)
   if (!steps) throw noPlan(page, id)
   const counted = { ...data, n: steps.n, total: steps.total, plan: { title: steps.title, step: steps.step } }
-  const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...counted } }, 'cli', ctx.agent)
+  const event = appendEvent(ctx.eventsFile, { pad: page, type: UPDATE, data: { id, ...counted } }, 'cli', ctx.agent)
   // moving it answers the nudges about it
   for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
   const p = taskListsOf([...before, event]).get(keyOf(page, id))!

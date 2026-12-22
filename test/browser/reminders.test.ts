@@ -13,7 +13,7 @@ const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::
 const readerSays = (dir: string, page: string, chat: string, id: string) =>
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
       '\n',
   )
 
@@ -74,7 +74,7 @@ test(
     proj.run(['listen', '--wait', '--pad', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
     const subscribed = proj.events().filter(e => e.type === 'workpad:subscribe')
     assert.deepEqual(
-      subscribed.map(e => `${e.page}:${e.by}`),
+      subscribed.map(e => `${e.pad}:${e.by}`),
       ['mine:first', 'board:first', 'board:lead'],
     )
     assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)

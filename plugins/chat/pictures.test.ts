@@ -37,7 +37,7 @@ function project() {
   const file = path.join(wp, 'events.ndjson')
   const say = (page: string, chat: string, ...names: string[]) => {
     appendEvent(file, {
-      page,
+      pad: page,
       type: 'chat:message',
       data: { chat, text: `look ${names.map(n => `![](/rg/x${uploadUrl(n)})`).join(' ')}` },
     })

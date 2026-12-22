@@ -178,7 +178,7 @@ test('a held question waits for no one: not open in the index, its page not in t
   const append = (type: string, data: Record<string, unknown>) =>
     fs.appendFileSync(
       log,
-      JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
+      JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), pad: 'plan', type, action: null, data, from: 'cli' }) + '\n',
     )
   const plan = async () =>
     ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pads: { pad: string; open: string[] }[] }[])
@@ -200,7 +200,7 @@ test('a held question waits for no one: not open in the index, its page not in t
 })
 
 test("the shared server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
-  for (const path of ['health', 'index', 'files?base=/develop', 'pads', 'forms', 'stream', 'listen?entry=root'])
+  for (const path of ['health', 'index', 'files?base=/develop', 'pads', 'forms', 'stream', 'listen?server=root'])
     for (const prefix of ['', 'workpad/'])
       assert.equal((await fetch(`${base}/api/${prefix}${path}`)).status, 404, `/api/${prefix}${path}`)
   for (const prefix of ['', 'workpad/'])
@@ -208,7 +208,7 @@ test("the shared server's own endpoints are at /api/wp/…: the old paths answer
 })
 
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
-  const projects = (await (await fetch(`${base}/api/wp/index?entry=root`)).json()) as {
+  const projects = (await (await fetch(`${base}/api/wp/index?server=root`)).json()) as {
     label: string
     pads: { url: string; open: string[] }[]
   }[]
@@ -217,7 +217,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
     ['develop', 'cmux'],
   )
   assert.deepEqual(projects[0]!.pads, [{ ...projects[0]!.pads[0]!, url: '/develop/plan', open: ['pick'] }])
-  assert.deepEqual(await (await fetch(`${base}/api/wp/index?entry=other`)).json(), [])
+  assert.deepEqual(await (await fetch(`${base}/api/wp/index?server=other`)).json(), [])
   // the project's crumb names it as the entry does
   const crumbs = /<nav class="wp-nav"[^>]*>\s*<span>([\s\S]*?)<\/span>/.exec(
     await (await fetch(`${base}/cmux/notes`)).text(),
@@ -241,7 +241,7 @@ test('a page is told when what waits in another project changes, not asked to po
   while (!seen.includes('elsewhere') && Date.now() < end) {
     await fetch(`${base}/develop/api/wp/events`, {
       method: 'POST',
-      body: JSON.stringify({ page: 'plan', type: 'note', data: {} }),
+      body: JSON.stringify({ pad: 'plan', type: 'note', data: {} }),
     })
     for (let i = 0; i < 20 && !seen.includes('elsewhere'); i++) await new Promise(r => setTimeout(r, 25))
   }
@@ -264,7 +264,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   type Told = { projects: { base: string }[] }
   const told: Told[] = []
   const controller = new AbortController()
-  void fetch(`${base}/api/wp/listen?entry=root&agent=lead`, { signal: controller.signal })
+  void fetch(`${base}/api/wp/listen?server=root&agent=lead`, { signal: controller.signal })
     .then(async res => {
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
@@ -297,7 +297,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('held on each project', async () => (await leads('/develop')) === 1 && (await leads('/cmux')) === 1)
   // a second over the same entry is held too
   const second = new AbortController()
-  void fetch(`${base}/api/wp/listen?entry=root&agent=lead`, { signal: second.signal }).catch(() => {})
+  void fetch(`${base}/api/wp/listen?server=root&agent=lead`, { signal: second.signal }).catch(() => {})
   await until('both held', async () => (await leads('/develop')) === 2)
   second.abort()
   await until('the second let go', async () => (await leads('/develop')) === 1)
@@ -318,7 +318,7 @@ test("a listen over an entry, or on the unfollowed pages, is never held for anot
     ((await (await fetch(`${base}/develop/api/wp/listeners`)).json()) as { agent: string | null }[]).filter(
       l => l.agent === 'cross',
     ).length
-  for (const query of ['entry=root&agent=cross', 'unfollowed=1&entry=root&agent=cross']) {
+  for (const query of ['server=root&agent=cross', 'unfollowed=1&server=root&agent=cross']) {
     const controller = new AbortController()
     const res = await fetch(`${base}/api/wp/listen?${query}`, {
       headers: { 'sec-fetch-site': 'cross-site' },
@@ -332,7 +332,7 @@ test("a listen over an entry, or on the unfollowed pages, is never held for anot
   assert.equal(await leads(), 0)
   // one of the config's origins is the server's own
   const controller = new AbortController()
-  const ours = await fetch(`${base}/api/wp/listen?entry=root&agent=cross`, {
+  const ours = await fetch(`${base}/api/wp/listen?server=root&agent=cross`, {
     headers: { origin: 'https://workpad.local' },
     signal: controller.signal,
   })

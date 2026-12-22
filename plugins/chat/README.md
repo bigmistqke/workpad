@@ -2,10 +2,10 @@ A chat between the reader and you: the reader types (Enter sends,
 Shift+Enter starts a new line), you answer, the reader's messages on one side
 and yours on the other. Every form has one under it, for questions about the
 question; a `chat` block puts one anywhere, for talk that isn't about a form;
-and every pad ends with one, the chat `page`, for whatever is about none of
+and every pad ends with one, the chat `pad`, for whatever is about none of
 its questions. A pad turns that one off with `plugins: { chat: false }` in
-its frontmatter, a project with `chat({ page: false })` in its config, and a
-pad with a chat named `page` of its own keeps just that.
+its frontmatter, a project with `chat({ pad: false })` in its config, and a
+pad with a chat named `pad` of its own keeps just that.
 
 On the pad a chat is a window, its title in its bar (its label, else its
 name) and, while it has messages not read yet, a badge with how many, left
@@ -109,10 +109,10 @@ Anything about the plan that isn't a decision: write it here.
 :::
 
 What the block says above the chat is ordinary markdown, and optional:
-`::chat{name=page}` alone is a bare chat. Its label is its title, in its
+`::chat{name=pad}` alone is a bare chat. Its label is its title, in its
 window's bar, in the dock and in ☰: `::chat[Naming the logger]{name=naming}`;
 without one, its name is its title. The chat at the bottom of every pad
-is `::chat[Questions or remarks about this pad]{name=page}`. Give each chat on a pad its own
+is `::chat[Questions or remarks about this pad]{name=pad}`. Give each chat on a pad its own
 name, other than the pad's forms' names: a form's chat has the form's name.
 A chat block written inside a form is one of the form's chats, named in it:
 `::chat{name=speed}` in the form `logger` is the chat `logger/speed`, and a
@@ -161,7 +161,7 @@ pointer is on them).
 `::chat{height=stretch}` fills the view under the pad's header and above
 its bar, without holding the pad still: its
 messages scroll in it under the wheel and its box stays in view. A pad that is one conversation ends with
-`::chat{name=page height=stretch}`.
+`::chat{name=pad height=stretch}`.
 
 `::chat{name=notes bare}` draws the chat without its window: its messages
 and its box alone, no bar, nothing that folds or docks it, as tall as its

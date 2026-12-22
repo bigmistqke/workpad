@@ -60,7 +60,7 @@ function marked(markdown: string, answer: WpEvent | undefined): string {
  */
 function pressed(event: WpEvent, events: WpEvent[], source: string): string {
   const data = (event.data ?? {}) as Record<string, unknown>
-  const out = [`pad ${event.page}`, '', `action ${event.type}, pressed ${event.action ?? ''} ${when(event)} (${event.id}):`]
+  const out = [`pad ${event.pad}`, '', `action ${event.type}, pressed ${event.action ?? ''} ${when(event)} (${event.id}):`]
   const place = placeText(event.at)
   if (Object.keys(data).length) out.push(`  data: ${JSON.stringify(data)}`)
   if (place) out.push(`  at: ${place}`)
@@ -89,7 +89,7 @@ export function thread(id: string, events: WpEvent[], source: string): string {
   // the form and chat it belongs to: a form's answer is its form's, whose chat is named after it; a
   // chat message is its chat's, which may be a form's
   const name = isQuestionName(event.type) ? event.type : typeof d.chat === 'string' ? d.chat : null
-  const out: string[] = [`pad ${event.page}`]
+  const out: string[] = [`pad ${event.pad}`]
   if (!name) {
     out.push('', `${who(event)} ${when(event)} ${event.type} (${event.id}):`, indent(JSON.stringify(d)))
     return out.join('\n')
@@ -97,7 +97,7 @@ export function thread(id: string, events: WpEvent[], source: string): string {
   // a form in an agent's chat message (`<chat>/<name>`) is written there, not in the page; its chat is
   // the one that message is in
   const chat = name.includes('/') ? name.slice(0, name.indexOf('/')) : name
-  const inChat = chat !== name ? chatForms(events, event.page, chat).find(f => f.name === name) : undefined
+  const inChat = chat !== name ? chatForms(events, event.pad, chat).find(f => f.name === name) : undefined
   const form = inChat ? { heading: null, markdown: inChat.markdown } : formSource(source, name)
   const answers = events.filter(e => e.type === name && fromReader(e))
   if (form) {

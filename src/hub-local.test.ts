@@ -41,8 +41,8 @@ const plan = (dir: string, title: string): IndexProject => ({
       updated: Date.now(),
       open: [],
       unread: 0,
-      unreceived: 0,
-      first: { question: null, unreceived: null, unread: null, any: null },
+      notReceived: 0,
+      first: { question: null, notReceived: null, unread: null, any: null },
       tasks: [],
     },
   ],
@@ -130,7 +130,7 @@ test("each running server's projects are listed under the remote and its folder,
   assert.equal(p!.unreachable, undefined)
   assert.equal(all[1]!.pads[0]!.url, `http://localhost:${reveal.port}/plan`)
   assert.deepEqual(
-    ((await (await fetch(`${base}/api/wp/index?entry=dev`)).json()) as IndexProject[]).length,
+    ((await (await fetch(`${base}/api/wp/index?server=dev`)).json()) as IndexProject[]).length,
     2,
   )
 })

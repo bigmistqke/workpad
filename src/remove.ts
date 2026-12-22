@@ -69,7 +69,7 @@ export async function removePage(
     throw refused(`${page || '""'} is not a pad: ${how} is for the pads in .workpad/pads`, 400)
   const file = path.join(project.pagesDir, `${checkedPageId(page)}.md`)
   const exists = fs.existsSync(file)
-  if (!exists && !readEvents(project.eventsFile).some(e => e.page === page))
+  if (!exists && !readEvents(project.eventsFile).some(e => e.pad === page))
     throw refused(`there is no pad ${page}, nor events of it`, 404)
   if (how === 'archive') {
     const done = await archivePage({

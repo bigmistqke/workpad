@@ -26,7 +26,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const check = content === null ? null : await checker(proj, base!)
   // a name with submits in the log stays taken after its page is deleted, so a new page never
   // receives the answers of an old one
-  const answered = new Set(readEvents(proj.eventsFile).map(e => e.page))
+  const answered = new Set(readEvents(proj.eventsFile).map(e => e.pad))
   let made: { id: string; file: string } | null = null
   for (let n = 1; !made; n++) {
     const id = n === 1 ? name : `${name}-${n}`

@@ -52,7 +52,7 @@ export function settleForms(
   const forms = named === 'all' ? [...p.open, ...p.held.map(h => h.name)] : named.filter(unsettled)
   const skipped =
     named === 'all' ? [] : named.filter(n => !unsettled(n)).map(name => ({ name, state: stateOf(p, name) ?? '' }))
-  const event = forms.length ? appendEvent(file, { page: p.pad, type: SETTLE, data: message ? { forms, message } : { forms } }, 'cli', by) : null
+  const event = forms.length ? appendEvent(file, { pad: p.pad, type: SETTLE, data: message ? { forms, message } : { forms } }, 'cli', by) : null
   return { event, forms, skipped }
 }
 
@@ -68,7 +68,7 @@ export function holdForms(file: string, p: PadStatus, names: string[], reason: s
     throw new FormStateError(
       `only a question that waits for the reader is held: ${answered.map(n => `${n} is ${stateOf(p, n)}`).join(', ')}`,
     )
-  return appendEvent(file, { page: p.pad, type: HOLD, data: { forms: names, reason: reason.trim() } }, 'cli', by)
+  return appendEvent(file, { pad: p.pad, type: HOLD, data: { forms: names, reason: reason.trim() } }, 'cli', by)
 }
 
 /** Release held questions (`workpad release`): open again, or as their answers say. */
@@ -79,5 +79,5 @@ export function releaseForms(file: string, p: PadStatus, names: string[], by: st
     throw new FormStateError(
       `${free.join(', ')} ${free.length > 1 ? "aren't" : "isn't"} held on ${p.pad}${p.held.length ? `: held are ${p.held.map(h => h.name).join(', ')}` : ''}`,
     )
-  return appendEvent(file, { page: p.pad, type: RELEASE, data: { forms: names } }, 'cli', by)
+  return appendEvent(file, { pad: p.pad, type: RELEASE, data: { forms: names } }, 'cli', by)
 }

@@ -123,7 +123,7 @@ export function printProblems(id: string, problems: string[]): number {
  */
 export function namesServedFiles(eventsFile: string): boolean {
   try {
-    return fs.readFileSync(eventsFile, 'utf8').includes('"page":"-/')
+    return fs.readFileSync(eventsFile, 'utf8').includes('"pad":"-/')
   } catch {
     return false
   }
@@ -209,9 +209,9 @@ export function configStamp(proj: Project): string {
 export function subscribe(proj: Project, page: string, agent: string | null, data?: Record<string, unknown>) {
   if (!agent) return
   const already = subscriptions(readEvents(proj.eventsFile)).some(
-    e => e.page === page && e.by === agent && (!!data?.own || !e.data?.own),
+    e => e.pad === page && e.by === agent && (!!data?.own || !e.data?.own),
   )
-  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
+  if (!already) appendEvent(proj.eventsFile, { pad: page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
 /** Where an answer on an unfollowed page is, under the shared server: its project's folder, and its page's address. */

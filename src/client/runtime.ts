@@ -102,7 +102,7 @@ async function fetchEvents(whole: boolean) {
   const got: { full?: true; events: WpEvent[]; marks?: Record<string, Partial<WpEvent>>; cursor: string } =
     await res.json()
   cursor = got.cursor
-  const fresh = got.events.filter(e => e.page === page)
+  const fresh = got.events.filter(e => e.pad === page)
   // what is still on its way stays: the log doesn't have it yet
   for (const e of fresh) sending.delete(e.id)
   let next = fresh
@@ -166,10 +166,10 @@ async function append(
 ): Promise<WpEvent> {
   if (!live) throw new Error('a built pad is a file: there is no log to append to')
   const id = newId()
-  const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, ...(at && { at }), sending: true }
+  const shown: WpEvent = { id, ts: new Date().toISOString(), pad: page, type, action, data, ...(at && { at }), sending: true }
   sending.set(id, shown)
   setEvents([...events, shown])
-  const body = JSON.stringify({ id, page, type, action, data, ...(at && { at }) })
+  const body = JSON.stringify({ id, pad: page, type, action, data, ...(at && { at }) })
   let failure: unknown
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))

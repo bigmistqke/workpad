@@ -54,7 +54,7 @@ export interface TaskSource {
 const drawnFrom = (source: TaskSource, id: string) =>
   source
     .events()
-    .filter(e => e.page === source.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
+    .filter(e => e.pad === source.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
     .map(e => e.id)
     .join(' ')
 

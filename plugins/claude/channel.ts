@@ -135,7 +135,7 @@ export async function channel(ctx: CommandContext) {
       .unfollowed(
         (e, again, from) =>
           notify(unfollowedLine(e, again, from), {
-            page: e.page,
+            pad: e.pad,
             id: e.id,
             type: e.type,
             ...(from && { project: from.project }),
@@ -152,7 +152,7 @@ export async function channel(ctx: CommandContext) {
     const config = readMachineConfig()
     const names = config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
     const pages = session
-      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.page, names)).map(e => e.page))].sort()
+      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.pad, names)).map(e => e.pad))].sort()
       : []
     const key = pages.length ? `${session}\n${pages.join('\n')}` : ''
     if (remote?.key === key) return
@@ -170,9 +170,9 @@ export async function channel(ctx: CommandContext) {
           onEvent: e => {
             // its own, under another of the ids it went by
             if ((e.by && selves.has(e.by)) || (e.session && selves.has(e.session))) return
-            notify(remoteLine(e), { page: e.page, id: e.id, type: e.type })
+            notify(remoteLine(e), { pad: e.pad, id: e.id, type: e.type })
           },
-          onProblem: (page, error) => problem("a remote's pad can't be followed now", { page, error }),
+          onProblem: (page, error) => problem("a remote's pad can't be followed now", { pad: page, error }),
         },
       ),
     }
@@ -275,7 +275,7 @@ export async function channel(ctx: CommandContext) {
         followed.delete(page)
       }
     // received as it is sent: the agent confirmed that what this sends reaches it
-    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again, readLog), { page: e.page, id: e.id, type: e.type })
+    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again, readLog), { pad: e.pad, id: e.id, type: e.type })
     // what the session hears, read once a round, when it takes a page on or one it heard from its
     // confirm on may have become its own
     let heard: Hearing | null = null
@@ -290,7 +290,7 @@ export async function channel(ctx: CommandContext) {
         if (f.fresh && !fresh)
           void ctx
             .handOut({ pad: page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
-            .catch(err => problem('handing out failed', { page, err: String(err) }))
+            .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
         f.fresh = fresh
         continue
       }
@@ -313,7 +313,7 @@ export async function channel(ctx: CommandContext) {
           catchUpTo: takenAt,
           signal,
         })
-        .catch(err => problem('handing out failed', { page, err: String(err) }))
+        .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
     }
   }
 

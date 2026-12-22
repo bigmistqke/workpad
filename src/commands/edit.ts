@@ -24,10 +24,10 @@ export default async function (c: Ctx): Promise<number | void> {
   if (before && !fromReader(before) && typeof text === 'string' && text !== before.data.text)
     await refuseBrokenMessage(
       proj,
-      before.page,
+      before.pad,
       before.type,
       text,
-      `${before.page}: the message ${eventId}`,
+      `${before.pad}: the message ${eventId}`,
       'it was left as it was',
     )
   // its id, as append prints it: the agent just wrote what changed

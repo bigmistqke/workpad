@@ -40,7 +40,7 @@ const recordFile = (wp: string, page: string) => inside(goneDir(wp), `${page}.js
 
 /** A page archived because its file went: its archives (one per time it went) and its events as written. */
 export interface GoneRecord {
-  page: string
+  pad: string
   /** the archives' files, relative to the .workpad folder */
   archives: string[]
   events: WpEvent[]
@@ -62,7 +62,7 @@ function there(project: GoneProject, page: string) {
 /** The pages with events in the log and no file, in the order they first came. */
 export function gonePages(project: GoneProject, events: WpEvent[] = readEvents(project.eventsFile)): string[] {
   const pages = new Set<string>()
-  for (const e of events) if (typeof e.page === 'string' && isPageId(e.page)) pages.add(e.page)
+  for (const e of events) if (typeof e.pad === 'string' && isPageId(e.pad)) pages.add(e.pad)
   return [...pages].filter(page => !there(project, page))
 }
 
@@ -101,11 +101,11 @@ export async function archiveGone(
 ): Promise<{ file: string; events: number } | null> {
   const record = recordFile(project.wp, page)
   if (!record || !isPageId(page)) return null
-  if (!readEvents(project.eventsFile).some(e => e.page === page)) return null
+  if (!readEvents(project.eventsFile).some(e => e.pad === page)) return null
   const done = await archivePage({ wp: project.wp, eventsFile: project.eventsFile, page, source, plugins })
   const before = readRecord(project.wp, page)
   const next: GoneRecord = {
-    page,
+    pad: page,
     archives: [...(before?.archives ?? []), path.relative(project.wp, done.file).split(path.sep).join('/')],
     events: [...(before?.events ?? []), ...done.raw],
   }
@@ -250,7 +250,7 @@ export function watchGone(
   }
 
   // the text of each page with events, as it starts
-  for (const e of readEvents(project.eventsFile)) if (isPageId(e.page) && !sources.has(e.page)) remember(e.page)
+  for (const e of readEvents(project.eventsFile)) if (isPageId(e.pad) && !sources.has(e.pad)) remember(e.pad)
 
   let sweepTimer: ReturnType<typeof setTimeout> | undefined
   sweep()

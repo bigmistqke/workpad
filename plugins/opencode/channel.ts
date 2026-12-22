@@ -13,7 +13,7 @@
  * ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
  *
  *   {"session":"ses_…","pong":true,"text":"workpad: pong. …"}
- *   {"session":"ses_…","id":"mwv…","page":"plan","type":"q","text":"plan: form q: \"Pears\" (id mwv…; …)"}
+ *   {"session":"ses_…","id":"mwv…","pad":"plan","type":"q","text":"plan: form q: \"Pears\" (id mwv…; …)"}
  *
  * It hands the answers out without marking them: the plugin brings them in once their session is
  * idle, and then says
@@ -81,7 +81,7 @@ export async function channel(ctx: CommandContext) {
         (e, again, from) => {
           const log = from ? projectAt(from.project)?.eventsFile : null
           if (log) logOf.set(e.id, log)
-          say({ session, id: e.id, page: e.page, type: e.type, text: unfollowedLine(e, again, from) })
+          say({ session, id: e.id, pad: e.pad, type: e.type, text: unfollowedLine(e, again, from) })
         },
         { agent, mark: false, signal: stop.signal },
       )
@@ -116,7 +116,7 @@ export async function channel(ctx: CommandContext) {
         say({
           session,
           id: e.id,
-          page: e.page,
+          pad: e.pad,
           type: e.type,
           text: answerLine(e, again, readLog),
         })
@@ -129,7 +129,7 @@ export async function channel(ctx: CommandContext) {
         if (f.fresh && !fresh)
           void ctx
             .handOut({ pad: page, exact: true }, push, { mark: false, agent, aliases, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
-            .catch(err => problem('handing out failed', { page, err: String(err) }))
+            .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
         f.fresh = fresh
         continue
       }
@@ -148,7 +148,7 @@ export async function channel(ctx: CommandContext) {
           catchUp: true,
           signal,
         })
-        .catch(err => problem('handing out failed', { page, err: String(err) }))
+        .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
     }
   }
 

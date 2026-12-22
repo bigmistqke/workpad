@@ -172,11 +172,11 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
   const sent = await until('the message in the log', () =>
     proj.events().find(e => e.type === 'chat:message' && e.data?.text === 'From the card window.') ?? null,
   )
-  assert.equal(sent.page, 'goldens')
+  assert.equal(sent.pad, 'goldens')
   assert.equal(sent.data.chat, CHAT)
   // the task list's chat was born with its plan: the task plugin's, never gone from the page
   const born = proj.events().filter(e => e.type === 'chat:new' && e.data?.chat === CHAT)
-  assert.deepEqual(born.map(e => [e.page, e.data.source]), [['goldens', 'task']])
+  assert.deepEqual(born.map(e => [e.pad, e.data.source]), [['goldens', 'task']])
   await until('shown in the chat', async () => (await chat.locator('.wp-chat-message').count()) === 1 || null)
   await becomes(() => page.locator('.wp-chats-gone').count(), 0, 'not listed as a chat gone from the page')
   assert.deepEqual(errors, [])

@@ -749,14 +749,14 @@ export type AgentItem = AgentAnswer | AgentReply
 
 /**
  * One of the reader's events handed to an agent (a form's answer, a chat message, a comment, an
- * action's press: a type `forAgent`), until an agent handled it: `unreceived` while no wait, watch
+ * action's press: a type `forAgent`), until an agent handled it: `not-received` while no wait, watch
  * or channel received it, `unhandled` once one did and it wasn't marked handled or replied to.
  */
 export interface AgentAnswer {
   /** the event's id */
   id: string
   kind: 'answer'
-  state: 'unreceived' | 'unhandled'
+  state: 'not-received' | 'unhandled'
   /** the event's type: a form's name, `chat:message`, `comments:new`… */
   type: string
   /** where it shows: its type's anchor (a chat message's own, `message:<id>`), else its form (`form:<name>`), else `message:<id>` */
@@ -843,10 +843,10 @@ export interface FirstAnchors {
   /** the first open question: `form:<name>` */
   question: string | null
   /** the first answer no agent received: its own anchor (`form:<name>`, `message:<id>` and the like) */
-  unreceived: string | null
+  notReceived: string | null
   /** the first message unread, in the log order: its attention item's anchor (`message:<id>`, `comment:<thread id>`) */
   unread: string | null
-  /** `question`, else `unread`, else `unreceived` */
+  /** `question`, else `unread`, else `notReceived` */
   any: string | null
   /** the view params the page's address needs for `unread` and for `any` (AttentionItem.view); none for those without */
   views?: { unread?: Record<string, string>; any?: Record<string, string> }
@@ -870,7 +870,7 @@ export interface IndexPad {
   /** the agent's messages on it the reader hasn't read */
   unread: number
   /** the reader's answers no agent received */
-  unreceived: number
+  notReceived: number
   /** where its first question and first unread message are, as the anchors the overview's pills link to */
   first: FirstAnchors
   /** the task lists running on it (plugins/task), the one moved last first: a line each on the card */
@@ -1081,7 +1081,7 @@ export interface ActionPlace {
 export interface WpEvent {
   id: string
   ts: string
-  page: string
+  pad: string
   /** what kind of event: for a submitted form, the form's name */
   type: string
   /** the button that submitted a form; null for other events */
@@ -1489,14 +1489,14 @@ export interface Api {
 /**
  * Where one of the reader's events for an agent went (Api.delivery):
  * - sending: on its way to the server (retried while it doesn't answer)
- * - waiting: in the log, and someone listens on the page: an agent will receive it
+ * - not-received: in the log, and someone listens on the pad: an agent will receive it
  * - unfollowed: in the log, and no one listens on the page: it waits until an agent does
  * - late: no agent received it for NOT_RECEIVED_AFTER (`nobody`: and no one listens now)
  * - received: an agent has it (`by` says who, when it said)
  * - handled: an agent is done with it: it said so, or replied
  */
 export interface Delivery {
-  state: 'sending' | 'waiting' | 'unfollowed' | 'late' | 'received' | 'handled'
+  state: 'sending' | 'not-received' | 'unfollowed' | 'late' | 'received' | 'handled'
   /** a few words saying so, for beside what was sent */
   text: string
   /** received: who received it (WpEvent.receivedBy) */

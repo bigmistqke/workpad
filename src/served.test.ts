@@ -56,7 +56,7 @@ function project(t: { after(fn: () => void): void }) {
 test("a served file's answer: status lists it as not received, and thread shows it with its form", async t => {
   const p = project(t)
   // the reader answers the job file's form, as its page in the browser sends it
-  const answer = appendEvent(p.eventsFile, { page: '-/job/job.md', type: 'go', data: { x: 'yes' } })
+  const answer = appendEvent(p.eventsFile, { pad: '-/job/job.md', type: 'go', data: { x: 'yes' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.match(status.stdout, /-\/job\/job\.md/, `status names the job file:\n${status.stdout}`)
@@ -70,7 +70,7 @@ test("a served file's answer: status lists it as not received, and thread shows 
 test('in a project with no page of its own, status still asks about a served file the log names', async t => {
   const p = project(t)
   fs.rmSync(path.join(p.dir, '.workpad', 'pads', 'plan.md'))
-  appendEvent(p.eventsFile, { page: '-/job/job.md', type: 'go', data: { x: 'no' } })
+  appendEvent(p.eventsFile, { pad: '-/job/job.md', type: 'go', data: { x: 'no' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.match(status.stdout, /-\/job\/job\.md/, status.stdout)
@@ -78,7 +78,7 @@ test('in a project with no page of its own, status still asks about a served fil
 
 test('a served file the log never named is no page: status leaves it out', async t => {
   const p = project(t)
-  appendEvent(p.eventsFile, { page: 'plan', type: 'chat:message', data: { chat: 'page', text: 'hi' } })
+  appendEvent(p.eventsFile, { pad: 'plan', type: 'chat:message', data: { chat: 'pad', text: 'hi' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.doesNotMatch(status.stdout, /job\.md/, status.stdout)

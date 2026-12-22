@@ -42,7 +42,7 @@ lists that remote's projects; a remote { "type": "local", "path": "<glob of fold
 servers of those folders the same way, with no tunnel. It is started
 outside the agents' sandboxes (\`workpad serve\` outside any project, or a login service), and
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
-A pad appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
+A pad appends events {id, ts, pad, type, action, data} to .workpad/events.ndjson;
 which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
 can add commands and routes of their own (\`workpad fetch <plugin>/<path>\`): \`workpad help\`
 in a project lists the commands, \`workpad docs <plugin>\` its routes.`

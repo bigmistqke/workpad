@@ -39,14 +39,14 @@ const remoteProject = (): IndexProject => ({
       updated: Date.now(),
       open: [],
       unread: 0,
-      unreceived: 0,
-      first: { question: null, unreceived: null, unread: null, any: null },
+      notReceived: 0,
+      first: { question: null, notReceived: null, unread: null, any: null },
       tasks: [],
     },
   ],
   active: Date.now(),
   chats: [
-    { pad: 'plan', title: 'Remote plan', chat: 'page', label: '', url: '/rg/develop/plan#chat:page', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
+    { pad: 'plan', title: 'Remote plan', chat: 'pad', label: '', url: '/rg/develop/plan#chat:pad', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
   ],
 })
 

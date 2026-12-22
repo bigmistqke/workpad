@@ -247,7 +247,7 @@ test('what waits has its icon in the accent, the rest muted; Needs You has a dot
       return {
         form: of('.wp-outline-line[data-form=pick] > .wp-outline-open'),
         notes: of('.wp-outline-line[data-chat=notes] > .wp-outline-icon'),
-        page: of('.wp-outline-line[data-chat=page] > .wp-outline-icon'),
+        page: of('.wp-outline-line[data-chat=pad] > .wp-outline-icon'),
         comment: of('.wp-outline-line[data-comment] > .wp-outline-icon'),
       }
     })

@@ -27,7 +27,7 @@ const get = (
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
   at: () => Promise<string | null>
-  /** what to ask /api/wp/listen for: pad, type, agent, or `entry` */
+  /** what to ask /api/wp/listen for: pad, type, agent, or `server` */
   query: Record<string, string>
   /** a listen over a whole entry: the projects it covers, at once and on every change */
   onSnapshot?: (snapshot: Snapshot) => void

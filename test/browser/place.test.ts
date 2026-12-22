@@ -239,7 +239,7 @@ for (const [name, engine] of [
         JSON.stringify({
           id: 'a1',
           ts: new Date().toISOString(),
-          page: 'p',
+          pad: 'p',
           type: 'a',
           action: 'Send',
           data: { x: 'Yes' },

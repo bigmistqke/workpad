@@ -230,8 +230,8 @@ test("comments: a form in the agent's reply is a form of the thread's chat, answ
     // the reader's comment and its thread's birth, as the page writes them
     files: {
       '.workpad/events.ndjson':
-      line({ id: 'c1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'comments:new', data: { quote: 'some words', before: 'Intro paragraph with ', after: ' to select here.', block: 1, text: 'which fruit?' } }) +
-      line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
+      line({ id: 'c1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'comments:new', data: { quote: 'some words', before: 'Intro paragraph with ', after: ' to select here.', block: 1, text: 'which fruit?' } }) +
+      line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
     },
   })
   const { browser: b, page, errors } = await browser()

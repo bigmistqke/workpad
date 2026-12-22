@@ -44,8 +44,8 @@ const plan = (title: string): IndexProject => ({
       updated: Date.now(),
       open: ['pick'],
       unread: 0,
-      unreceived: 0,
-      first: { question: 'form:pick', unreceived: null, unread: null, any: 'form:pick' },
+      notReceived: 0,
+      first: { question: 'form:pick', notReceived: null, unread: null, any: 'form:pick' },
       tasks: [],
     },
   ],
@@ -124,7 +124,7 @@ test("the other machine's projects are in the index, under the entry, their link
   assert.equal(p!.pads[0]!.url, `http://localhost:${port}/rg/develop/plan`)
   assert.equal(p!.unreachable, undefined)
   assert.deepEqual(
-    ((await (await fetch(`${base}/api/wp/index?entry=mini`)).json()) as IndexProject[]).map(x => x.base),
+    ((await (await fetch(`${base}/api/wp/index?server=mini`)).json()) as IndexProject[]).map(x => x.base),
     ['/mini/rg/develop'],
   )
   // the browser opens its pages through the tunnel, from that machine's server

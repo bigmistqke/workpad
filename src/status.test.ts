@@ -47,7 +47,7 @@ const withNotes = new Map([...declaredAnchors, ['notes:reply', (d => `note:${d.o
 const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   id,
   ts: '',
-  page: 'p',
+  pad: 'p',
   type,
   action: null,
   data: {},
@@ -182,7 +182,7 @@ test('projectStatus: a parked question is not open, unheard or awaiting until an
     pressed.questions.map(q => q.state),
     ['not-received', 'open'],
   )
-  assert.deepEqual(answersFor(pressed, 'unreceived').map(e => e.id), ['a1'])
+  assert.deepEqual(answersFor(pressed, 'not-received').map(e => e.id), ['a1'])
 })
 
 test('questionState gives the latest answer', () => {
@@ -213,8 +213,8 @@ const page = (over: Partial<PadStatus>): PadStatus => ({
   ...over,
 })
 
-/** An event of the reader's as it waits for an agent (PadStatus.forAgent): `unreceived` or `unhandled`. */
-const waits = (e: WpEvent, state: 'unreceived' | 'unhandled' = 'unreceived'): AgentItem => ({
+/** An event of the reader's as it waits for an agent (PadStatus.forAgent): `not-received` or `unhandled`. */
+const waits = (e: WpEvent, state: 'not-received' | 'unhandled' = 'not-received'): AgentItem => ({
   id: e.id,
   kind: 'answer',
   state,
@@ -302,7 +302,7 @@ test("unreadMessages: the agent's messages of a reader type, until the reader's 
   const msg = (id: string, extra: Record<string, unknown> = {}, from: 'cli' | null = 'cli'): WpEvent => ({
     id,
     ts: '',
-    page: 'p',
+    pad: 'p',
     type: 'chat:message',
     action: null,
     data: extra,
@@ -311,7 +311,7 @@ test("unreadMessages: the agent's messages of a reader type, until the reader's 
   const read = (ids: string[], from?: 'cli'): WpEvent => ({
     id: 'r' + ids.join(),
     ts: '',
-    page: 'p',
+    pad: 'p',
     type: 'workpad:flag',
     action: null,
     data: { ids, flag: 'seen' },
@@ -364,7 +364,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   const at = (id: string, page: string, type: string, ts: string, extra: Partial<WpEvent> = {}): WpEvent => ({
     id,
     ts,
-    page,
+    pad: page,
     type,
     action: null,
     data: {},
@@ -392,7 +392,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   })
   const [plan, notes] = s.pages
   assert.deepEqual(
-    [plan!.subscribers, plan!.questions, plan!.open, plan!.unheard, answersFor(plan!, 'unreceived').length],
+    [plan!.subscribers, plan!.questions, plan!.open, plan!.unheard, answersFor(plan!, 'not-received').length],
     [
       ['s1', 'lead'],
       [
@@ -405,7 +405,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     ],
   )
   assert.deepEqual(
-    [notes!.subscribers, notes!.open, answersFor(notes!, 'unreceived').map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
+    [notes!.subscribers, notes!.open, answersFor(notes!, 'not-received').map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
     [[], [], ['a2'], ['m1'], 1],
     "notes: answered, not received (comments:new isn't for an agent), one unread message",
   )
@@ -490,7 +490,7 @@ test('projectStatus: a subscription covers the pages below it, and one on every 
   const sub = (id: string, page: string, by: string): WpEvent => ({
     id,
     ts: '1',
-    page,
+    pad: page,
     type: 'workpad:subscribe',
     action: null,
     data: {},
@@ -519,7 +519,7 @@ test('subscriptions: an unsubscribe takes an agent off one page, or off all of t
   const ev = (id: string, page: string, type: string, by: string, data: Record<string, unknown> = {}): WpEvent => ({
     id,
     ts: '1',
-    page,
+    pad: page,
     type,
     action: null,
     data,
@@ -528,9 +528,9 @@ test('subscriptions: an unsubscribe takes an agent off one page, or off all of t
   })
   const sub = (id: string, page: string, by: string) => ev(id, page, 'workpad:subscribe', by)
   const unsub = (id: string, data: Record<string, unknown>) => ev(id, '', 'workpad:unsubscribe', 'lead', data)
-  const live = (events: WpEvent[]) => subscriptions(events).map(e => `${e.by}@${e.page}`)
+  const live = (events: WpEvent[]) => subscriptions(events).map(e => `${e.by}@${e.pad}`)
   const base = [sub('1', 'a', 'relay'), sub('2', 'b', 'relay'), sub('3', 'a', 'me')]
-  assert.deepEqual(live([...base, unsub('4', { agent: 'relay', page: 'a' })]), ['relay@b', 'me@a'])
+  assert.deepEqual(live([...base, unsub('4', { agent: 'relay', pad: 'a' })]), ['relay@b', 'me@a'])
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay' })]), ['me@a'])
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay' }), sub('5', 'a', 'relay')]), ['me@a', 'relay@a'])
 })
@@ -541,7 +541,7 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   const answer = (extra: Partial<WpEvent> = {}): WpEvent => ({
     id: 'a',
     ts,
-    page: 'q',
+    pad: 'q',
     type: 'pick',
     action: null,
     data: {},
@@ -554,7 +554,7 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
     return `${d.state}: ${d.text}`
   }
   assert.equal(said(answer({ sending: true }), []), 'sending: sending…')
-  assert.equal(said(answer(), [all]), 'waiting: not received yet')
+  assert.equal(said(answer(), [all]), 'not-received: not received yet')
   assert.equal(
     said(answer(), [other]),
     'unfollowed: not received: no one follows this pad — it waits until an agent listens',
@@ -564,7 +564,7 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   const mine: Listener = { pad: 'q', type: null, agent: 'job' }
   const hold: Listener = { pad: 'q', type: null, agent: 'coord', unfollowed: true }
   const job = { followers: ['job'], names: new Map([['job', 'Job']]) }
-  assert.equal(`${deliveryOf(answer(), [mine], at, job).state}`, 'waiting')
+  assert.equal(`${deliveryOf(answer(), [mine], at, job).state}`, 'not-received')
   assert.equal(
     deliveryOf(answer(), [all, hold], at, job).text,
     "not received: Job isn't listening — it waits until an agent listens",
@@ -578,7 +578,7 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   assert.equal(said(answer({ received: true }), []), 'received: received')
   assert.equal(said(answer({ received: true, handled: true }), []), 'handled: handled')
   // waiting long enough: late, whoever listens
-  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER - 1), 'waiting: not received yet')
+  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER - 1), 'not-received: not received yet')
   assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER), 'late: not received after 10 min')
   assert.equal(
     said(answer(), [], at + NOT_RECEIVED_AFTER),
@@ -631,7 +631,7 @@ test("formOfChat: a form's own chat, or one written in it (<form>/<name>); none 
 const flag = (id: string, ids: string[], which = 'seen', from?: 'cli'): WpEvent => ({
   id,
   ts: id,
-  page: 'p',
+  pad: 'p',
   type: 'workpad:flag',
   action: null,
   data: { ids, flag: which },
@@ -651,7 +651,7 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
   const msg: WpEvent = {
     id: 'm1',
     ts: '2026-01-02T00:00:00.000Z',
-    page: 'p',
+    pad: 'p',
     type: 'chat:message',
     action: null,
     data: { chat: 'talk', text: 'hi' },
@@ -660,7 +660,7 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
   const reply: WpEvent = {
     id: 'm2',
     ts: '2026-01-03T00:00:00.000Z',
-    page: 'p',
+    pad: 'p',
     type: 'notes:reply',
     action: null,
     data: { on: 'n1', text: 'yes' },
@@ -669,7 +669,7 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
   const reopen: WpEvent = {
     id: 'o1',
     ts: '2026-01-04T00:00:00.000Z',
-    page: 'p',
+    pad: 'p',
     type: 'form:reopen',
     action: null,
     data: { form: 'later' },
@@ -719,7 +719,7 @@ test('projectStatus: each page has its attention list; flags from the agent coun
 test('a form whose field is named chat is answered, not a chat waiting for a reply', () => {
   // the form `chat` with :radio[…]{name=chat}: its answer carries the option chosen as `chat`
   const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
-    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+    ({ id, ts, pad: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
   const status = (events: WpEvent[]) =>
     chatsToReply(
       projectStatus({
@@ -740,7 +740,7 @@ test('a form whose field is named chat is answered, not a chat waiting for a rep
 
 test("forAgent: a form's answer lands as an answer, the reader's chat message as an answer and its chat as a reply", () => {
   const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
-    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+    ({ id, ts, pad: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
   const received = (id: string): WpEvent => ev(`r-${id}`, 'workpad:received', '', { event: id }, 'cli')
   const status = (events: WpEvent[]) =>
     projectStatus({
@@ -755,7 +755,7 @@ test("forAgent: a form's answer lands as an answer, the reader's chat message as
   const message = ev('m1', 'chat:message', '2026-12-07T10:01:00Z', { chat: 'talk', text: 'why?' })
   assert.deepEqual(status([answer, message, received('a1')]), [
     { id: 'a1', kind: 'answer', state: 'unhandled', type: 'pick', anchor: 'form:pick', since: answer.ts },
-    { id: 'm1', kind: 'answer', state: 'unreceived', type: 'chat:message', anchor: 'message:m1', since: message.ts },
+    { id: 'm1', kind: 'answer', state: 'not-received', type: 'chat:message', anchor: 'message:m1', since: message.ts },
     { id: 'm1', kind: 'reply', anchor: 'chat:talk', since: message.ts },
   ])
   // the agent's reply in the chat handles the message and ends the wait for a reply; `handled` the answer
@@ -800,7 +800,7 @@ test('firstAnchors: the first open question in page order, else the first answer
   const unread = [event('m1', 'chat:message', 'cli'), event('m2', 'chat:message', 'cli')]
   assert.deepEqual(firstAnchors(page({ open: ['b', 'a'], unread })), {
     question: 'form:b',
-    unreceived: null,
+    notReceived: null,
     unread: 'message:m1',
     any: 'form:b',
   })
@@ -809,25 +809,25 @@ test('firstAnchors: the first open question in page order, else the first answer
   // none open: the question has none, the answer no agent received has its own anchor
   assert.deepEqual(firstAnchors(page({ forAgent: [waits(answer)] })), {
     question: null,
-    unreceived: 'form:pick',
+    notReceived: 'form:pick',
     unread: null,
     any: 'form:pick',
   })
   // open questions and unreceived answers: each pill its own
   assert.deepEqual(firstAnchors(page({ open: ['a'], forAgent: [waits(answer)] })), {
     question: 'form:a',
-    unreceived: 'form:pick',
+    notReceived: 'form:pick',
     unread: null,
     any: 'form:a',
   })
   // unread only: the message
   assert.deepEqual(firstAnchors(page({ unread: [unread[1]!] })), {
     question: null,
-    unreceived: null,
+    notReceived: null,
     unread: 'message:m2',
     any: 'message:m2',
   })
-  assert.deepEqual(firstAnchors(page({})), { question: null, unreceived: null, unread: null, any: null })
+  assert.deepEqual(firstAnchors(page({})), { question: null, notReceived: null, unread: null, any: null })
 })
 
 test("firstAnchors: the first unread message's anchor is its own in the attention list, whatever its kind", () => {
@@ -837,7 +837,7 @@ test("firstAnchors: the first unread message's anchor is its own in the attentio
   // a reply its type anchors on what holds it: there, where the page shows it
   assert.deepEqual(firstAnchors(page({ unread: [reply, msg], attention })), {
     question: null,
-    unreceived: null,
+    notReceived: null,
     unread: 'note:n1',
     any: 'note:n1',
   })
@@ -847,7 +847,7 @@ test("firstAnchors: the first unread message's anchor is its own in the attentio
 
 test('a quiet chat message (a status line, a tool call) is no news and no reply: not unread, handles nothing, leaves its chat waiting', () => {
   const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
-    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+    ({ id, ts, pad: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
   const forReader = new Map([['chat:message', ['chat', 'text']]])
   const status = (events: WpEvent[]) =>
     projectStatus({

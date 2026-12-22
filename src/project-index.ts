@@ -44,7 +44,7 @@ export async function projectIndex(
       updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
       open: waitingOpen(p),
       unread: p.unread.length,
-      unreceived: answersFor(p, 'unreceived').length,
+      notReceived: answersFor(p, 'not-received').length,
       first: firstAnchors(p),
       tasks: runs.get(p.pad) ?? [],
     }))

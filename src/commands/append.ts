@@ -113,7 +113,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const { me, session } = await whoAmIWithSession(proj)
   // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
   // pays for every byte printed (a chat reply echoed back cost its length twice)
-  const event = appendEvent(proj.eventsFile, { page, type: opts.type, data }, 'cli', me, session)
+  const event = appendEvent(proj.eventsFile, { pad: page, type: opts.type, data }, 'cli', me, session)
   console.log(`appended ${event.id}`)
   if (settles) {
     const { forms, skipped } = settleForms(proj.eventsFile, settles.p, settles.forms, me, event.id)

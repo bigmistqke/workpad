@@ -31,7 +31,7 @@ export default async function (c: Ctx): Promise<number | void> {
     const name = named[0]!
     // a form the reader answered stays: it folds into its box with their answer and its chat,
     // which is how the page shows the decision; a callout in its place would take them off it
-    const answered = readEvents(proj.eventsFile).some(e => e.page === p.pad && e.type === name && fromReader(e))
+    const answered = readEvents(proj.eventsFile).some(e => e.pad === p.pad && e.type === name && fromReader(e))
     if (answered)
       throw new Error(
         `the reader answered ${name} on ${p.pad}: it stays, folded into its box with their answer. ` +
@@ -40,7 +40,7 @@ export default async function (c: Ctx): Promise<number | void> {
     // a chat whose last message is the reader's is waiting for an answer: it would be left without
     // its form, and the reader without a reply
     const chat = readEvents(proj.eventsFile).filter(
-      e => e.page === p.pad && e.type === 'chat:message' && e.data?.chat === name,
+      e => e.pad === p.pad && e.type === 'chat:message' && e.data?.chat === name,
     )
     if (chat.length && fromReader(chat[chat.length - 1]!))
       throw new Error(
@@ -52,7 +52,7 @@ export default async function (c: Ctx): Promise<number | void> {
     // the form's chat stays where the form was, when it has messages: a chat block of its name
     // after the decision (unless the decision brings one), so it isn't left off the page
     const talked = readEvents(proj.eventsFile).some(
-      e => e.page === p.pad && e.type === 'chat:message' && e.data?.chat === name,
+      e => e.pad === p.pad && e.type === 'chat:message' && e.data?.chat === name,
     )
     if (talked && !chatNames(markdown).includes(name)) markdown = `${markdown.trimEnd()}\n\n::chat{name=${name}}\n`
     replaced = setBlock(source, `form:${name}`, markdown)

@@ -150,7 +150,7 @@ test("the channel pushes the reader's settle and reopen from a form's chat, as r
   const reader = (id: string, type: string) =>
     fs.appendFileSync(
       path.join(proj.dir, '.workpad', 'events.ndjson'),
-      JSON.stringify({ id, ts: new Date().toISOString(), page: 'mine', type, action: null, data: { form: 'q' } }) + '\n',
+      JSON.stringify({ id, ts: new Date().toISOString(), pad: 'mine', type, action: null, data: { form: 'q' } }) + '\n',
     )
   reader('settle1', 'form:settle')
   const settled = await until('the settle pushed', () => pushed(ch).find(m => m.meta.id === 'settle1'))
@@ -158,7 +158,7 @@ test("the channel pushes the reader's settle and reopen from a form's chat, as r
     settled.content,
     'mine: settled form q from its chat (id settle1; `workpad thread settle1` shows it with its question)',
   )
-  assert.deepEqual(settled.meta, { page: 'mine', id: 'settle1', type: 'form:settle' })
+  assert.deepEqual(settled.meta, { pad: 'mine', id: 'settle1', type: 'form:settle' })
   reader('reopen1', 'form:reopen')
   const reopened = await until('the reopen pushed', () => pushed(ch).find(m => m.meta.id === 'reopen1'))
   assert.match(reopened.content, /^mine: reopened form q \(id reopen1;/)
@@ -199,7 +199,7 @@ test(
     await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
     fs.appendFileSync(
       path.join(proj.dir, '.workpad', 'events.ndjson'),
-      JSON.stringify({ id: 'n1', ts: new Date().toISOString(), page: 'mine', type: 'notes:new', action: null, data: {} }) + '\n',
+      JSON.stringify({ id: 'n1', ts: new Date().toISOString(), pad: 'mine', type: 'notes:new', action: null, data: {} }) + '\n',
     )
     await until('the note pushed', () => pushed(ch).find(m => m.meta.id === 'n1'))
     await until('received', () => proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'n1') || null)

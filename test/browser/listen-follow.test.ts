@@ -13,7 +13,7 @@ test('listen --unfollowed in a project of its own: its pages no one follows; --w
   t.after(() => proj.close())
   const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const answer = (id: string, page = 'p') =>
-    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n')
+    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Go', data: {} }) + '\n')
   const listening = async (page: string, agent: string) =>
     ((await (await fetch(proj.url(`api/wp/listeners?pad=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
       ? true
@@ -61,10 +61,10 @@ test(
     const answer = (page: string, id: string) =>
       fs.appendFileSync(
         path.join(proj.dir, '.workpad', 'events.ndjson'),
-        JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n',
+        JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Go', data: {} }) + '\n',
       )
     const subscribed = (page: string, by: string) =>
-      proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === page && e.by === by).length
+      proj.events().filter(e => e.type === 'workpad:subscribe' && e.pad === page && e.by === by).length
     for (const via of ['show', 'check']) {
       const page = `by-${via}`
       proj.page(page, FORM)
@@ -73,7 +73,7 @@ test(
       const anon = proj.run([via, page])
       assert.equal(anon.status, 0, anon.stderr)
       assert.doesNotMatch(anon.stderr, /follow/)
-      assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.page === page))
+      assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.pad === page))
 
       const env = { WORKPAD_AGENT: 'a1' }
       const first = proj.run([via, page], { env })
@@ -122,7 +122,7 @@ test(
     assert.equal(proj.run(['check', 'shared'], { env: owner }).status, 0)
     // the reader answered yesterday; the owner received it
     for (const id of ['old1', 'old2'])
-      fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'shared', type: 'q', action: 'Go', data: {} }) + '\n')
+      fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), pad: 'shared', type: 'q', action: 'Go', data: {} }) + '\n')
     assert.equal(proj.run(['listen', '--wait', '--pad', 'shared', '--timeout', '3'], { env: owner }).status, 0)
 
     // two more agents each add a form to it and check it

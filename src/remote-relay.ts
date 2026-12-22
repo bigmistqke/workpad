@@ -156,10 +156,10 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     if (!(fromReader(e) || e.by) || isQuiet(e) || !isForAgent(e.type)) return
     const { project: _project, kind: _kind, ...event } = e as WpEvent & { project?: string; kind?: string }
     for (const f of u.followers) {
-      if (!f.pages.has(e.page)) continue
+      if (!f.pages.has(e.pad)) continue
       // its own: what it wrote here (by it), or what was written beside its session
       if (e.by === f.session || e.session === f.session) continue
-      f.send({ ...event, page: nameOf(u, e.page) })
+      f.send({ ...event, pad: nameOf(u, e.pad) })
     }
   }
 
@@ -283,7 +283,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
 
   /** An agent's event on a remote page, as `workpad append` writes it: through the remote's `POST /api/wp/append` with the project's token. */
   const append = (r: Resolved, body: { type: string; data: Record<string, unknown>; agent: string; session?: string | null }) =>
-    call(r, '/api/wp/append', { page: r.page, ...body })
+    call(r, '/api/wp/append', { pad: r.page, ...body })
 
   return {
     resolve,
@@ -297,7 +297,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
       if (events.status !== 200) throw new Error((events.body as { error?: string })?.error ?? `${r.remote} answered ${events.status}`)
       const page = await call(r, `/api/wp/pad?pad=${encodeURIComponent(r.page)}`)
       const source = page.status === 200 ? String((page.body as { source?: string })?.source ?? '') : ''
-      return { events: (events.body as WpEvent[]).filter(e => e.page === r.page), source }
+      return { events: (events.body as WpEvent[]).filter(e => e.pad === r.page), source }
     },
     /** the remote projects followed now, by `<remote>\n<base>`, with how many sessions follow each (tests) */
     upstreams: () => new Map([...upstreams].map(([k, u]) => [k, u.followers.size])),

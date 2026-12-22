@@ -44,7 +44,7 @@ export function trackDelivery(
       if (!forAgent(e)) continue
       const d = deliveryOf(e, listening, now, options)
       next.set(e.id, d)
-      if (d.state === 'waiting' || d.state === 'unfollowed')
+      if (d.state === 'not-received' || d.state === 'unfollowed')
         soonest = Math.min(soonest, Date.parse(e.ts) + NOT_RECEIVED_AFTER - now)
     }
     clearTimeout(timer)

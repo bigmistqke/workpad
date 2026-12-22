@@ -1142,7 +1142,7 @@ protocol and half of the pad's look, so it was split between the two.
 
 ### Events
 
-The core appends `{ id, ts, page, type, action, data }` to
+The core appends `{ id, ts, pad, type, action, data }` to
 `.workpad/events.ndjson` when the browser calls `api.append`. A form's
 submit is one: its `type` is the form's name, `action` the button that sent
 it. `workpad listen` filters by pad and type, and hands out each event

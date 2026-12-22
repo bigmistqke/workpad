@@ -40,7 +40,7 @@ let seq = 0
 const update = (min: number, data: Record<string, unknown>, by = 'agent-1', page = 'goldens'): WpEvent => ({
   id: `e${++seq}`,
   ts: at(min),
-  page,
+  pad: page,
   type: UPDATE,
   action: null,
   data,
@@ -168,7 +168,7 @@ test('task: a stale task list is nudged once, then at most every 15 min while it
     {
       id: 'n1',
       ts: at(15),
-      page: 'goldens',
+      pad: 'goldens',
       type: STALE,
       action: null,
       data: due[0]!.data,
@@ -225,7 +225,7 @@ test('task: one nudge per running list on one clock: overdue if past its ETA, el
     {
       id: 'n1',
       ts: at(6),
-      page: 'goldens',
+      pad: 'goldens',
       type: OVERDUE,
       action: null,
       data: due[0]!.data,
@@ -252,7 +252,7 @@ test('task: one nudge per running list on one clock: overdue if past its ETA, el
     {
       id: 'n2',
       ts: at(15),
-      page: 'goldens',
+      pad: 'goldens',
       type: STALE,
       action: null,
       data: { id: 'q', at: at(15) },
@@ -326,7 +326,7 @@ async function runCommand(
 const plan = (p: ReturnType<typeof tempProject>, id: string, title = 'Probe') =>
   appendEvent(
     p.file,
-    { page: 'goldens', type: PLAN, data: { id, title, steps: ['Capture', 'Check'] } },
+    { pad: 'goldens', type: PLAN, data: { id, title, steps: ['Capture', 'Check'] } },
     'cli',
     'agent-1',
   )
@@ -340,7 +340,7 @@ test('task: the command appends an update, by the agent that runs it, and leaves
   assert.match(err, /its count is the ticked steps, not 287\/1413/)
   const e = readEvents(p.file).at(-1)!
   assert.equal(e.type, UPDATE)
-  assert.equal(e.page, 'goldens')
+  assert.equal(e.pad, 'goldens')
   assert.equal(e.from, 'cli')
   assert.equal(e.by, 'agent-1')
   assert.deepEqual(e.data, {
@@ -469,7 +469,7 @@ test('task: one past its ETA nudges the agent that moved it, handed out as an an
 
 test('task: a nudge appended to the log by hand still counts toward the 15 min', () => {
   const p = tempProject()
-  appendEvent(p.file, { page: 'goldens', type: UPDATE, data: { id: 'x', state: 'running', note: '' } }, 'cli', 'a')
+  appendEvent(p.file, { pad: 'goldens', type: UPDATE, data: { id: 'x', state: 'running', note: '' } }, 'cli', 'a')
   const moved = Date.parse(readEvents(p.file)[0]!.ts)
   assert.equal(nudgeStale(p.file, moved + 20 * MINUTE).length, 1)
   assert.equal(nudgeStale(p.file, moved + 21 * MINUTE).length, 0)
@@ -490,7 +490,7 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   assert.match(progressAsTask([]), /^workpad task log <pad> <id>/)
 })
 
-test('task block: an island with its id and page, by default the page it is on; a plugin block places one with ctx.task', async () => {
+test('task block: an island with its id and pad, by default the pad it is on; a plugin block places one with ctx.task', async () => {
   const plugin = task()
   const block = plugin.blocks!.task!
   const blocks: Record<string, any> = {
@@ -503,7 +503,7 @@ test('task block: an island with its id and page, by default the page it is on; 
       ? ({ name, code: false, fences: false, alerts: false, attrs: blocks[name].attrs ?? null, props: blocks[name].props ?? null, html: blocks[name].html, open: null, client: blocks[name].client ?? null, style: null, source: name } as any)
       : null
   const context = new Map(Object.entries(plugin.context!))
-  const { islands, problems } = await renderMarkdown('::task{id=here}\n\n::task{id=x page=other}\n\n::jobtasks\n', {
+  const { islands, problems } = await renderMarkdown('::task{id=here}\n\n::task{id=x pad=other}\n\n::jobtasks\n', {
     page: 'job',
     file: '',
     resolve,
@@ -513,16 +513,16 @@ test('task block: an island with its id and page, by default the page it is on; 
   assert.deepEqual(
     Object.values(islands).map(i => [i.client, i.props]),
     [
-      ['block.js', { id: 'here', page: 'job' }],
-      ['block.js', { id: 'x', page: 'other' }],
-      ['block.js', { id: 'faster', page: 'goldens' }],
-      ['block.js', { id: 'mine', page: 'job' }],
-      ['block.js', { id: 'also', page: 'job' }],
+      ['block.js', { id: 'here', pad: 'job' }],
+      ['block.js', { id: 'x', pad: 'other' }],
+      ['block.js', { id: 'faster', pad: 'goldens' }],
+      ['block.js', { id: 'mine', pad: 'job' }],
+      ['block.js', { id: 'also', pad: 'job' }],
     ],
   )
-  const bad = await renderMarkdown('::task\n\n::task{id="no spaces"}\n\n::task{id=a pages=b}\n', { page: 'job', file: '', resolve })
+  const bad = await renderMarkdown('::task\n\n::task{id="no spaces"}\n\n::task{id=a pads=b}\n', { page: 'job', file: '', resolve })
   assert.equal(bad.problems.length, 3, bad.problems.join('\n'))
   assert.match(bad.problems[0]!, /needs the task list's id/)
   assert.match(bad.problems[1]!, /task list id "no spaces"/)
-  assert.match(bad.problems[2]!, /doesn't read `pages`/)
+  assert.match(bad.problems[2]!, /doesn't read `pads`/)
 })

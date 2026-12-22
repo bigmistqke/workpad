@@ -43,7 +43,7 @@ test('a bare chat: no bar, no fold, no dock; it grows with its messages', { time
   const list = win.locator('.wp-chat-messages')
   await becomes(() => list.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, 'nothing hidden in it')
   // the page's chat at the foot is still a window: the stock one, unchanged
-  await becomes(() => page.locator('.wp-chat-window[data-chat=page]').evaluate(el => el.tagName), 'DETAILS')
+  await becomes(() => page.locator('.wp-chat-window[data-chat=pad]').evaluate(el => el.tagName), 'DETAILS')
   assert.deepEqual(errors, [])
 })
 
