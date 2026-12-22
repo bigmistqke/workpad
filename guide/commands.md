@@ -25,7 +25,7 @@ commands answer it too.
 | command | does |
 | --- | --- |
 | `workpad init [name]` | make this folder a project |
-| `workpad root` | print the folder pads go into |
+| `workpad where` | print the folder pads go into |
 | `workpad new <name>` | create a pad under a name no other pad has (`name`, else `name-2`, …), print its path |
 | `workpad show <pad\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the pad's URL; with an anchor, one that opens the pad there; whoever runs it follows the pad, and is told so on stderr with what brings its answers |
 | `workpad url <pad\|file> [<anchor>] [--full]` | a link to a pad or a place on it, from the server's address (`/workpad/decisions#form:logger`), so it works however the server is reached; `--full` for the whole URL; checks the anchor |

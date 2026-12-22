@@ -85,7 +85,7 @@ checkout's project when that has a `.workpad/`: its pads, its log, its
 server. A `.workpad/` in the worktree without a `pages/` folder of its own
 is only the config git checked out. A worktree that should have a project of
 its own gets one with `workpad init` there, which makes that `pages/`
-folder; write pads where `workpad new` and `workpad root` say, never into
+folder; write pads where `workpad new` and `workpad where` say, never into
 a worktree's `.workpad/pages/` by hand.
 
 A command of the project's own is a plugin's: a plugin in

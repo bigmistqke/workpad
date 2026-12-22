@@ -59,7 +59,7 @@ const NAME = /^[\w-]+$/
 export const BUILTIN_COMMANDS = new Set([
   'serve',
   'init',
-  'root',
+  'where',
   'new',
   'agent',
   'show',

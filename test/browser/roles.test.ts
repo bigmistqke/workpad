@@ -204,7 +204,7 @@ test('a git worktree of the project uses its board: its commands and its channel
   for (const name of ['OPENCODE_SESSION_ID', 'WORKPAD_AGENT', 'WORKPAD_ROLE', 'WORKPAD_SET']) delete env[name]
   const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8' })
 
-  const root = run(path.join(wt, 'src'), 'root')
+  const root = run(path.join(wt, 'src'), 'where')
   assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages')))
   const made = run(wt, 'new', 'jobs/42/plan')
   assert.equal(made.status, 0, made.stderr)
@@ -226,7 +226,7 @@ test('a git worktree of the project uses its board: its commands and its channel
   // `workpad init` there gives it a board of its own
   const init = run(wt, 'init')
   assert.match(init.stdout, /a project of its own now/)
-  assert.equal(fs.realpathSync(run(wt, 'root').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
+  assert.equal(fs.realpathSync(run(wt, 'where').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
 })
 
 /** The channel, started in `cwd`, past the handshake. */

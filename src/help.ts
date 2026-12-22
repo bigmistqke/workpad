@@ -54,7 +54,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     summary: 'make this folder a project: .workpad/pages/',
     details: 'Writes a config only for what differs from the defaults (a name; files: false in the home folder).',
   },
-  root: { usage: '', summary: "print where pads go (this project's .workpad/pages)" },
+  where: { usage: '', summary: "print where pads go (this project's .workpad/pages)" },
   new: {
     usage: '<name> [--file <file|->]',
     summary: 'create a pad under a name no other pad has (name, name-2, …): with --file, checked and written, its URL printed; else empty, its path printed',

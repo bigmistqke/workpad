@@ -281,8 +281,8 @@ export async function run(args: string[], io: Io): Promise<number> {
       case 'init':
         code = await (await import('./commands/init.ts')).default(c)
         break
-      case 'root':
-        code = await (await import('./commands/root.ts')).default(c)
+      case 'where':
+        code = await (await import('./commands/where.ts')).default(c)
         break
       case 'new':
         code = await (await import('./commands/new.ts')).default(c)

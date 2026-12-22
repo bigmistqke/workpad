@@ -298,3 +298,22 @@ test('workpad append --quiet: a chat message flagged quiet, kept through an edit
     p.close()
   }
 })
+
+test('--page and `workpad root` are gone: --pad and `workpad where` in their place, the old ones refused', () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n')
+    const old = p.run(['append', '--page', 'plan', '--type', 'note', '--data', '{}'])
+    assert.equal(old.status, 1)
+    assert.match(old.stderr, /Unknown option '--page'/)
+    assert.equal(p.run(['status', '--page', 'plan']).status, 1)
+    assert.equal(p.run(['status', '--pad', 'plan']).status, 0)
+
+    const where = p.run(['where'])
+    assert.equal(where.status, 0, where.stderr)
+    assert.equal(where.stdout.trim(), path.join(p.dir, '.workpad', 'pages'))
+    assert.notEqual(p.run(['root']).status, 0)
+  } finally {
+    p.close()
+  }
+})

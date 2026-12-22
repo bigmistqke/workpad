@@ -52,13 +52,13 @@ test(
     await page.getByText('Written from A.').waitFor()
 
     // the variable does the same; -C wins over it
-    const viaEnv = a.run(['root'], { env: { WORKPAD_PROJECT: b.dir } })
+    const viaEnv = a.run(['where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(viaEnv.stdout.trim()),
       fs.realpathSync(path.join(b.dir, '.workpad', 'pages')),
       viaEnv.stderr,
     )
-    const both = a.run(['-C', a.dir, 'root'], { env: { WORKPAD_PROJECT: b.dir } })
+    const both = a.run(['-C', a.dir, 'where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(both.stdout.trim()),
       fs.realpathSync(path.join(a.dir, '.workpad', 'pages')),
@@ -76,15 +76,15 @@ test(
 test('-C or WORKPAD_PROJECT naming no folder, or one outside any project, is an error that names it', async t => {
   const a = await project({ pages: { home: '# A\n' } })
   t.after(() => a.close())
-  const missing = a.run(['-C', 'nope', 'root'])
+  const missing = a.run(['-C', 'nope', 'where'])
   assert.equal(missing.status, 1)
   assert.match(missing.stderr, /-C nope: no such folder \(.*nope\)/)
-  const viaEnv = a.run(['root'], { env: { WORKPAD_PROJECT: 'nope' } })
+  const viaEnv = a.run(['where'], { env: { WORKPAD_PROJECT: 'nope' } })
   assert.equal(viaEnv.status, 1)
   assert.match(viaEnv.stderr, /WORKPAD_PROJECT=nope: no such folder/)
   const plain = fs.mkdtempSync(path.join(path.dirname(a.dir), 'wp-plain-'))
   t.after(() => fs.rmSync(plain, { recursive: true, force: true }))
-  const outside = a.run(['-C', plain, 'root'])
+  const outside = a.run(['-C', plain, 'where'])
   assert.equal(outside.status, 1)
   assert.ok(outside.stderr.includes(`no .workpad/ folder in ${fs.realpathSync(plain)} (from -C)`), outside.stderr)
 })
