@@ -19,6 +19,7 @@ import { versionsOf } from '../set.ts'
 import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
 import { chip, countText, parts } from '../parts.ts'
+import { SHARED_FROM, together } from '../../plugins/task/state.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
@@ -550,23 +551,41 @@ function card(c: Card<BoardProject>, withProject: boolean) {
   </li>`
 }
 
-/** how many of a card's running task lists show before the rest fold under "+N more…" */
-const TASKS_SHOWN = 2
-
 /**
- * A card's running task lists, the latest to move first: the first TASKS_SHOWN shown, so folded the
- * card still says the latest updates, and the rest in a fold under "+N more…" ("Show less" when open). The fold is keyed by
- * its page (data-wp-fold), so a live update keeps it open or closed as the reader left it.
+ * A card's running task lists: one or two a line each (taskLine), the latest to move first. From
+ * SHARED_FROM on they are said together, as the page's corner card says them (plugins/task/client.ts,
+ * state.ts together): a fold whose summary is a bar of all their steps across the row, how many
+ * (`6 task lists`) with the steps done of all, and the one that moved last with when; unfolded, a
+ * line each (taskRow). The fold is keyed by its page (data-wp-fold), so a live update keeps it open
+ * or closed as the reader left it.
  */
 function taskLines(c: Card<BoardProject>) {
   const tasks = [...(c.page.tasks ?? [])].sort((a, b) => b.ts.localeCompare(a.ts))
-  const shown = tasks.slice(0, TASKS_SHOWN).map(p => taskLine(p, c.page.url))
-  const rest = tasks.slice(TASKS_SHOWN)
-  if (!rest.length) return shown
-  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}">
-      <summary><span class="wp-board-more-closed">+${String(rest.length)} more…</span><span class="wp-board-more-open">Show less</span></summary>
-      ${rest.map(p => taskLine(p, c.page.url))}
+  if (tasks.length < SHARED_FROM) return tasks.map(p => taskLine(p, c.page.url))
+  const { text, done, total, newest } = together(tasks)
+  const width = total ? `${Math.round((done / total) * 1000) / 10}%` : '0%'
+  const stale = tasks.every(p => p.stale)
+  return html`<details class="wp-board-tasks" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}"${stale ? html` data-stale` : ''}>
+      <summary class="wp-board-tasks-summary" aria-expanded="false" title="${`${text}: running`}"
+        ><span class="wp-board-task-bar"><span style="width:${width}"></span></span
+        ><span class="wp-board-task-head"><span class="wp-board-task-title">${text}</span>${total ? chip(countText(done, total)) : ''}</span
+        ><span class="wp-board-task-line"><span class="wp-board-task-text">newest: ${newest.title || newest.id}</span><span class="wp-board-task-when">${time(Date.parse(newest.ts))}</span></span
+      ></summary>
+      <span class="wp-board-tasks-rows">${tasks.map(p => taskRow(p, c.page.url))}</span>
     </details>`
+}
+
+/**
+ * A running task list unfolded from its card's summary (taskLines): one line, its bar, its title and
+ * its count, as a row of the corner card's list; a link to it docked on its page, as taskLine is.
+ */
+function taskRow(p: NonNullable<IndexPage['tasks']>[number], url: string) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<a class="wp-board-task-row" href="${url}?dock=task:${encodeURIComponent(p.id)}"${p.stale ? html` data-stale` : ''} title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
+    ><span class="wp-board-task-bar"><span style="width:${width}"></span></span
+    ><span class="wp-board-task-title">${p.title || p.id}</span
+    >${p.n != null && p.total != null ? chip(countText(p.n, p.total)) : ''}</a
+  >`
 }
 
 /**

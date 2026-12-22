@@ -29,6 +29,16 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
   // what it groups by, said on its pill (the select itself is laid over the pill, unseen)
   const said = document.querySelector('.wp-board-view-said')
   if (said && select) said.textContent = select.selectedOptions[0]?.textContent ?? ''
+  for (const fold of document.querySelectorAll<HTMLDetailsElement>('details.wp-board-tasks')) expanded(fold)
+}
+
+/**
+ * A card's task lists said together (render.ts taskLines) are a fold, its summary their line: the
+ * line says whether it is unfolded (aria-expanded), as the corner card it mirrors does. Said again
+ * on each toggle, and after a live update, which writes the line anew and keeps the fold open.
+ */
+function expanded(fold: HTMLDetailsElement) {
+  fold.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(fold.open))
 }
 
 // ---- search and the filters --------------------------------------------------------------------
@@ -246,6 +256,14 @@ function trackSearch() {
 }
 
 export function trackBoard() {
+  // a fold of a card's task lists, unfolded or folded: its line says so (a toggle doesn't bubble)
+  document.addEventListener(
+    'toggle',
+    e => {
+      if (e.target instanceof HTMLDetailsElement && e.target.matches('.wp-board-tasks')) expanded(e.target)
+    },
+    true,
+  )
   // the path's token's ×: all projects
   document.addEventListener('click', e => {
     if ((e.target as Element).closest?.('button[data-wp-unfilter]')) setIn('')
