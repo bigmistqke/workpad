@@ -17,8 +17,8 @@ import type { ServerContext } from './context.ts'
 export interface ListeningDeps {
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
-  /** the pages in a folder (site.ts) */
-  pagesIn(dir: string): PagesSource['pages']
+  /** the project's pages, the served files the log names among them (site.ts) */
+  pages(events: WpEvent[]): PagesSource['pages']
 }
 
 export function createListening({ project, config, tell }: ServerContext, deps: ListeningDeps) {
@@ -110,8 +110,8 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
 
   // A listen on the pages no one follows (`workpad listen --unfollowed`, a coordinator's) is held as
   // a listener on each of them, so they say someone listens; that listener follows nothing itself
-  // (listeners.ts, follows). The set is looked at again whenever a listener comes or goes and
-  // whenever a page changes (made, deleted).
+  // (listeners.ts, follows). The set is looked at again whenever a listener comes or goes, whenever
+  // a page changes (made, deleted), and when the log first names a served file (live.ts).
   interface Unfollowing {
     listener: Listener
     onPages(pages: string[]): void
@@ -126,7 +126,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
     // after what changed is done: holding a page is a change of listeners too
     setImmediate(() => {
       looking = false
-      const pages = deps.pagesIn(project.pagesDir)
+      const pages = deps.pages(readEvents(project.eventsFile))
         .map(p => p.id)
         .filter(id => !registry.list(id).some(l => follows(l, id)))
       for (const u of unfollowing) {

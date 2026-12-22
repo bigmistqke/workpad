@@ -4,6 +4,7 @@ import path from 'node:path'
 import { read, readEvents } from '../events.ts'
 import { withImagePaths } from '../../plugins/chat/uploads.ts'
 import type { WpEvent } from '../define.ts'
+import { inside, isRepoId } from '../paths.ts'
 import { isRemotePage } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -31,8 +32,9 @@ export default async function (c: Ctx): Promise<number | void> {
   const events = readEvents(proj.eventsFile)
   const event = events.find(e => e.id === eventId)
   if (!event) throw new Error(`no event ${eventId} in ${proj.eventsFile}`)
-  const file = path.join(proj.pagesDir, `${event.page}.md`)
-  const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  // a served file of the repository (`-/job/job.md`) is a page as one in the pages folder is
+  const file = isRepoId(event.page) ? inside(proj.dir, event.page.slice(2)) : path.join(proj.pagesDir, `${event.page}.md`)
+  const source = file && fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? fs.readFileSync(file, 'utf8') : ''
   console.log(
     thread(
       eventId,

@@ -250,7 +250,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
    */
   async function attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }> {
     const events = readEvents(project.eventsFile)
-    const listed = site.pagesIn(project.pagesDir).filter(p => p.id === id || p.id === `${id}/index`)
+    const listed = site.pages(events).filter(p => p.id === id || p.id === `${id}/index`)
     const p = listed.find(x => x.id === id) ?? listed[0]
     if (!p) return { items: [], upTo: null }
     const items = (await snapshot([p], events)).pages[0]?.attention ?? []
@@ -258,8 +258,10 @@ export function createRendering({ project, base, projectName, config }: ServerCo
   }
 
   /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
-  const status = async (only: string | null): Promise<PageStatus[]> =>
-    (await snapshot(site.pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/')))).pages
+  async function status(only: string | null): Promise<PageStatus[]> {
+    const events = readEvents(project.eventsFile)
+    return (await snapshot(site.pages(events).filter(p => !only || p.id === only || p.id.startsWith(only + '/')), events)).pages
+  }
 
   /** A list of pages, with when each was last answered and how much waits on it, from one status. */
   async function withStatus(pages: PagesSource['pages']): Promise<PagesSource['pages']> {

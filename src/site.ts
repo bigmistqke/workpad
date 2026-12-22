@@ -11,7 +11,7 @@ import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
 import { fileFilter, type FileFilter } from './files.ts'
-import type { PageSource, PagesSource, StoredPage } from './define.ts'
+import type { PageSource, PagesSource, StoredPage, WpEvent } from './define.ts'
 import { inside, isRepoId, realPath, within } from './paths.ts'
 
 export { inside, isRepoId, within }
@@ -88,6 +88,11 @@ export interface ServedSite {
   page(id: string): StoredPage | { raw: string } | null
   /** The pages in a folder of the pages folder, newest first (what waits on each is the status's). */
   pagesIn(dir: string): PagesSource['pages']
+  /**
+   * The project's pages, as its status, its listens and the API's lists take them: the pages
+   * folder's, and each markdown file it serves (`-/<path>`) that the log `events` names, newest first.
+   */
+  pages(events: WpEvent[]): PagesSource['pages']
   /** The address that serves a file or folder on disk, or null when nothing here serves it. */
   urlOf(file: string): string | null
   /** For links: the target if it exists (also with .md added), as its address. */
@@ -183,6 +188,22 @@ export function servedSite(
     return there(file) ? pageSource(id, file) : null
   }
 
+  // A served markdown file becomes a page once the log names it: rendered with a form or a chat on
+  // it (their birth, chat-new.ts), or answered. One no one opened has nothing to report, and looking
+  // for forms in every file of the repository would read all of them.
+  function pages(events: WpEvent[]): PagesSource['pages'] {
+    const own = pagesIn(project.pagesDir)
+    if (!files()) return own
+    const named = new Set(events.flatMap(e => (isRepoId(e.page) && /\.(md|markdown)$/i.test(e.page) ? [e.page] : [])))
+    const documents = [...named].flatMap(id => {
+      const file = inside(project.dir, id.slice(2))
+      const stat = file ? fs.statSync(file, { throwIfNoEntry: false }) : undefined
+      if (!file || !stat?.isFile() || !served(file, false)) return []
+      return [{ id, file, mtime: stat.mtimeMs, lastEvent: null, awaiting: 0, first: null }]
+    })
+    return documents.length ? [...own, ...documents].sort((a, b) => b.mtime - a.mtime) : own
+  }
+
   function urlOf(abs: string): string | null {
     const rel = (dir: string) => path.relative(dir, abs).split(path.sep).map(encodeURIComponent).join('/')
     if (within(abs, project.pagesDir)) return `${base}/${rel(project.pagesDir).replace(/\.md$/, '')}`
@@ -203,5 +224,5 @@ export function servedSite(
     return null
   }
 
-  return { page, pagesIn, urlOf, urlFor }
+  return { page, pagesIn, pages, urlOf, urlFor }
 }

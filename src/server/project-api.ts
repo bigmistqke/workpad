@@ -57,8 +57,8 @@ export interface ProjectApiDeps {
   label?: string
   /** pages rendered, their questions and status (rendering.ts) */
   rendering: Pick<ReturnType<typeof createRendering>, 'snapshot' | 'questionsOf' | 'status' | 'context'>
-  /** the pages in a folder (site.ts) */
-  pagesIn(dir: string): PagesSource['pages']
+  /** the project's pages, the served files the log names among them (site.ts) */
+  pages(events: WpEvent[]): PagesSource['pages']
   /** who listens on `page` (null: anywhere), each with its agent's name (listening.ts) */
   listenersFor(page: string | null): Listener[]
   /** the listeners of a page that moved go along (listening.ts) */
@@ -74,13 +74,14 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
 
 
   /** The pages below `only` (a page and those below it), as listed. */
-  const listed = (only: string | null) =>
-    deps.pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/'))
+  const listed = (only: string | null, events: WpEvent[]) =>
+    deps.pages(events).filter(p => !only || p.id === only || p.id.startsWith(only + '/'))
 
   /** What the API's lists are made from, for the pages below `only`. */
   async function stateSource(only: string | null): Promise<StateSource> {
-    const pages = listed(only)
-    const statuses = (await rendering.snapshot(pages)).pages
+    const events = readEvents(project.eventsFile)
+    const pages = listed(only, events)
+    const statuses = (await rendering.snapshot(pages, events)).pages
     const { pages: renderer } = await config()
     const kept = (id: string) => {
       const p = pages.find(x => x.id === id)
@@ -89,7 +90,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     return {
       base,
       statuses,
-      events: readEvents(project.eventsFile),
+      events,
       details: id => kept(id)?.details ?? [],
       times: id => {
         const p = pages.find(x => x.id === id)

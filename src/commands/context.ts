@@ -49,6 +49,7 @@ import {
   type RenderedForCheck,
   printProblems,
   hasPages,
+  namesServedFiles,
   runningOrBusy,
   relFile,
   configStamp,
@@ -606,9 +607,11 @@ export function createContext(base: Base) {
   async function askInProcess(route: string): Promise<Response> {
     // a project without pages has nothing open: no need to load its config to say so (the hooks ask
     // on every prompt, in every project, most of which have no pages)
-    if (route.startsWith('/api/wp/status') && !hasPages(needProject().pagesDir)) return Response.json([])
+    const proj = needProject()
+    if (route.startsWith('/api/wp/status') && !hasPages(proj.pagesDir) && !namesServedFiles(proj.eventsFile))
+      return Response.json([])
     const { createServer } = await import('../server.ts')
-    const server = createServer(needProject())
+    const server = createServer(proj)
     const listener = http.createServer((req, res) => void server.handle(req, res))
     await new Promise<void>(r => listener.listen(0, '127.0.0.1', r))
     try {
