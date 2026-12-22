@@ -3,11 +3,11 @@ import fs from 'node:fs'
 import { usage } from '../plugins.ts'
 import { hashOf } from '../anchors.ts'
 import type { Change } from '../set.ts'
-import { existingPage, printDiffs, relFile } from './helpers.ts'
+import { existingPage, printDiffs, relFile, running } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
-  const { opts, positionals, needProject, writePage, readInput, loaded } = c
+  const { opts, positionals, needProject, writePage, readInput, loaded, hearingIn, followPage } = c
 
   const { blocksOf, selectBlocks, setBlocks, replaceInBlocks, replaceInBlock, setBlock } = await import('../set.ts') // loaded here: see the imports
   // a block of a page replaced by name (a form, a heading's section, a named block), with markdown
@@ -61,5 +61,7 @@ export default async function (c: Ctx): Promise<number | void> {
   }
   const said = await writePage(proj, page, source, next)
   console.log(`${summary} in ${relFile(page.file)}${said}`)
+  // a page nobody follows is followed by who writes it, so the answers to what it wrote reach it
+  if (!(await hearingIn(proj)).of(page.id).length) await followPage(proj, await running(proj), page.id)
   return
 }

@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { readEvents } from '../events.ts'
-import { running, type RenderedForCheck, printProblems, subscribe } from './helpers.ts'
+import { running, type RenderedForCheck, printProblems, relFile, subscribe } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
@@ -61,7 +61,8 @@ export default async function (c: Ctx): Promise<number | void> {
     }
   }
   // who made the page is subscribed to it: what is left on it is theirs to see to
-  subscribe(proj, made.id, await whoAmI(proj), { own: true })
+  const me = await whoAmI(proj)
+  subscribe(proj, made.id, me, { own: true })
   // the reader's open tabs say a page was made (with no server running, none is open)
   if (base)
     await fetch(`${base}/api/wp/created`, {
@@ -69,11 +70,13 @@ export default async function (c: Ctx): Promise<number | void> {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: made.id }),
     }).catch(() => {})
-  if (content === null) console.log(made.file)
-  else {
-    // as show: its URL, and the agent follows it
-    console.log(`${base}/${made.id}`)
-    await followPage(proj, base!, made.id)
-  }
+  // as show: its URL with --file (its path without, to write it), and the agent follows it, told
+  // what brings the reader's answers, so a page with no forms yet is followed too
+  console.log(content === null ? made.file : `${base}/${made.id}`)
+  if (me) await followPage(proj, base, made.id)
+  else
+    console.error(
+      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers wait unreceived; \`workpad listen --wait --page ${relFile(made.file)}\` brings them`,
+    )
   return
 }

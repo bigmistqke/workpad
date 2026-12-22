@@ -713,8 +713,9 @@ export function createContext(base: Base) {
    * there already: a channel follows the session's pages and hands out their backlog, a listen on it
    * does too. Says on standard error that it follows, and what brings its answers: an agent whose
    * channel is on another project's server (a session started in another folder) is told to listen.
+   * Without a server running (`base` null) nothing listens yet: it is told the listen to run.
    */
-  async function followPage(proj: Project, base: string, page: string) {
+  async function followPage(proj: Project, base: string | null, page: string) {
     if (!page) return
     const agent = await whoAmI(proj)
     if (!agent || !fs.existsSync(fileOf(proj, page))) return
@@ -734,6 +735,7 @@ export function createContext(base: Base) {
       return
     }
     const get = async (route: string) => {
+      if (!base) return null
       try {
         const res = await fetch(`${base}${route}`, { signal: AbortSignal.timeout(5000) })
         return res.ok ? await res.json() : null
