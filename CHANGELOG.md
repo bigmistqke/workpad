@@ -12,6 +12,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Labels ▾ has a No label row,** for pads without a label: with one label in use you can now see
+  only its pads. The address calls it `(none)`, which a pad can no longer use as a label, and the
+  Label view's column of pads without one is named No label too.
 - **Many task lists on an overview row read as one line.** From three running task lists on, a row
   shows a bar with a segment per task list, how many there are and the newest; it unfolds to a line
   each (a click, Enter or Space).
