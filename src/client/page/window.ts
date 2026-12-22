@@ -191,8 +191,13 @@ export function trackWindows(api: Api) {
       e.preventDefault()
       const win = windowOf(bar.parentElement!)
       if (!foldsHere(win)) return
-      setFolded(win, !isFolded(win))
+      const unfolding = isFolded(win)
+      setFolded(win, !unfolding)
       applyFolds()
+      // a chat the reader unfolds: the caret in its box, to type at once (not one that unfolds by
+      // itself, for a search or a link: that is the `toggle` and `wp-reveal` below)
+      if (unfolding && win.matches('.wp-chat-window'))
+        win.querySelector<HTMLElement>('.wp-chat-input textarea')?.focus({ preventScroll: true })
     },
     { capture: true },
   )
