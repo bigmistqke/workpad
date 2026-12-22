@@ -12,8 +12,9 @@ changes, change it here in the same commit.
   file name without `.md`. People often say **pad** for a page; code and docs say page.
 - **Served file:** a markdown file of the project outside `.workpad/pages/`, drawn at
   `/-/<path>.md`. Once it has been opened or answered it counts as a page, with the id `-/<path>.md`.
-- **Block:** one named part of a page: a form, a heading's section, a chat, a `::task`. Commands
-  (`get`, `set`, `remove`, `move`) find blocks by their **anchor** (`#form:<name>`, `#chat:<name>`).
+- **Block:** any piece of a page's syntax that a plugin draws: a form, a chat, a `::task`, a
+  `:badge`, a code fence. A named block, or a heading's section, has an **anchor** (`#form:<name>`,
+  `#chat:<name>`), by which commands (`get`, `set`, `remove`, `move`) find it.
 - **Server:** the process that serves a project's pages to the browser and its events to agents.
   Each project runs its own (`workpad serve`).
 - **Shared server:** one server for several projects, set up in a machine config. Not used on this
