@@ -2293,6 +2293,7 @@ select.wp-board-view {
 .wp-remove-text {
   margin: 0;
   color: var(--muted);
+  font-style: italic;
 }
 /* what still waits on the page: questions, messages, running task lists */
 .wp-remove-pending {
