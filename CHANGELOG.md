@@ -32,6 +32,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Keys in a chat:** in its box, ↑ and ↓ go through what you sent in that chat (a half-typed
+  message is kept); Escape folds the chat you're in, keeping what you typed; unfolding a chat from
+  its bar puts the caret in its box.
 - **Labels ▾ has a No label row,** for pads without a label: with one label in use you can now see
   only its pads. The address calls it `(none)`, which a pad can no longer use as a label, and the
   Label view's column of pads without one is named No label too.
