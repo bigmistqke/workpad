@@ -54,7 +54,7 @@ export function Chat(props: ChatProps) {
   let win: HTMLElement | undefined
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
   let list!: HTMLElement
-  const { thumbs, restore, remove, attach, post, state, settle } = useComposer(props, chat, () => box.focus(), () => list)
+  const { thumbs, restore, remove, attach, recall, post, state, settle } = useComposer(props, chat, () => box.focus(), () => list)
   const { dragEnter, dragOver, dragLeave, drop } = useDrop(() => win, () => box.focus(), attach)
   const { grows, noGlimpse, docked } = useWindow(props, banded, () => win, () => list)
   useScroll({ win: () => win, list: () => list, home: () => home, grows, noGlimpse, docked })
@@ -193,8 +193,10 @@ export function Chat(props: ChatProps) {
         <div class="wp-chat-input">
           <textarea
             ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
-            // Enter sends, Shift+Enter starts a new line; not while an input method is composing
+            // Enter sends, Shift+Enter starts a new line; not while an input method is composing.
+            // ↑ and ↓ on its first or last line go through what the reader sent
             onKeyDown={(e: KeyboardEvent) => {
+              if (recall(box, e)) return
               if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault()
                 post(box)
