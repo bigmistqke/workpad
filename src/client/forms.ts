@@ -415,8 +415,8 @@ function showPresses() {
 
 // What a sent answer came to, said beside the form's last send button, where the eye is when it is
 // pressed (a line over the form was out of view below a long list of options): `.wp-form-status`,
-// where its answer went (api.delivery: waiting for an agent to receive it, no one follows the page,
-// not received after 10 min, received by whom), with the delivery's state in `data-wp-delivery`; or
+// where its answer went (api.delivery: waiting for an agent to receive it, not received as no one
+// follows the page or its agent isn't listening, not received after 10 min, received by whom), with the delivery's state in `data-wp-delivery`; or
 // `data-kind="bad"` "couldn't send it". Never what the button says already (sendState): nothing while
 // sending, no "sent". A late answer's line is in the warning colour (`data-kind="warn"`).
 const sendButtons = (form: HTMLFormElement) =>

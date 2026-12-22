@@ -56,7 +56,7 @@ test(
       const s = await status(page)
       return s?.state === 'unfollowed' ? s : null
     })
-    assert.equal(nobody.text, 'no one follows this page — it waits until an agent listens')
+    assert.equal(nobody.text, 'not received: no one follows this page — it waits until an agent listens')
     assert.equal(nobody.kind, null, 'quiet: muted, not a warning')
     await becomes(() => page.locator('[data-toast=sent]').count(), 0, 'no toast besides')
     await shoot(page, 'unfollowed-form', 'form[name=pick]')
@@ -67,7 +67,7 @@ test(
     const chatLine = page.locator('.wp-chat-message[data-from=you] .wp-chat-delivery')
     await until(
       'the chat says so too',
-      async () => (await chatLine.textContent().catch(() => null))?.startsWith('no one follows') || null,
+      async () => (await chatLine.textContent().catch(() => null))?.startsWith('not received: no one follows') || null,
     )
     await shoot(page, 'unfollowed-chat', 'section[data-chat=talk]')
 
@@ -122,6 +122,61 @@ test(
       JSON.stringify({ chat: 'talk', text: 'here' }),
     )
     await until('the line goes once the agent answered', async () => (await chatLine.count()) === 0 || null)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  "a page its agent made and doesn't listen on: the dot and what was sent say so, whoever else listens",
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: {} })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    // the job makes its page and runs no listen; an unnamed listen (following nothing) takes its chat only
+    const job = { WORKPAD_AGENT: 'job-1', CLAUDE_CODE_SESSION_ID: '' }
+    proj.cliWith(job, 'agent', 'name', 'Job')
+    const made = proj.run(['new', 'q', '--file', '-'], { input: PAGE, env: job })
+    assert.equal(made.status, 0, made.stderr)
+    assert.match(made.stderr, /^you follow q; nothing of yours listens on it here: `workpad listen --wait --page \.workpad\/pages\/q\.md`/)
+    const other = proj.spawnWith({ WORKPAD_AGENT: '', CLAUDE_CODE_SESSION_ID: '' }, 'listen', '--page', 'q', '--type', 'talk')
+    t.after(() => void other.kill())
+    await until(
+      'the other listen runs',
+      async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+      START,
+    )
+    await page.goto(proj.url('q'))
+    await page.waitForSelector('form[name=pick][data-wp-open]')
+    const dot = () =>
+      page.$eval('.wp-live', d => ({
+        agent: d.hasAttribute('data-agent'),
+        unheard: d.hasAttribute('data-wp-unheard'),
+        title: d.getAttribute('title'),
+      }))
+    await becomes(dot, { agent: false, unheard: true, title: "Live · Job isn't listening; answers wait unreceived" })
+    await page.click('.wp-live')
+    await becomes(
+      () => page.locator('.wp-listeners:popover-open p').first().textContent(),
+      "Job isn't listening on this page: what you send waits unreceived until it listens.",
+    )
+    await page.keyboard.press('Escape')
+    await shoot(page, 'unheard-dot', 'header')
+
+    // what the reader sends says it reached no one
+    await page.check('input[value=Pears]')
+    await page.click('form[name=pick] button')
+    await becomes(async () => (await status(page))?.text ?? null, "not received: Job isn't listening — it waits until an agent listens")
+
+    // the job listens: the dot is green, its answer reaches it
+    const listen = proj.spawnWith(job, 'listen', '--page', 'q')
+    t.after(() => void listen.kill())
+    await until('the job got it', () => listen.output(), START)
+    await becomes(dot, { agent: true, unheard: false, title: 'Live · 2 listen on this page' })
+    await until('received', async () => (await page.$('form[name=pick][data-wp-received]')) || null)
     assert.deepEqual(errors, [])
   },
 )

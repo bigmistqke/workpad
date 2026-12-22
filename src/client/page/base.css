@@ -793,6 +793,11 @@ main:has(~ .wp-frame-gone:not([hidden])) {
   border-color: var(--ok);
   background: var(--ok);
 }
+/* followed, and none of its followers listens: what the reader sends waits unreceived */
+[data-wp-live] .wp-live[data-wp-unheard] {
+  border-color: var(--warn);
+  background: var(--warn);
+}
 .wp-live[role='button'] {
   cursor: pointer;
 }

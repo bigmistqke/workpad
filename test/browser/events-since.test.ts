@@ -67,7 +67,7 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   await page.fill('section[data-chat=talk] textarea', 'is anyone there?')
   await page.click('section[data-chat=talk] .wp-chat-input button')
   const line = page.locator('.wp-chat-message[data-from=you] .wp-chat-delivery')
-  await until('sent', async () => (await line.textContent().catch(() => null))?.startsWith('no one follows') || null)
+  await until('sent', async () => (await line.textContent().catch(() => null))?.startsWith('not received: no one follows') || null)
   const mine = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'is anyone there?')!
   // loaded back before an agent receives it: else the load brings it with its mark already on it
   await until('the message loaded', () => loads.find(l => l.events.some(e => e.id === mine.id)))

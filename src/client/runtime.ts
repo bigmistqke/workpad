@@ -5,7 +5,7 @@
  * module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
  * to load, the page is its raw text: the server's HTML, replaced when it changes.
  */
-import type { ActionPlace, Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
+import type { ActionPlace, Api, PluginMount, Follower, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { trackDelivery } from './delivery'
@@ -241,14 +241,24 @@ async function loadAttention() {
 let listeners: Listener[] = []
 const listenersValue = reactive(() => listeners)
 
+// the agents that follow the page, listening or not: whether answers reach its agent (status.ts reaches)
+let followers: Follower[] = []
+const followersValue = reactive(() => followers)
+
 async function loadListeners() {
   if (!live) return
   try {
-    listeners = await (await fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`))).json()
+    const [l, f] = await Promise.all([
+      fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`)).then(r => r.json()),
+      isDir ? [] : fetch(url(`/api/wp/followers?page=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
+    ])
+    listeners = l
+    followers = f
   } catch (err) {
     if (leaving) return
     throw err
   }
+  followersValue.notify()
   listenersValue.notify()
 }
 
@@ -348,6 +358,7 @@ const api: Api = {
   chat: (name, options) => chats(name, options),
   append,
   listeners: listenersValue,
+  followers: followersValue,
   rendered() {
     // the new page is in place: what came with its render is the page's now, before anyone hears
     // of the update, so a listener reads the new values
@@ -378,7 +389,7 @@ const api: Api = {
   },
   toast: createToast(),
   ...formsApi,
-  delivery: trackDelivery(eventsValue, listenersValue, new Set(handoff.handedOut ?? [])),
+  delivery: trackDelivery(eventsValue, listenersValue, followersValue, new Set(handoff.handedOut ?? [])),
 }
 
 // the page's chats, headless (Api.chat, chat.ts): one handle per name

@@ -6,10 +6,11 @@
  * the pages no one follows.
  */
 import crypto from 'node:crypto'
-import type { Listener, PagesSource, WpEvent } from '../define.ts'
+import type { Follower, Listener, PagesSource, WpEvent } from '../define.ts'
 import { appendEvent, namesOf, readEvents } from '../events.ts'
 import { createRegistry, follows } from '../listeners.ts'
-import { checkRole, rolesOf, ROLE, sameRole } from '../roles.ts'
+import { checkRole, hearing, rolesOf, ROLE, sameRole } from '../roles.ts'
+import { subscriptions } from '../status.ts'
 import { failure } from '../routes.ts'
 import type { ServerContext } from './context.ts'
 
@@ -181,16 +182,35 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
     deps.onChange?.()
   })
 
-  /** Take the agents' names from the log `log`: whether they changed since. */
-  function renamed(log: WpEvent[]): boolean {
+  /**
+   * The agents that follow `page` (hear its answers: a subscription, a role), in the order they came
+   * to, each with its name: whether answers reach them is whether one of them listens there.
+   */
+  async function followersFor(page: string): Promise<Follower[]> {
+    const log = readEvents(project.eventsFile)
+    const named = namesOf(log)
+    return hearing(log, (await config()).roles)
+      .of(page)
+      .map(agent => (named.has(agent) ? { agent, name: named.get(agent)! } : { agent }))
+  }
+
+  // who follows what, as the log said when last looked at: a change is told as the listeners' is
+  const followingOf = (log: WpEvent[]) =>
+    JSON.stringify([subscriptions(log).map(e => [e.by, e.page]), [...rolesOf(log)]])
+  let following = followingOf(readEvents(project.eventsFile))
+
+  /** Take the agents' names and who follows what from the log `log`: whether either changed since. */
+  function whoChanged(log: WpEvent[]): boolean {
     const now = namesOf(log)
-    if (JSON.stringify([...now]) === JSON.stringify([...names])) return false
+    const nowFollowing = followingOf(log)
+    if (JSON.stringify([...now]) === JSON.stringify([...names]) && nowFollowing === following) return false
     names = now
+    following = nowFollowing
     return true
   }
 
   /** The agents' channels open now: whose session, and whether a ping confirmed it. */
   const channelsOpen = () => [...channels.values()].map(c => ({ session: c.session, confirmed: c.confirmed }))
 
-  return { registry, listenersFor, renamed, ping, openChannel, channelsOpen, lookAgain, unfollowed }
+  return { registry, listenersFor, followersFor, whoChanged, ping, openChannel, channelsOpen, lookAgain, unfollowed }
 }

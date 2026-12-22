@@ -104,18 +104,23 @@ Not started.
   the chat, or puts it back. Esc or a click outside closes it. The tab title
   gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
-  comment, in a small line: "no one follows this page — it waits until an
-  agent listens" (it stays in the log for whoever listens next), "waiting
-  for an agent to receive it", "received by \<agent>", "handled". One no
+  comment, in a small line: "not received: no one follows this page — it
+  waits until an agent listens", or "not received: \<agent> isn't listening"
+  when the agent that follows the page runs no listen (it stays in the log
+  for whoever listens next), "waiting for an agent to receive it", "received by \<agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
   warning colour, and a pill in the bar at the bottom right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended
   twice); one that never gets through says so, with a button to try again.
 - **Who listens.** The dot at the end of the header is green while the page
-  is live and someone listens for its answers, grey when nobody does
-  (answers wait in the log), and a ring while the page reconnects. A click
-  on it lists who listens, each by name (`--agent`, `WORKPAD_AGENT`, or an
-  agent's session).
+  is live and its answers reach its agent: one that follows the page (made,
+  showed or listened on it) listens there, or, on a page nobody follows,
+  anyone listens. In the warning colour when the page's agent isn't
+  listening ("Job isn't listening; answers wait unreceived"), whoever else
+  listens; grey when nobody follows or listens (answers wait in the log),
+  and a ring while the page reconnects. A click on it lists who listens,
+  each by name (`--agent`, `WORKPAD_AGENT`, or an agent's session), and
+  which of the page's agents isn't listening.
 - **What waits on other pages.** The header shows an inbox with how much
   waits for you on other pages; it opens a list of those pages, and a page
   in it opens at the first thing. The overview marks the same pages with

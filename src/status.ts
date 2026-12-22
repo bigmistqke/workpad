@@ -253,17 +253,43 @@ export const heard = (name: string, listeners: Listener[]): boolean =>
 export const NOT_RECEIVED_AFTER = 10 * 60_000
 
 /**
+ * Do the reader's answers on a page reach its agent, by who listens there (`listeners`, those
+ * covering it) and who follows it (`followers`, the agents that hear it)? A page with followers:
+ * one of them listens there, for every type (or for `type`), as its channel or a listen does; a
+ * coordinator's hold on the page or another agent's listen takes them, but they don't reach the
+ * page's agent. A page without: anyone listening for the type (heard), a coordinator's listen on
+ * the unfollowed pages too; with no type asked, anyone listening.
+ */
+export function reaches(listeners: Listener[], followers: readonly string[], type: string | null = null): boolean {
+  if (!followers.length) return type === null ? listeners.length > 0 : heard(type, listeners)
+  return listeners.some(
+    l => !!l.agent && followers.includes(l.agent) && !l.unfollowed && (l.type === null || l.type === type),
+  )
+}
+
+/**
+ * The page's followers that don't listen there, said for the reader: `Helper isn't listening`,
+ * `Helper and a1b2c3 aren't listening`; '' when it has none.
+ */
+export const notListening = (followers: readonly string[], names: ReadonlyMap<string, string> = new Map()): string => {
+  if (!followers.length) return ''
+  const who = followers.map(f => agentLabel(f, names as Map<string, string>))
+  const list = who.length === 1 ? who[0] : `${who.slice(0, -1).join(', ')} and ${who.at(-1)}`
+  return `${list} ${who.length === 1 ? "isn't" : "aren't"} listening`
+}
+
+/**
  * Where one of the reader's events for an agent went (Delivery), at time `now` (ms): from its marks
- * (received, handled; `receivedBy`), whether it is still on its way (`sending`), and who listens on
- * its page (`listeners`, those covering it). Someone takes it when a listener hears its type
- * (heard): a listen on the page, a confirmed channel, also a coordinator's listen on the unfollowed
- * pages, which follows the page for no one but does receive what is sent there.
+ * (received, handled; `receivedBy`), whether it is still on its way (`sending`), and whether it
+ * reaches the page's agent (reaches: `listeners` covering the page, its `followers` with their
+ * `names`). Not received and reaching no one, it is unreceived: said so, with the follower that
+ * isn't listening, else that no one follows the page.
  */
 export function deliveryOf(
   e: WpEvent,
   listeners: Listener[],
   now: number,
-  after: number = NOT_RECEIVED_AFTER,
+  { followers = [], names = new Map(), after = NOT_RECEIVED_AFTER }: DeliveryOptions = {},
 ): Delivery {
   if (e.sending) return { state: 'sending', text: 'sending…' }
   if (e.handled) return { state: 'handled', text: 'handled' }
@@ -271,16 +297,27 @@ export function deliveryOf(
     return e.receivedBy
       ? { state: 'received', text: `received by ${e.receivedBy}`, by: e.receivedBy }
       : { state: 'received', text: 'received' }
-  const nobody = !heard(e.type, listeners)
+  const nobody = !reaches(listeners, followers, e.type)
+  const why = notListening(followers, names) || 'no one follows this page'
   if (now - Date.parse(e.ts) >= after)
     return {
       state: 'late',
-      text: `not received after ${Math.round(after / 60_000)} min${nobody ? ', and no one follows this page' : ''}`,
+      text: `not received after ${Math.round(after / 60_000)} min${nobody ? `, and ${why}` : ''}`,
       nobody,
     }
   return nobody
-    ? { state: 'unfollowed', text: 'no one follows this page — it waits until an agent listens' }
+    ? { state: 'unfollowed', text: `not received: ${why} — it waits until an agent listens` }
     : { state: 'waiting', text: 'waiting for an agent to receive it' }
+}
+
+/** What deliveryOf takes besides the event, who listens and the time. */
+export interface DeliveryOptions {
+  /** the agents that follow the page (Follower.agent) */
+  followers?: readonly string[]
+  /** the agents' names, by id, to say a follower by */
+  names?: ReadonlyMap<string, string>
+  /** after how long an answer not received is late, in ms (NOT_RECEIVED_AFTER) */
+  after?: number
 }
 
 /**

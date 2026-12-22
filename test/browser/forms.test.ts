@@ -403,7 +403,7 @@ test(
     await page.click('form[name=ask] button')
     await until(
       'says nobody follows',
-      async () => (await line()) === 'no one follows this page — it waits until an agent listens' || null,
+      async () => (await line()) === 'not received: no one follows this page — it waits until an agent listens' || null,
     )
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
@@ -420,7 +420,7 @@ test(
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
-    await becomes(async () => await line() !== 'no one follows this page — it waits until an agent listens', true)
+    await becomes(async () => await line() !== 'not received: no one follows this page — it waits until an agent listens', true)
     assert.deepEqual(errors, [])
   },
 )

@@ -91,7 +91,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // where it went: nobody listens on this page
   await becomes(
     async () => (await form()).label,
-    'no one follows this page — it waits until an agent listens',
+    'not received: no one follows this page — it waits until an agent listens',
     'not "sent" again',
   )
   await becomes(async () => (await form()).beside, true, 'beside the send button, where the eye is')

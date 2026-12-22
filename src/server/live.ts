@@ -21,8 +21,8 @@ export interface LiveDeps {
   watchPage(id: string): void
   /** the page an id names now (moves.ts) */
   nowId(id: string, log: WpEvent[]): string
-  /** take the agents' names from the log: whether they changed (listening.ts) */
-  renamed(log: WpEvent[]): boolean
+  /** take the agents' names and who follows what from the log: whether they changed (listening.ts) */
+  whoChanged(log: WpEvent[]): boolean
   /** the address a file of the project is served at, if any (site.ts) */
   urlOf(abs: string): string | null
   /** forget the chat messages rendered (messages.ts) */
@@ -70,8 +70,8 @@ export function createLive({ project, tell }: ServerContext, deps: LiveDeps) {
   let logSeen = logLines()
   function logChanged() {
     const log = readEvents(project.eventsFile)
-    // an agent named itself: the pages' lists of who listens say so
-    if (deps.renamed(log)) tell({ type: 'listeners' })
+    // an agent named itself, or follows a page anew: the pages' lists of who listens say so
+    if (deps.whoChanged(log)) tell({ type: 'listeners' })
     const before = logSeen
     const lines = (logSeen = logLines())
     // shorter: written anew (events taken out), every tab

@@ -7,6 +7,7 @@ import {
   awaiting,
   formOfChat,
   deliveryOf,
+  reaches,
   settleNested,
   settleOf,
   handledIds,
@@ -556,8 +557,22 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   assert.equal(said(answer(), [all]), 'waiting: waiting for an agent to receive it')
   assert.equal(
     said(answer(), [other]),
-    'unfollowed: no one follows this page — it waits until an agent listens',
+    'unfollowed: not received: no one follows this page — it waits until an agent listens',
     'a listen for another form takes none of it',
+  )
+  // a page its agent follows: only that agent's listen brings it there
+  const mine: Listener = { page: 'q', type: null, agent: 'job' }
+  const hold: Listener = { page: 'q', type: null, agent: 'coord', unfollowed: true }
+  const job = { followers: ['job'], names: new Map([['job', 'Job']]) }
+  assert.equal(`${deliveryOf(answer(), [mine], at, job).state}`, 'waiting')
+  assert.equal(
+    deliveryOf(answer(), [all, hold], at, job).text,
+    "not received: Job isn't listening — it waits until an agent listens",
+    "another agent's listen or a coordinator's hold doesn't bring it to the page's agent",
+  )
+  assert.equal(
+    deliveryOf(answer(), [], at + NOT_RECEIVED_AFTER, { followers: ['job', 'other'] }).text,
+    "not received after 10 min, and job and other aren't listening",
   )
   assert.equal(said(answer({ received: true, receivedBy: 'Helper' }), []), 'received: received by Helper')
   assert.equal(said(answer({ received: true }), []), 'received: received')
@@ -570,11 +585,28 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
     'late: not received after 10 min, and no one follows this page',
   )
   assert.equal(
-    deliveryOf(answer(), [], at + 60_000, 60_000).text,
+    deliveryOf(answer(), [], at + 60_000, { after: 60_000 }).text,
     'not received after 1 min, and no one follows this page',
   )
   // received late is received
   assert.equal(said(answer({ received: true }), [], at + 2 * NOT_RECEIVED_AFTER), 'received: received')
+})
+
+test("reaches: answers reach a page's agent when one that follows it listens there", () => {
+  const any: Listener = { page: '', type: null, agent: 'other' }
+  const typed: Listener = { page: 'q', type: 'pick', agent: 'job' }
+  const own: Listener = { page: 'q', type: null, agent: 'job' }
+  const hold: Listener = { page: 'q', type: null, agent: 'coord', unfollowed: true }
+  // nobody follows the page: anyone listening
+  assert.equal(reaches([], []), false)
+  assert.equal(reaches([hold], []), true)
+  assert.equal(reaches([typed], [], 'other'), false)
+  // followed: only a follower's listen for every type, or for the type asked
+  assert.equal(reaches([any, hold], ['job']), false)
+  assert.equal(reaches([own], ['job']), true)
+  assert.equal(reaches([typed], ['job']), false)
+  assert.equal(reaches([typed], ['job'], 'pick'), true)
+  assert.equal(reaches([{ ...own, unfollowed: true }], ['job']), false)
 })
 
 test('refusal: what an event lacks of the data its type requires, and the shape it needs', () => {

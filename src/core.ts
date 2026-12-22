@@ -13,7 +13,7 @@
  *   GET  /api/wp/live                      a page's live channel, a WebSocket (live.ts)
  *   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
  *   GET  /api/wp/events                    the log: ?page, type, kind, since; ?cursor for a tab's
- *   GET  /api/wp/status | listeners | attention | channels | stamps | handed-out | docs
+ *   GET  /api/wp/status | listeners | followers | attention | channels | stamps | handed-out | docs
  *   POST /api/wp/markdown                  readers' messages as HTML
  *   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
  *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
@@ -30,6 +30,7 @@
  */
 import type {
   AttentionItem,
+  Follower,
   Listener,
   PageStatus,
   Plugin,
@@ -69,6 +70,8 @@ export interface Core {
   status(page: string | null): Promise<PageStatus[]>
   /** who listens on `page` (null: anywhere), each with the name its agent gave itself */
   listeners(page: string | null): Listener[]
+  /** the agents that follow `page` (hear its answers), each with the name it gave itself */
+  followers(page: string): Promise<Follower[]>
   /** a list of the API (state.ts), filtered by the query */
   read(what: ApiList, query: Record<string, string>): Promise<unknown[]>
   /** the agents' channels open now: whose session, and whether a ping confirmed it */
@@ -278,6 +281,9 @@ export function workpadPlugin(core: Core): Plugin {
           core.status(q.page || null),
         ),
         'GET /listeners': open('who listens (?page: on that page)', (_, q) => core.listeners(q.page ?? null)),
+        'GET /followers': open('the agents that follow ?page (hear its answers), listening or not', (_, q) =>
+          core.followers(core.nowId(q.page ?? '')),
+        ),
         // what waits for the reader on a page, as its tabs are sent it (`attention` on the live channel)
         'GET /attention': open('what waits for the reader on ?page, as its tabs are sent it', (_, q) =>
           core.attention(core.nowId(q.page ?? '')),

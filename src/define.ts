@@ -367,7 +367,7 @@ export interface PluginContext {
  *   markdown source). `page: ''` is the list of pages at the top (the overview).
  * - `events`: the log grew, or an event in it was edited, on the pages in `pages` (a page's old
  *   address too, when it moved); without `pages`, on any page.
- * - `listeners`: an agent started or stopped waiting, or named itself.
+ * - `listeners`: an agent started or stopped waiting, named itself, or came to follow a page or stopped.
  * - `style`: a stylesheet changed; `reload`: browser code changed.
  * - `files`: files beside the pages that are no pages changed (a framed .html, what it loads), by
  *   their addresses.
@@ -1115,6 +1115,17 @@ export interface Listener {
   unfollowed?: true
 }
 
+/**
+ * An agent that follows a page (/api/wp/followers): it hears the page's answers, by a subscription
+ * (`workpad new`, `show`, `listen --page`) or its role, whether or not it listens there now.
+ */
+export interface Follower {
+  /** the agent's id (`--agent`, `WORKPAD_AGENT`, a plugin's session) */
+  agent: string
+  /** the name it gave itself (`workpad agent name`), when it did */
+  name?: string
+}
+
 /** How a toast looks and acts (Api.toast). */
 export interface ToastOptions {
   /**
@@ -1388,6 +1399,8 @@ export interface Api {
   chat(name: string, options?: ChatOptions): ChatHandle
   /** the agents waiting for answers on this page right now */
   listeners: Reactive<Listener[]>
+  /** the agents that follow this page (hear its answers), listening or not; told as `listeners` is */
+  followers: Reactive<Follower[]>
   /**
    * Say that the page's content changed in place: the page module calls it after each patch on an update
    * (it morphs it) calls this after each patch, so that plugins working on the content

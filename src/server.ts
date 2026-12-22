@@ -178,6 +178,7 @@ export function createServer(
       attention: id => rendering.attention(id),
       status: page => rendering.status(page),
       listeners: page => listening.listenersFor(page),
+      followers: page => listening.followersFor(page),
       read: (what, q) => api.readList(what, q),
       channels: () => listening.channelsOpen(),
       handedOut: async () => [...(await config()).handedOut],
@@ -255,7 +256,7 @@ export function createServer(
     lookAgain: listening.lookAgain,
     watchPage: id => watching.watchPage(id),
     nowId: api.nowId,
-    renamed: listening.renamed,
+    whoChanged: listening.whoChanged,
     urlOf: abs => site.urlOf(abs),
     forgetMessages: () => messages.forget(),
   })
