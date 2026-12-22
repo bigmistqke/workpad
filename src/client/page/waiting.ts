@@ -331,6 +331,8 @@ interface Decision {
   ts: number | null
   /** the chat message that decided it */
   message: { id: string; text: string } | null
+  /** an answer an agent has only received, not handled yet: "✓ received", not "✓ handled" */
+  received?: boolean
 }
 
 /** Who wrote an event: "you", or an agent as its chat names it (plugins/chat/authors.ts). */
@@ -366,6 +368,7 @@ function decisionOf(
       who: 'you',
       ts: Date.parse(last.ts),
       message: null,
+      received: state === 'received',
     }
   const events = api.events()
   const settle = settleOf(name, events)
@@ -481,9 +484,9 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       if (state) state.before(line)
       else marks.append(line)
     }
-    // one word, as an open form's "● unanswered": what the answer was, who and when, are in the
+    // one word, as an open form's "● open": what the answer was, who and when, are in the
     // question below it (the answer marked, the quote) and in the word's tooltip
-    const word = changing ? '● changing' : d.kind === 'settled' ? '✓ settled' : '✓ handled'
+    const word = changing ? '● changing' : d.kind === 'settled' ? '✓ settled' : d.received ? '✓ received' : '✓ handled'
     setText(line.querySelector('.wp-form-decision-text')!, word)
     const by = d.kind === 'answer' ? 'by you' : d.who ? `by ${d.who}` : ''
     const when = d.ts ? `${ago(d.ts)} (${new Date(d.ts).toLocaleString()})` : ''

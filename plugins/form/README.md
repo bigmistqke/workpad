@@ -187,7 +187,7 @@ the bar opens that chat under the question, every message and its box, to talk i
 
 The chevron, or a click on the card, unfolds it: the question again, still
 finished (it counts nowhere as waiting, and the agent hears nothing). Its bar
-keeps the decision in a word (`✓ handled`; who and when in its tooltip), the answer is marked
+keeps the decision in a word (`✓ received` while an agent has only received it, `✓ handled` once it has handled it; who and when in its tooltip), the answer is marked
 "✓ your answer" and the options not picked step back. Settled in the chat, the
 settling message is quoted at its top, ↗ to it, and nothing is picked. Picking
 another option is a change: the bar says `● changing`, **Change** sends it

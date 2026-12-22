@@ -309,3 +309,25 @@ test('decided: the bar says one word, a long answer stays out of it, the questio
   await shoot(page, 'decided-long', 'form[name=owner]')
   assert.deepEqual(errors, [])
 })
+
+test('decided: an answer an agent received says ✓ received, and ✓ handled once handled', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { d: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('d'))
+  proj.spawn('listen', '--page', 'd')
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null, START)
+  const form = page.locator('form[name=logger]')
+  await page.check('input[value=pino]')
+  await page.click('form[name=logger] button.wp-primary')
+  await until('received', () => flag(form, 'data-wp-received').then(f => f || null))
+  // folded or not, the bar says it once unfolded
+  if (await flag(form, 'data-wp-folded')) await form.locator('.wp-folded .wp-folded-bar > [data-wp-unfold]').click()
+  await becomes(() => decision(form), '✓ received', 'received, not handled yet')
+  await proj.handle('logger')
+  await becomes(() => decision(form), '✓ handled', 'handled')
+  assert.deepEqual(errors, [])
+})
