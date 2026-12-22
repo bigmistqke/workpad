@@ -184,6 +184,8 @@ export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api)
   })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !list.hidden) {
+      // taken, so nothing else does it too (a chat folding, window.ts)
+      e.preventDefault()
       open(false)
       toggle.focus()
     }

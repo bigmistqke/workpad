@@ -223,7 +223,10 @@ const mount: PluginMount = (root, page, core) => {
   })
   toggle.addEventListener('click', () => setOpen(!panel.classList.contains('wp-toc-open')))
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && panel.classList.contains('wp-toc-open')) toggle.click()
+    // taken, so nothing else does it too (a chat folding, src/client/page/window.ts)
+    if (e.key !== 'Escape' || !panel.classList.contains('wp-toc-open')) return
+    e.preventDefault()
+    toggle.click()
   })
   let frame = 0
   const soon = (fn: () => void) => () => {
