@@ -67,6 +67,9 @@ changes, change it here in the same commit.
 - **Thread:** a comment's chat, `comment-<comment id>`. It stays on the pad until the reader
   closes it (`comments:resolve`). `workpad thread <id>` is another thing: it prints an answer with
   its question and chat.
+- **Quote:** the reader's reply to a passage of one chat message, sent in that chat as a
+  `chat:message`: the passage as `> ` lines, its **from link** `[from](#message:<id>)` on the
+  line after them (shown as "↩ from <who>"), then the reply.
 - **Decision callout:** a success callout at a pad's top for a decision made without a form (in the
   terminal, in a comment). The skill's *Settling questions* shows it.
 - **Recommended:** an option marked as the one the agent would pick: shown, never preselected.
@@ -179,6 +182,8 @@ changes, change it here in the same commit.
   bar, a form's folded line) have their own names.
 - **Pill:** an icon and a count in the bar for one kind of thing that needs the reader: open
   questions, unread messages, answers not received, new blocks. A click goes to the next.
+- **Selection pill:** the button under a selection of text: Comment on the pad's text, Quote in
+  a chat message. Not a pill of the bar.
 - **☰ (contents):** the pad's table of contents above the bar: headings, questions, chats and
   comments, filtered by *All*, *Forms*, *Chats*, *Needs You* and *Dangling*.
 - **Badge:** a chat's count of unread messages on its bar. Not the `:badge` block.

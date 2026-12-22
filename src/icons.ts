@@ -28,6 +28,10 @@ export const CHAT_ICON =
 export const COMMENT_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/><path d="M4.8 6h6.4M4.8 8.4h4"/></svg>'
 
+/** A quote: two filled quote marks (the pill that quotes a selection in a chat message). */
+export const QUOTE_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M6.6 3.6C4.2 4.2 2.8 6 2.8 8.6V13h4.4V8.4H4.9c.1-1.6.9-2.6 2.2-3.1zM13.2 3.6c-2.4.6-3.8 2.4-3.8 5V13h4.4V8.4h-2.3c.1-1.6.9-2.6 2.2-3.1z"/></svg>'
+
 /** An open question: a box with a tick (the bar's pill, a form's row in ☰, a row of the overview: before how many wait). */
 export const QUESTION_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6"/></svg>'
