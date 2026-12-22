@@ -149,7 +149,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
       /<div class="wp-part"[^>]*><dt>workpad<\/dt><dd>1\.2\.0<\/dd><\/div><div class="wp-part"[^>]*><dt>boxed<\/dt><dd>no<\/dd><\/div><div class="wp-part" data-shrinks><dt>config<\/dt><dd><code>/,
     )
     // and it is live: the overview's own channel answers at the root
-    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?page=&dir`)
+    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?pad=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))
     watch.close()
   } finally {
@@ -199,7 +199,7 @@ test('a held question waits for no one: not open in the index, its page not in t
 })
 
 test("the shared server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
-  for (const path of ['health', 'index', 'files?base=/develop', 'pages', 'forms', 'stream', 'listen?entry=root'])
+  for (const path of ['health', 'index', 'files?base=/develop', 'pads', 'forms', 'stream', 'listen?entry=root'])
     for (const prefix of ['', 'workpad/'])
       assert.equal((await fetch(`${base}/api/${prefix}${path}`)).status, 404, `/api/${prefix}${path}`)
   for (const prefix of ['', 'workpad/'])
@@ -229,7 +229,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
 })
 
 test('a page is told when what waits in another project changes, not asked to poll', async () => {
-  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/cmux/api/wp/live?page=notes`)
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/cmux/api/wp/live?pad=notes`)
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
@@ -368,7 +368,7 @@ test('only the names it is known by: localhost, and those of the config\'s origi
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {
-      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/develop/api/wp/live?page=plan`, {
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/develop/api/wp/live?pad=plan`, {
         headers: { origin },
       } as unknown as string[])
       ws.onopen = () => (ws.close(), resolve(true))

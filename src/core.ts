@@ -11,15 +11,15 @@
  * routes here say what each answers and check what it is asked; the server keeps the state.
  *
  *   GET  /api/wp/live                      a page's live channel, a WebSocket (live.ts)
- *   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
- *   GET  /api/wp/events                    the log: ?page, type, kind, since; ?cursor for a tab's
+ *   GET  /api/wp/projects | pads | forms | chats | subscriptions | agents   the lists (state.ts)
+ *   GET  /api/wp/events                    the log: ?pad, type, kind, since; ?cursor for a tab's
  *   GET  /api/wp/status | listeners | followers | attention | channels | stamps | handed-out | docs
  *   POST /api/wp/markdown                  readers' messages as HTML
- *   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
+ *   GET  /api/wp/pad | render | anchors    a page as stored, rendered, its anchors (?pad=<id>)
  *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
  *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
- *   POST /api/wp/forms/hold | release | settle, handled, append, page, move, archive, destroy, ping   the writes (the token)
+ *   POST /api/wp/forms/hold | release | settle, handled, append, pad, move, archive, destroy, ping   the writes (the token)
  *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
  *                                               it grows, a listener, an agent's channel (the token)
  *
@@ -55,7 +55,7 @@ import crypto from 'node:crypto'
 export const CORE_PLUGIN = 'wp'
 
 /** The lists the API answers with, by the path they are at: GET /api/wp/<what>. */
-export const API_LISTS = ['projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents'] as const
+export const API_LISTS = ['projects', 'pads', 'forms', 'chats', 'subscriptions', 'agents'] as const
 export type ApiList = (typeof API_LISTS)[number]
 
 /** What the core's plugin asks of the server beyond a route's context. */
@@ -213,14 +213,14 @@ export async function bodyOf(req: Request): Promise<Record<string, unknown>> {
 }
 
 /**
- * GET /api/wp/events: the log's events that match the query (`page`, `exact`; `type` and
+ * GET /api/wp/events: the log's events that match the query (`pad`, `exact`; `type` and
  * `kind` may be several, comma-separated, state.ts). With `cursor`, a tab's: what came after it.
  */
 function events(core: Core, q: Record<string, string>) {
   const { events: log, text } = readLog(core.eventsFile)
   // an old id of a page that moved: the page it is now
-  if (q.page) q.page = core.nowId(q.page, log)
-  const wanted = (e: WpEvent) => matches(e, { ...q, type: null }) && matchesQuery(e, q)
+  if (q.pad) q.pad = core.nowId(q.pad, log)
+  const wanted = (e: WpEvent) => matches(e, { page: q.pad, exact: Boolean(q.exact) }) && matchesQuery(e, q)
   if (q.cursor === undefined) {
     // the marks as the events after `since` make them; the names as the whole log gives them
     const all = after(log, q.since)
@@ -266,7 +266,7 @@ export function workpadPlugin(core: Core): Plugin {
         'GET /live': route(
           {
             description:
-              "a pad's live channel: a WebSocket that says what changed (?page=<id>, &dir for a list of pads)",
+              "a pad's live channel: a WebSocket that says what changed (?pad=<id>, &dir for a list of pads)",
             // pages and their events are readable without the token; a WebSocket's origin is checked always
             auth: false,
           },
@@ -274,19 +274,19 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         ...lists,
         'GET /events': open(
-          'the log: its events that match ?page, type, kind, since; with ?cursor, what came after it',
+          'the log: its events that match ?pad, type, kind, since; with ?cursor, what came after it',
           (_, q) => events(core, q),
         ),
-        'GET /status': open('what is open on each pad (?page: that pad and below)', (_, q) =>
-          core.status(q.page || null),
+        'GET /status': open('what is open on each pad (?pad: that pad and below)', (_, q) =>
+          core.status(q.pad || null),
         ),
-        'GET /listeners': open('who listens (?page: on that pad)', (_, q) => core.listeners(q.page ?? null)),
-        'GET /followers': open('the agents that follow ?page (hear its answers), listening or not', (_, q) =>
-          core.followers(core.nowId(q.page ?? '')),
+        'GET /listeners': open('who listens (?pad: on that pad)', (_, q) => core.listeners(q.pad ?? null)),
+        'GET /followers': open('the agents that follow ?pad (hear its answers), listening or not', (_, q) =>
+          core.followers(core.nowId(q.pad ?? '')),
         ),
         // what waits for the reader on a page, as its tabs are sent it (`attention` on the live channel)
-        'GET /attention': open('what waits for the reader on ?page, as its tabs are sent it', (_, q) =>
-          core.attention(core.nowId(q.page ?? '')),
+        'GET /attention': open('what waits for the reader on ?pad, as its tabs are sent it', (_, q) =>
+          core.attention(core.nowId(q.pad ?? '')),
         ),
         // the channels open now, for `workpad claude doctor`: whose session, and whether a ping confirmed it
         'GET /channels': open("the agents' channels open now: whose session, and whether a ping confirmed it", () =>
@@ -306,10 +306,10 @@ export function workpadPlugin(core: Core): Plugin {
             return core.markdown(texts.map(t => String(t ?? '')))
           },
         ),
-        'GET /page': open('pad ?page=<id> as stored', (_, q, ctx) => core.page(readable(q.page, ctx))),
+        'GET /pad': open('pad ?pad=<id> as stored', (_, q, ctx) => core.page(readable(q.pad, ctx))),
         'GET /render': open(
-          'pad ?page=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter',
-          (_, q, ctx) => core.render(readable(q.page, ctx)),
+          'pad ?pad=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter',
+          (_, q, ctx) => core.render(readable(q.pad, ctx)),
         ),
         // a page's source rendered as page `page` would be, before its file holds it (`workpad new
         // --file` checks it so): { page, source } → what GET /render answers
@@ -322,8 +322,8 @@ export function workpadPlugin(core: Core): Plugin {
             return core.render(id, source)
           },
         ),
-        'GET /anchors': open("the anchors of pad ?page=<id>: its headings', forms' and blocks' places", async (_, q, ctx) =>
-          anchorsOf(String((await core.render(readable(q.page, ctx))).html)),
+        'GET /anchors': open("the anchors of pad ?pad=<id>: its headings', forms' and blocks' places", async (_, q, ctx) =>
+          anchorsOf(String((await core.render(readable(q.pad, ctx))).html)),
         ),
         // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
         // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
@@ -398,11 +398,11 @@ export function workpadPlugin(core: Core): Plugin {
           "append an agent's event, as `workpad append` does: { page, type, data, agent, session? } → the event",
           (body, by) => core.agentAppend(body, by),
         ),
-        'POST /page': write('write a pad: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
+        'POST /pad': write('write a pad: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
           core.writePage(body, by),
         ),
         // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
-        'GET /stream': open('the log as it grows, as server-sent events: ?page, type, kind, since', (_, q) =>
+        'GET /stream': open('the log as it grows, as server-sent events: ?pad, type, kind, since', (_, q) =>
           heldStream(
             'streaming',
             send => core.stream(q, e => send('event', e, e.id)),
@@ -412,7 +412,7 @@ export function workpadPlugin(core: Core): Plugin {
         // a listener for as long as its connection is open: any number listen on a page. With
         // ?unfollowed, on the pages no one follows, told which they are as they change
         'GET /listen': Object.assign(
-          open('listen for as long as the connection is open: ?page, type, agent; ?unfollowed', (req, _, ctx) => {
+          open('listen for as long as the connection is open: ?pad, type, agent; ?unfollowed', (req, _, ctx) => {
             const params = new URL(req.url).searchParams
             const listener = listenerOf(params)
             return heldStream(
@@ -420,7 +420,7 @@ export function workpadPlugin(core: Core): Plugin {
               send =>
                 params.has('unfollowed')
                   ? core.unfollowed(listener, pages =>
-                      send('pages', {
+                      send('pads', {
                         projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pages }] : [],
                       }),
                     )

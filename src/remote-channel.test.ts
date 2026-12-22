@@ -235,7 +235,7 @@ async function channel(session: string) {
 function line(session: string, pages: string[], token = hereToken()) {
   const ctl = new AbortController()
   const got: { event: string; data: any }[] = []
-  const query = new URLSearchParams([['session', session], ...pages.map(p => ['page', p])])
+  const query = new URLSearchParams([['session', session], ...pages.map(p => ['pad', p])])
   const done = fetch(`${hubAt}/api/wp/remote/channel?${query}`, { headers: { 'x-workpad-token': token }, signal: ctl.signal })
     .then(async res => {
       let buf = ''
@@ -294,17 +294,17 @@ test("the remote's tokens are read over ssh when its tunnel opens, kept in memor
 
 test('the relay: one stream per remote project with its token, events of followed pages to each line, dropped when nobody follows', async () => {
   // refused without a token of a project served here, and from a page
-  assert.equal((await fetch(`${hubAt}/api/wp/remote/page?page=mini:develop/workpad-dev`)).status, 403)
+  assert.equal((await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop/workpad-dev`)).status, 403)
   assert.equal(
-    (await fetch(`${hubAt}/api/wp/remote/page?page=mini:develop/workpad-dev`, { headers: { 'x-workpad-token': miniToken } })).status,
+    (await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop/workpad-dev`, { headers: { 'x-workpad-token': miniToken } })).status,
     403,
   )
   const page = await until('the mini reached', async () => {
-    const res = await fetch(`${hubAt}/api/wp/remote/page?page=mini:develop/workpad-dev`, { headers: { 'x-workpad-token': hereToken() } })
+    const res = await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop/workpad-dev`, { headers: { 'x-workpad-token': hereToken() } })
     return res.ok ? res.json() : null
   })
   assert.deepEqual(page, { name: 'mini:develop/workpad-dev', page: 'workpad-dev', project: 'mini: develop', base: '/develop' })
-  const missing = await fetch(`${hubAt}/api/wp/remote/page?page=mini:develop`, { headers: { 'x-workpad-token': hereToken() } })
+  const missing = await fetch(`${hubAt}/api/wp/remote/pad?pad=mini:develop`, { headers: { 'x-workpad-token': hereToken() } })
   assert.equal(missing.status, 404)
   assert.match(((await missing.json()) as { error: string }).error, /not a pad of it/)
 
@@ -351,7 +351,7 @@ test('the relay: one stream per remote project with its token, events of followe
 test('a remote without a token: its stream followed without one, and a reply goes over ssh as the agent', async () => {
   // (the overview follows its stream as well, once its tunnel is up)
   await until('its tunnel up', async () => {
-    const res = await fetch(`${hubAt}/api/wp/remote/page?page=old:plan`, { headers: { 'x-workpad-token': hereToken() } })
+    const res = await fetch(`${hubAt}/api/wp/remote/pad?pad=old:plan`, { headers: { 'x-workpad-token': hereToken() } })
     return res.ok
   })
   const before = oldStreams.length

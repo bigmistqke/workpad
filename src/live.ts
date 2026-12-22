@@ -45,7 +45,7 @@ const GATHER = 60
 /** GET /api/wp/live: a tab's WebSocket, as the core's plugin (core.ts) answers it. */
 export function live(req: Request, ctx: RouteContext, core: Attention): Response {
   const url = new URL(req.url)
-  const tab = { page: url.searchParams.get('page') ?? '', dir: url.searchParams.has('dir') }
+  const tab = { page: url.searchParams.get('pad') ?? '', dir: url.searchParams.has('dir') }
   const { socket, response } = upgradeWebSocket(req)
   const send = (event: string, data: unknown = {}) => socket.send(JSON.stringify({ event, data }))
   let open = true

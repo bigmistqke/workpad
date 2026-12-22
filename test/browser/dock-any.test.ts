@@ -77,7 +77,7 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   const flagged = await until('the page flagged its blocks seen', () => proj.events().find(e => e.type === 'workpad:flag'))
   const since = async () => {
     const all = proj.events().map(e => e.id)
-    const now = (await (await fetch(proj.url('api/wp/attention?page=any'))).json()) as { items: { id: string }[]; upTo: string }
+    const now = (await (await fetch(proj.url('api/wp/attention?pad=any'))).json()) as { items: { id: string }[]; upTo: string }
     return all.indexOf(now.upTo) >= all.indexOf(flagged.id) ? now : null
   }
   const after = await until('the server read the flag', since)

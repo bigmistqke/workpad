@@ -73,7 +73,7 @@ export interface Snapshot {
 
 /** The listener a /api/wp/listen request asks for. */
 export const listenerOf = (q: URLSearchParams): Listener => ({
-  page: q.get('page') || '',
+  page: q.get('pad') || '',
   type: q.get('type') || null,
   agent: q.get('agent') || null,
   ...(q.has('unfollowed') && { unfollowed: true as const }),
@@ -89,7 +89,7 @@ export const listenerOf = (q: URLSearchParams): Listener => ({
 export const follows = (l: Listener, page: string): boolean => !l.unfollowed && !l.type && covers(l, page)
 
 /**
- * What a listen on the unfollowed pages (`workpad listen --unfollowed`) is told (`event: pages`), at
+ * What a listen on the unfollowed pages (`workpad listen --unfollowed`) is told (`event: pads`), at
  * once and whenever it changes: per project, the pages no one follows now; a project with none is
  * left out.
  */

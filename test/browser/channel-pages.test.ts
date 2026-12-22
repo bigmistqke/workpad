@@ -95,7 +95,7 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   assert.equal((await listeners(proj, 'mine')).length, 1, 'not taken as no one’s')
   assert.equal(pushed(ch).filter(m => m.meta.id === 'a1').length, 1, 'once')
   // the page doesn't become the session's: no subscriber added
-  const status = (await (await fetch(proj.url('api/wp/status?page=theirs'))).json()) as { subscribers: string[] }[]
+  const status = (await (await fetch(proj.url('api/wp/status?pad=theirs'))).json()) as { subscribers: string[] }[]
   assert.deepEqual(status[0]!.subscribers, ['s2'])
 
   // its session comes back and listens: the page drops out, and the answer is its alone

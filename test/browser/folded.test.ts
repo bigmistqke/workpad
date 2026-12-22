@@ -51,7 +51,7 @@ test(
     const wait = proj.spawn('listen', '--pad', 'f')
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=f'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=f'))).json()).length === 1 || null,
       START,
     )
 
@@ -276,7 +276,7 @@ test('folded: an answer sent with a button and several choices: the button is th
   const wait = proj.spawn('listen', '--wait', '--pad', 'm')
   await until(
     'a wait listens',
-    async () => (await (await fetch(proj.url('api/wp/listeners?page=m'))).json()).length === 1 || null,
+    async () => (await (await fetch(proj.url('api/wp/listeners?pad=m'))).json()).length === 1 || null,
     START,
   )
   await page.check('input[value="Option B"]')

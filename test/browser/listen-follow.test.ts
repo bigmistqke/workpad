@@ -15,7 +15,7 @@ test('listen --unfollowed in a project of its own: its pages no one follows; --w
   const answer = (id: string, page = 'p') =>
     fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n')
   const listening = async (page: string, agent: string) =>
-    ((await (await fetch(proj.url(`api/wp/listeners?page=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
+    ((await (await fetch(proj.url(`api/wp/listeners?pad=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
       ? true
       : null
   assert.equal(proj.run(['listen', '--unfollowed', '--pad', 'p']).status, 1, 'no --pad with it')
@@ -83,7 +83,7 @@ test(
         `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --pad .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
       )
       assert.equal(subscribed(page, 'a1'), 1)
-      const status = (await (await fetch(proj.url(`api/wp/status?page=${page}`))).json()) as { subscribers: string[] }[]
+      const status = (await (await fetch(proj.url(`api/wp/status?pad=${page}`))).json()) as { subscribers: string[] }[]
       assert.deepEqual(status[0]!.subscribers, ['a1'])
 
       // a second time: followed already, one subscription

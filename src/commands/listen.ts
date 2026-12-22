@@ -57,7 +57,7 @@ export default async function (c: Ctx): Promise<number | void> {
     // (src/remote-relay.ts), what comes from now on; the session follows them as its own, here
     const remote = [...new Set(pagesGiven.filter(isRemotePage))]
     for (const name of remote) {
-      const found = (await remoteCall(proj, `page?page=${encodeURIComponent(name)}`)) as {
+      const found = (await remoteCall(proj, `pad?pad=${encodeURIComponent(name)}`)) as {
         name: string
         project: string
       }
@@ -264,7 +264,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
   for (const page of pages) subscribe(proj, page, agent)
   const queryFor = (page?: string) => ({
-    ...(page ? { page } : {}),
+    ...(page ? { pad: page } : {}),
     ...(f.type ? { type: f.type } : {}),
     ...(agent ? { agent } : {}),
   })
@@ -299,7 +299,7 @@ export default async function (c: Ctx): Promise<number | void> {
     if (opts.wait && pages.length) {
       try {
         const statuses = (
-          await Promise.all(pages.map(page => api(`/api/wp/status?page=${encodeURIComponent(page)}`)))
+          await Promise.all(pages.map(page => api(`/api/wp/status?pad=${encodeURIComponent(page)}`)))
         ).flat() as PageStatus[]
         // the open forms whose chat talked since the agent's last turn end, or within this listen
         const since = (agent ? turnStart(proj.wp, agent) : null) ?? started

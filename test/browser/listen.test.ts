@@ -103,7 +103,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
       .map(l => JSON.parse(l))
   const a = proj.spawn('listen', '--pad', 'p', '--agent', 'a')
   const b = proj.spawn('listen', '--pad', 'p', '--agent', 'b')
-  const listening = async () => (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()) as { agent: string }[]
+  const listening = async () => (await (await fetch(proj.url('api/wp/listeners?pad=p'))).json()) as { agent: string }[]
   await until('both listen', async () => (await listening()).length === 2 || null, START)
   assert.deepEqual(
     (await listening()).map(l => l.agent).sort(),
@@ -141,7 +141,7 @@ test(
     t.after(() => proj.close())
     const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
     const listening = async (page: string) => {
-      const res = await fetch(proj.url(`api/wp/listeners?page=${page}`), { headers: { cookie: `wp-token=${token}` } })
+      const res = await fetch(proj.url(`api/wp/listeners?pad=${page}`), { headers: { cookie: `wp-token=${token}` } })
       return ((await res.json()) as unknown[]).length > 0
     }
     const wait = proj.spawn('listen', '--wait', '--pad', 'a', '--pad', '.workpad/pages/b.md')

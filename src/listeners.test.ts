@@ -41,6 +41,6 @@ test('registry: tells whoever follows it of each change, until they stop', () =>
 })
 
 test('the listener a /api/wp/listen request asks for', () => {
-  assert.deepEqual(listenerOf(new URLSearchParams('page=plan&type=pick&agent=lead')), on('plan', 'lead', 'pick'))
+  assert.deepEqual(listenerOf(new URLSearchParams('pad=plan&type=pick&agent=lead')), on('plan', 'lead', 'pick'))
   assert.deepEqual(listenerOf(new URLSearchParams('')), on(''), 'no page: every page, an unnamed process')
 })

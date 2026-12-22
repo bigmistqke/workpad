@@ -86,7 +86,7 @@ test(
     15000)
     // the agent replies in the answer's chat: that handles it
     proj.run(['append', '--pad', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
-    const [status] = await (await fetch(proj.url('api/wp/status?page=mine'))).json()
+    const [status] = await (await fetch(proj.url('api/wp/status?pad=mine'))).json()
     assert.deepEqual(status.forAgent.filter((i: { state?: string }) => i.state === 'unhandled'), [], 'the reply handled it')
 
     // the server restarts: the channel holds its line again, and pushes nothing again

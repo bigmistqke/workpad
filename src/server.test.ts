@@ -120,7 +120,7 @@ test("the browser's id is kept, and the same send again is appended once", async
   const first = await send('m0abc12-0123456789ab')
   assert.equal(first.id, 'm0abc12-0123456789ab')
   assert.deepEqual(await send('m0abc12-0123456789ab'), first, 'a retry gets what the first send got')
-  const listed = await (await fetch(`${base}/api/wp/events?page=retry`)).json()
+  const listed = await (await fetch(`${base}/api/wp/events?pad=retry`)).json()
   assert.equal(listed.length, 1)
   // an id not of the log's form is not taken: the server makes one
   assert.notEqual((await send('../x')).id, '../x')
@@ -188,7 +188,7 @@ test('events say who received them: the name the agent gave itself, else its id 
       }),
   })
   const listed: { id: string; received?: true; receivedBy?: string }[] = await (
-    await fetch(`${base}/api/wp/events?page=q&type=pick`)
+    await fetch(`${base}/api/wp/events?pad=q&type=pick`)
   ).json()
   assert.deepEqual(
     listed.map(e => [e.received ?? null, e.receivedBy ?? null]),
@@ -210,7 +210,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     cursor: string
   }
   const load = async (cursor: string): Promise<Got> =>
-    (await fetch(`${base}/api/wp/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
+    (await fetch(`${base}/api/wp/events?pad=q&cursor=${encodeURIComponent(cursor)}`)).json()
   const post = async (data: Record<string, unknown>) =>
     (
       await fetch(`${base}/api/wp/events`, {
@@ -258,7 +258,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
   assert.equal(again.full, true)
   assert.equal(again.events.find(e => e.id === first.id)!.data.text, 'one, edited')
   // without a cursor, the list as ever
-  assert.ok(Array.isArray(await (await fetch(`${base}/api/wp/events?page=q`)).json()))
+  assert.ok(Array.isArray(await (await fetch(`${base}/api/wp/events?pad=q`)).json()))
 })
 
 test('events go into the log and come back filtered, picked ones marked', async () => {
@@ -270,7 +270,7 @@ test('events go into the log and come back filtered, picked ones marked', async 
     })
   ).json()
   assert.equal(posted.type, 'note')
-  const listed = await (await fetch(`${base}/api/wp/events?page=q&type=note`)).json()
+  const listed = await (await fetch(`${base}/api/wp/events?pad=q&type=note`)).json()
   assert.deepEqual(
     listed.map((e: { id: string }) => e.id),
     [posted.id],
@@ -282,8 +282,8 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
   const status = async () => (await server.status('q'))[0]!
   assert.equal((await status()).questions.find(q => q.name === 'pick')!.state, 'open')
   assert.deepEqual((await status()).unheard, ['pick'])
-  const watch = live(`${base}/api/wp/live?page=q`)
-  const listen = stream(`${base}/api/wp/listen?page=q&type=pick&agent=lead`)
+  const watch = live(`${base}/api/wp/live?pad=q`)
+  const listen = stream(`${base}/api/wp/listen?pad=q&type=pick&agent=lead`)
   await until('heard', async () => !(await status()).unheard.length)
   assert.equal(
     (await status()).questions.find(q => q.name === 'pick')!.state,
@@ -300,9 +300,9 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
 
 test('any number listen on a page, the same identity too; each is held until it goes', async () => {
   const listeners = async () => (await server.status('q'))[0]!.listeners
-  const a = stream(`${base}/api/wp/listen?page=q&agent=a`)
-  const b = stream(`${base}/api/wp/listen?page=q&agent=b`)
-  const again = stream(`${base}/api/wp/listen?page=q&agent=a`)
+  const a = stream(`${base}/api/wp/listen?pad=q&agent=a`)
+  const b = stream(`${base}/api/wp/listen?pad=q&agent=b`)
+  const again = stream(`${base}/api/wp/listen?pad=q&agent=a`)
   const all = stream(`${base}/api/wp/listen`)
   await until('all four held', async () => (await listeners()).length === 4 || null)
   assert.deepEqual(
@@ -367,7 +367,7 @@ test("files a block or the page's markdown names beside the page get the server'
     path.join(pics, 'p.md'),
     '# Pics\n\n::image[A shot]{src="shot.png"}\n\n![raw](raw.png)\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
   )
-  const html = (await (await fetch(`${base}/api/wp/render?page=pics/p`)).json()).html as string
+  const html = (await (await fetch(`${base}/api/wp/render?pad=pics/p`)).json()).html as string
   assert.match(html, /<img src="\/pics\/shot.png"/, "a block's file, from the page's folder")
   assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own markdown image")
   assert.match(html, /<img src="https:\/\/example.com\/x.png"/, 'a URL as written')
@@ -377,7 +377,7 @@ test("files a block or the page's markdown names beside the page get the server'
 })
 
 test('a changed page file tells the open page', async () => {
-  const watch = live(`${base}/api/wp/live?page=q`)
+  const watch = live(`${base}/api/wp/live?pad=q`)
   await new Promise(r => setTimeout(r, 100))
   fs.appendFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '\nMore.\n')
   await until('change', () => watch.seen.includes('change'))
@@ -391,8 +391,8 @@ test('a repository file changed tells its open page, in a folder made after the 
   fs.mkdirSync(path.join(dir, 'src'))
   fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
   await new Promise(r => setTimeout(r, 300))
-  const file = live(`${base}/api/wp/live?page=-/src/a.txt`)
-  const dep = live(`${base}/api/wp/live?page=-/node_modules/x/a.txt`)
+  const file = live(`${base}/api/wp/live?pad=-/src/a.txt`)
+  const dep = live(`${base}/api/wp/live?pad=-/node_modules/x/a.txt`)
   await Promise.all([file.opened, dep.opened])
   fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'a.txt'), 'mine\n')
@@ -411,8 +411,8 @@ test('watched folder by folder (as on Linux): a file at any depth, in a folder m
   // made after the start, two deep: found by the watch of the folder it was made in
   fs.mkdirSync(path.join(dir, 'src', 'lib', 'deep'))
   await new Promise(r => setTimeout(r, 300))
-  const deep = live(`${base}/api/wp/live?page=-/src/lib/deep/a.txt`)
-  const dep = live(`${base}/api/wp/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
+  const deep = live(`${base}/api/wp/live?pad=-/src/lib/deep/a.txt`)
+  const dep = live(`${base}/api/wp/live?pad=-/.claude/worktrees/x/node_modules/y/a.txt`)
   await Promise.all([deep.opened, dep.opened])
   fs.writeFileSync(path.join(dir, '.claude', 'worktrees', 'x', 'node_modules', 'y', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'lib', 'deep', 'a.txt'), 'mine\n')
@@ -436,8 +436,8 @@ test('.workpad/ watched folder by folder (as on Linux), only what the server rea
   // a page folder made after the start, two deep, and a page written in it
   fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep'))
   await new Promise(r => setTimeout(r, 300))
-  const deep = live(`${base}/api/wp/live?page=notes/deep/a`)
-  const q = live(`${base}/api/wp/live?page=q`)
+  const deep = live(`${base}/api/wp/live?pad=notes/deep/a`)
+  const q = live(`${base}/api/wp/live?pad=q`)
   await Promise.all([deep.opened, q.opened])
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep', 'a.md'), '# A\n')
   await until('the page made in a folder made later', () => deep.seen.includes('change'))
@@ -502,8 +502,8 @@ test("the project's files (-/) are listed and served only with its token: as a h
     if (p === '-/' || p === '-') assert.doesNotMatch(body, /README\.md|notes\.txt/, p)
     assert.match(body, /only with its token/, `${p}: says why`)
   }
-  for (const route of ['page', 'render', 'anchors']) {
-    const res = await fetch(`${base}/api/wp/${route}?page=${encodeURIComponent('-/README.md')}`)
+  for (const route of ['pad', 'render', 'anchors']) {
+    const res = await fetch(`${base}/api/wp/${route}?pad=${encodeURIComponent('-/README.md')}`)
     assert.equal(res.status, 403, route)
     assert.match((await res.json()).error, /only with its token/)
   }
@@ -522,11 +522,11 @@ test("the project's files (-/) are listed and served only with its token: as a h
   assert.equal((await fetch(`${base}/-/shot.png`, { headers: { cookie, 'sec-fetch-site': 'same-origin' } })).status, 200)
   // the command line: the header; the API too
   assert.equal((await fetch(`${base}/-/notes.txt`, { headers: { 'x-workpad-token': token } })).status, 200)
-  const rendered = await fetch(`${base}/api/wp/render?page=${encodeURIComponent('-/README.md')}`, { headers: { 'x-workpad-token': token } })
+  const rendered = await fetch(`${base}/api/wp/render?pad=${encodeURIComponent('-/README.md')}`, { headers: { 'x-workpad-token': token } })
   assert.equal(rendered.status, 200)
   // a page needs none
   assert.equal((await fetch(`${base}/q`)).status, 200)
-  assert.equal((await fetch(`${base}/api/wp/render?page=q`)).status, 200)
+  assert.equal((await fetch(`${base}/api/wp/render?pad=q`)).status, 200)
 })
 
 test("the project's documents are looked for only in the folders its files can show (no git: walked)", async t => {
@@ -597,7 +597,7 @@ test('a page opened before its folder is made goes live once the folder is made 
   // the served page's folder is what hears it; here the watch over .workpad/ may hear it too
   const { base, dir } = await serve()
   assert.equal((await fetch(`${base}/later/plan`)).status, 404)
-  const watch = live(`${base}/api/wp/live?page=later/plan`)
+  const watch = live(`${base}/api/wp/live?pad=later/plan`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'later'))
@@ -615,7 +615,7 @@ test('a folder in the pages linked in from outside the project holds no page: no
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
   assert.equal((await fetch(`${base}/linked/a`)).status, 404)
   assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404, 'nor a page in a folder made there later')
-  const watch = live(`${base}/api/wp/live?page=linked/a`)
+  const watch = live(`${base}/api/wp/live?pad=linked/a`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A, again\n')
@@ -642,17 +642,17 @@ test('a pages folder that is itself a link to outside the project serves no page
 
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
-  const watch = live(`${base}/api/wp/live?page=q`)
+  const watch = live(`${base}/api/wp/live?pad=q`)
   await new Promise(r => setTimeout(r, 100))
   server.close()
   assert.equal(await watch.done, 'ended')
 })
 
 test('the live channel: a WebSocket from a page of this machine, not from another site', async () => {
-  const ours = live(`${base}/api/wp/live?page=q`, { origin: base })
+  const ours = live(`${base}/api/wp/live?pad=q`, { origin: base })
   assert.equal(await ours.opened, true)
   ours.stop()
-  const theirs = live(`${base}/api/wp/live?page=q`, { origin: 'https://example.com' })
+  const theirs = live(`${base}/api/wp/live?pad=q`, { origin: 'https://example.com' })
   assert.equal(await theirs.opened, false, 'refused: a WebSocket has no CORS to keep other sites out')
 })
 
@@ -714,7 +714,7 @@ test("an agent's channel and its pings need the project's token: no other proces
 
 test('a listener is never held for a page of another site: the command line and the page itself are', async () => {
   const { base } = await serve()
-  const listen = `${base}/api/wp/listen?page=q&agent=a1`
+  const listen = `${base}/api/wp/listen?pad=q&agent=a1`
   assert.equal(await heldStatus(listen, { 'sec-fetch-site': 'cross-site' }), 403, "another site's link or picture")
   assert.equal(await heldStatus(listen, { 'sec-fetch-site': 'same-site' }), 403, 'another port of localhost')
   assert.equal(await heldStatus(listen, { origin: 'https://example.com' }), 403, "another site's fetch")
@@ -724,7 +724,7 @@ test('a listener is never held for a page of another site: the command line and 
 })
 
 test('the live channel: not from a page of another server on this machine', async () => {
-  const other = live(`${base}/api/wp/live?page=q`, { origin: 'http://localhost:1' })
+  const other = live(`${base}/api/wp/live?pad=q`, { origin: 'http://localhost:1' })
   assert.equal(await other.opened, false, 'a page at another port is another origin')
 })
 
@@ -763,7 +763,7 @@ test('a request for a host name the server is not known by is refused: DNS rebin
         .get({
           host: at.hostname,
           port: at.port,
-          path: '/api/wp/live?page=q',
+          path: '/api/wp/live?pad=q',
           headers: { host, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' },
         })
         .on('upgrade', (res, socket) => {
@@ -788,13 +788,13 @@ test('the live channel is the core plugin\'s: /api/live and /api/watch are gone'
 
 test("the core's endpoints are the wp plugin's: the old /api/<name> and /api/workpad/<name> paths answer nothing", async () => {
   const gets = [
-    'projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents', 'events?page=q', 'status', 'listeners',
-    'health', 'attention?page=q', 'channels', 'stamps', 'handed-out', 'docs', 'page?page=q', 'render?page=q',
-    'anchors?page=q', 'stream', 'listen?page=q', 'channel?id=c&session=s',
+    'projects', 'pads', 'forms', 'chats', 'subscriptions', 'agents', 'events?pad=q', 'status', 'listeners',
+    'health', 'attention?pad=q', 'channels', 'stamps', 'handed-out', 'docs', 'pad?pad=q', 'render?pad=q',
+    'anchors?pad=q', 'stream', 'listen?pad=q', 'channel?id=c&session=s',
   ]
   const posts = [
     'markdown', 'render', 'blocks', 'messages', 'events', 'scroll', 'created', 'ping', 'forms/hold',
-    'shutdown', 'forms/release', 'forms/settle', 'handled', 'page', 'move',
+    'shutdown', 'forms/release', 'forms/settle', 'handled', 'pad', 'move',
   ]
   for (const prefix of ['', 'workpad/'])
     for (const path of gets) {
@@ -812,7 +812,7 @@ test("the core's endpoints are the wp plugin's: the old /api/<name> and /api/wor
 
 test('a config that fails to load keeps the live channel, so its tabs hear the fix', async () => {
   const { base, dir } = await serve({ 'config.ts': 'export default {\n' })
-  const watch = live(`${base}/api/wp/live?page=q`)
+  const watch = live(`${base}/api/wp/live?pad=q`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
@@ -1025,7 +1025,7 @@ test("what is wrong on a page is told above it: a block nobody brings, an input 
     ].join('\n'),
   )
   const notices = async (page: string) =>
-    ((await (await fetch(`${base}/api/wp/render?page=${page}`)).json()) as { notices: string[] }).notices
+    ((await (await fetch(`${base}/api/wp/render?pad=${page}`)).json()) as { notices: string[] }).notices
   const wrong = await notices('wrong')
   assert.equal(wrong.length, 4, wrong.join('\n'))
   assert.ok(wrong.some(n => /^`:radio` is outside any form/.test(n)))
@@ -1385,7 +1385,7 @@ test('a change made just as the server adds a watch is not lost', async () => {
   for (let round = 0; round < 20; round++) {
     const { base, dir, server } = await serve({ 'config.ts': 'export default {}\n' })
     const notices = async (page: string) =>
-      ((await (await fetch(`${base}/api/wp/render?page=${page}`)).json()) as { notices: string[] }).notices
+      ((await (await fetch(`${base}/api/wp/render?pad=${page}`)).json()) as { notices: string[] }).notices
     // started as `workpad serve` starts it: its config loaded, so the project's files are watched
     await server.config()
     fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), "export default { roles: { w: { hears: 'jobs/*' } } }\n")
@@ -1412,7 +1412,7 @@ test('an event on a page id with `..` is refused (400), and the log keeps nothin
 
 test("a sketch's document is served at its own address, sandboxed by its own policy, with no token", async () => {
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'sketched.md'), '# Sketched\n\n:::iframe\n<script>document.title = "x"</script>\n:::\n')
-  const html = (await (await fetch(`${base}/api/wp/render?page=sketched`)).json()).html as string
+  const html = (await (await fetch(`${base}/api/wp/render?pad=sketched`)).json()).html as string
   const src = /<iframe src="(\/_\/sandbox\/[0-9a-f]+\.html)" sandbox="allow-scripts allow-popups allow-forms"/.exec(html)?.[1]
   assert.ok(src, html)
   const res = await fetch(`${base}${src}`)

@@ -119,7 +119,7 @@ test('an agent listening several ways is one row in the list of who listens; eac
   await page.goto(proj.url('p'))
   await until(
     'all four listen',
-    async () => (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()).length === 4 || null,
+    async () => (await (await fetch(proj.url('api/wp/listeners?pad=p'))).json()).length === 4 || null,
     START,
   )
   await page.click('.wp-live')

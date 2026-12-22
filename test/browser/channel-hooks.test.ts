@@ -90,7 +90,7 @@ test(
     const listen = proj.spawnWith(env, 'listen', '--wait', '--pad', file)
     t.after(() => listen.kill())
     await until('the listen listens too', async () => ((await listeners(proj, 'follow-ups')).length === 2 ? true : null), START)
-    const [status] = await (await fetch(proj.url('api/wp/status?page=follow-ups'))).json()
+    const [status] = await (await fetch(proj.url('api/wp/status?pad=follow-ups'))).json()
     assert.deepEqual(status.open, ['start-live', 'start-release'], 'asked, and open')
     assert.deepEqual(status.unheard, [])
     const input = JSON.stringify({ session_id: 's1', stop_hook_active: false })

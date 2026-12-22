@@ -114,7 +114,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
 
   async function readList(what: ApiList, q: Record<string, string>): Promise<unknown[]> {
     if (what === 'projects') return [projectInfo()]
-    const only = q.page || null
+    const only = q.pad || null
     if (what === 'subscriptions' || what === 'agents') {
       const events = readEvents(project.eventsFile)
       const under = (page: string) => !only || page === '' || page === only || page.startsWith(only + '/') || only.startsWith(page + '/')
@@ -123,7 +123,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
       return agentsOf({ base, events, listeners: deps.listenersFor(null) })
     }
     const source = await stateSource(only)
-    if (what === 'pages') return pagesOf(source)
+    if (what === 'pads') return pagesOf(source)
     if (what === 'chats') return chatsOf(source).filter(c => !q.chat || c.chat === q.chat)
     const states = listOf(q, 'state')
     const names = listOf(q, 'name')
@@ -133,10 +133,10 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
   function stream(asked: EventQuery, send: (event: LiveEvent) => void): () => void {
     const { events, end } = readLog(project.eventsFile)
     // on the page as it is now, and on along with it when it moves while it streams
-    let q = asked.page ? { ...asked, page: nowId(asked.page, events) } : asked
+    let q = asked.pad ? { ...asked, pad: nowId(asked.pad, events) } : asked
     if (q.since) for (const e of after(events, q.since)) if (matchesQuery(e, q)) send(live(e, base))
     return follow(project.eventsFile, end, e => {
-      if (e.type === MOVED && q.page) q = { ...q, page: afterMove(e, q.page) }
+      if (e.type === MOVED && q.pad) q = { ...q, pad: afterMove(e, q.pad) }
       if (matchesQuery(e, q)) send(live(e, base))
     })
   }
@@ -228,7 +228,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
     return { handled, already: ids.filter(id => done.has(id)) }
   }
 
-  /** POST /api/wp/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
+  /** POST /api/wp/pad: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
   function pageWrite(body: Record<string, unknown>, by: string | null) {
     const { page: id, markdown } = body
     if (typeof markdown !== 'string') throw failure('markdown: the pad as text', 400)

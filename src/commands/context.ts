@@ -389,7 +389,7 @@ export function createContext(base: Base) {
    * the repository (`-/…`) is rendered only for it.
    */
   async function anchorsAt(proj: Project, base: string, id: string): Promise<Anchor[]> {
-    const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+    const res = await fetch(`${base}/api/wp/render?pad=${encodeURIComponent(id)}`, {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
     if (!res.ok) throw new Error(`no pad ${id} at ${base}`)
@@ -752,9 +752,9 @@ export function createContext(base: Base) {
       }
     }
     const [status, channels, listening] = (await Promise.all([
-      get(`/api/wp/status?page=${encodeURIComponent(page)}`),
+      get(`/api/wp/status?pad=${encodeURIComponent(page)}`),
       get('/api/wp/channels'),
-      get(`/api/wp/listeners?page=${encodeURIComponent(page)}`),
+      get(`/api/wp/listeners?pad=${encodeURIComponent(page)}`),
     ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
     const p = status?.find(s => s.page === page)
     const waiting = p ? answersFor(p).length : 0
@@ -802,7 +802,7 @@ export function createContext(base: Base) {
   /** The status of one page, as the server says it; an error when there is no such page. */
   async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
     const id = pageNow(proj, target)
-    const p = ((await api(`/api/wp/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
+    const p = ((await api(`/api/wp/status?pad=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
     if (!p) throw new Error(`no pad ${id}`)
     return p
   }
@@ -810,7 +810,7 @@ export function createContext(base: Base) {
   async function status() {
     const proj = needProject()
     const [pages, me]: [PageStatus[], string | null] = await Promise.all([
-      api(`/api/wp/status${pageOpt ? `?page=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
+      api(`/api/wp/status${pageOpt ? `?pad=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
       whoAmI(proj),
     ])
     const events = readEvents(proj.eventsFile)

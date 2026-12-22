@@ -127,7 +127,7 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   // the wait finds the server and says it listens; then the reader answers
   await until('the wait to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?pad=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
@@ -246,7 +246,7 @@ test('a listen without --pad in a project of an entry listens on every page of t
       body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
     })
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?pad=plan`)).json()) as {
       agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
@@ -335,7 +335,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   const listen = m.run(a, 'listen', '--pad', 'plan')
   await until('the listen to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?pad=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
@@ -375,7 +375,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
       })
     ).json()) as { id: string }
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?pad=plan`)).json()) as {
       agent: string | null
     }[]
   const receivedBy = (dir: string, id: string) =>

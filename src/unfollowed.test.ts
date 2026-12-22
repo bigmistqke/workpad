@@ -53,7 +53,7 @@ function hold(query: string) {
         while ((end = buf.indexOf('\n\n')) >= 0) {
           const block = buf.slice(0, end)
           buf = buf.slice(end + 2)
-          const data = /^event: pages\ndata: (.*)$/m.exec(block)?.[1]
+          const data = /^event: pads\ndata: (.*)$/m.exec(block)?.[1]
           if (data) pages = (JSON.parse(data) as Unfollowed).projects.flatMap(p => p.pages).sort()
         }
       }
@@ -66,14 +66,14 @@ const told = (u: ReturnType<typeof hold>, want: string[]) =>
   until(`told ${want.join(', ') || 'none'}`, () => JSON.stringify(u.pages()) === JSON.stringify(want))
 
 const listeners = async (page: string) =>
-  (await (await fetch(`${base}/api/wp/listeners?page=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
+  (await (await fetch(`${base}/api/wp/listeners?pad=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
 
 test('a page no one follows is taken; it drops out while a listen follows it, and comes back when it goes', async () => {
   const u = hold('unfollowed=1&agent=lead')
   await told(u, ['notes/a', 'plan'])
   // held on each page it takes, so the page says someone listens
   assert.deepEqual(await listeners('plan'), [{ page: 'plan', type: null, agent: 'lead', unfollowed: true }])
-  const own = hold('page=plan&agent=owner')
+  const own = hold('pad=plan&agent=owner')
   await told(u, ['notes/a'])
   assert.deepEqual(
     (await listeners('plan')).map(l => l.agent),
@@ -81,7 +81,7 @@ test('a page no one follows is taken; it drops out while a listen follows it, an
     'let go of the page it no longer takes',
   )
   // a listen above a page follows it too
-  const notes = hold('page=notes&agent=owner')
+  const notes = hold('pad=notes&agent=owner')
   await told(u, [])
   own.stop()
   notes.stop()
@@ -93,7 +93,7 @@ test('a page no one follows is taken; it drops out while a listen follows it, an
 test('a listen for one form only, and another listen on the unfollowed pages, follow nothing', async () => {
   const u = hold('unfollowed=1&agent=lead')
   await told(u, ['notes/a', 'plan'])
-  const typed = hold('page=plan&type=pick&agent=owner')
+  const typed = hold('pad=plan&type=pick&agent=owner')
   const other = hold('unfollowed=1&agent=lead-2')
   await told(other, ['notes/a', 'plan'])
   await until('the typed listen held', async () => (await listeners('plan')).some(l => l.agent === 'owner'))

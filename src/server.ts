@@ -59,7 +59,7 @@ export interface WorkpadServer {
   /** the same, with the chats with messages on those pages, the latest active first (src/conversations.ts) */
   conversations(page?: string | null): Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>
   /**
-   * A list the API answers with (state.ts), as GET /api/wp/<what> gives it: `projects`, `pages`,
+   * A list the API answers with (state.ts), as GET /api/wp/<what> gives it: `projects`, `pads`,
    * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
    * each project for its own and puts them together.
    */

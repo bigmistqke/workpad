@@ -31,7 +31,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (base) {
     try {
       const listening = (
-        (await (await fetch(`${base}/api/wp/listeners?page=${encodeURIComponent(id)}`)).json()) as Listener[]
+        (await (await fetch(`${base}/api/wp/listeners?pad=${encodeURIComponent(id)}`)).json()) as Listener[]
       ).filter(l => l.page === id)
       if (listening.length)
         console.error(

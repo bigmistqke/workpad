@@ -35,7 +35,7 @@ const mount: Mount<TaskBlockProps> = (el, { id, page }, api) => {
   async function load() {
     const n = ++loading
     try {
-      const q = `page=${encodeURIComponent(page)}&type=${[PLAN, TICK, UPDATE].join(',')}`
+      const q = `pad=${encodeURIComponent(page)}&type=${[PLAN, TICK, UPDATE].join(',')}`
       const res = await fetch(api.url(`/api/wp/events?${q}`))
       if (!res.ok || n !== loading) return
       elsewhere = await res.json()

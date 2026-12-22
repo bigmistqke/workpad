@@ -146,7 +146,7 @@ test(
     t.after(() => void other.kill())
     await until(
       'the other listen runs',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=q'))).json()).length === 1 || null,
       START,
     )
     await page.goto(proj.url('q'))

@@ -98,7 +98,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const wait = proj.spawn('listen', '--wait', '--pad', 'q')
   await until(
     'the wait listens',
-    async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+    async () => (await (await fetch(proj.url('api/wp/listeners?pad=q'))).json()).length === 1 || null,
     START,
   )
   await becomes(

@@ -311,9 +311,9 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     handled: (r: Resolved, ids: string[], agent: string | null) => call(r, '/api/wp/handled', { ids, ...(agent && { agent }) }),
     /** what `workpad thread` reads of a remote page: its events and its source */
     async thread(r: Resolved): Promise<{ events: WpEvent[]; source: string }> {
-      const events = await call(r, `/api/wp/events?page=${encodeURIComponent(r.page)}`)
+      const events = await call(r, `/api/wp/events?pad=${encodeURIComponent(r.page)}`)
       if (events.status !== 200) throw new Error((events.body as { error?: string })?.error ?? `${r.remote} answered ${events.status}`)
-      const page = await call(r, `/api/wp/page?page=${encodeURIComponent(r.page)}`)
+      const page = await call(r, `/api/wp/pad?pad=${encodeURIComponent(r.page)}`)
       const source = page.status === 200 ? String((page.body as { source?: string })?.source ?? '') : ''
       return { events: (events.body as WpEvent[]).filter(e => e.page === r.page), source }
     },

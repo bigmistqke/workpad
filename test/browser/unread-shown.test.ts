@@ -64,7 +64,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
   await page.waitForSelector('[data-chat=talk] textarea', { state: 'attached' })
   const awaiting = () =>
     page.evaluate(async () => {
-      const pages = (await (await fetch('/api/wp/pages')).json()) as { page: string; awaiting: number }[]
+      const pages = (await (await fetch('/api/wp/pads')).json()) as { page: string; awaiting: number }[]
       return pages.find(p => p.page === 'p')!.awaiting
     })
   const toast = page.locator('[data-pill=unread]')

@@ -16,7 +16,7 @@
  *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=root: the root's, not the remotes'),
  *                      for a page's menu of what waits elsewhere
  *   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
- *   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
+ *   /api/wp/projects, …/pads, …/forms, …/chats, …/subscriptions, …/agents
  *                      the API's lists (state.ts) across every project, each item with its
  *                      project's path (`project`): every open form of the machine in one ask
  *   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
@@ -27,14 +27,14 @@
  *                      told the root's projects (listeners.ts). Any number run
  *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
  *                      a listen on the pages no one follows, across every project (or the root's):
- *                      held on each, and told them (`event: pages`) as they change (listeners.ts)
- *   /api/wp/remote/channel?session=<who>&page=<remote page>…
+ *                      held on each, and told them (`event: pads`) as they change (listeners.ts)
+ *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
  *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
  *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
  *                      (remote-relay.ts); `event: problem` for a page that can't be found now
- *   /api/wp/remote/page?page=<remote page>   where a remote's page is: { name, page, project, base }
+ *   /api/wp/remote/pad?pad=<remote page>     where a remote's page is: { name, page, project, base }
  *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's page, its handled marks
- *   /api/wp/remote/thread?page=<remote page>  what `workpad thread` reads of it: { events, source }
+ *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { events, source }
  *                      The remote routes take a token of a project this server serves, from a
  *                      command (no Origin): they write as an agent, with the remote's token
  *
@@ -550,7 +550,7 @@ export function createHub({
           const projects = [...ul.pages]
             .filter(([, pages]) => pages.length)
             .map(([s, pages]) => ({ dir: s.dir, base: s.base, pages }))
-          stream.send('pages', { projects })
+          stream.send('pads', { projects })
         })
       },
     }
@@ -649,8 +649,8 @@ export function createHub({
     }
     if (what === 'channel' && req.method === 'GET') {
       const session = url.searchParams.get('session')
-      const pages = url.searchParams.getAll('page')
-      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and page required' })
+      const pages = url.searchParams.getAll('pad')
+      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and pad required' })
       let stop = () => {}
       const stream = holdStream(req, res, () => {
         closers.delete(stream.end)
@@ -666,13 +666,13 @@ export function createHub({
       )
       return
     }
-    if (what === 'page' && req.method === 'GET') {
-      const r = find(url.searchParams.get('page'))
+    if (what === 'pad' && req.method === 'GET') {
+      const r = find(url.searchParams.get('pad'))
       if (!r) return
       return sendJson(res, 200, { name: r.name, page: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
     }
     if (what === 'thread' && req.method === 'GET') {
-      const r = find(url.searchParams.get('page'))
+      const r = find(url.searchParams.get('pad'))
       if (!r) return
       return sendJson(res, 200, { name: r.name, page: r.page, ...(await relay.thread(r)) })
     }

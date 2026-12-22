@@ -30,7 +30,7 @@ export default async function (c: Ctx): Promise<number | void> {
   let found = 0
   for (const id of ids) {
     // with the token: a file of the repository (`-/…`) is rendered only for it
-    const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+    const res = await fetch(`${base}/api/wp/render?pad=${encodeURIComponent(id)}`, {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
     if (!res.ok) {

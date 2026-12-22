@@ -72,7 +72,7 @@ test('listen and a channel hold their line to a server at an https address', { t
     if (before === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED
     else process.env.NODE_TLS_REJECT_UNAUTHORIZED = before
   })
-  await listen({ at: async () => base, query: { page: 'p' } })
+  await listen({ at: async () => base, query: { pad: 'p' } })
   holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} }, 'the-token')
   for (let i = 0; i < 100 && !held.includes('/api/wp/channel'); i++) await new Promise(r => setTimeout(r, 20))
   assert.deepEqual(held.toSorted(), ['/api/wp/channel', '/api/wp/listen'])

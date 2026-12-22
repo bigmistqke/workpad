@@ -18,10 +18,10 @@
  *
  * It sits on the server's HTTP API (guide/api.md), which any language can call:
  * the routes of the core's own plugin, `workpad`:
- *   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
+ *   GET  /api/wp/projects | pads | forms | chats | subscriptions | agents   the lists (state.ts)
  *   GET  /api/wp/status | events | listeners | anchors              per project
  *   GET  /api/wp/stream                                             the log as it grows (server-sent events)
- *   POST /api/wp/forms/hold | release | settle, handled, page       the writes (the project's token)
+ *   POST /api/wp/forms/hold | release | settle, handled, pad        the writes (the project's token)
  * A project's server answers for its project; the shared server answers the lists and the stream
  * for every project it serves, each item with its project's path (`project`), and each project's
  * own routes under that path.
@@ -99,7 +99,7 @@ export type FormRef = string | { project?: string; page: string; name: string }
 /** Which page (and those below it), and in which project; without a project, every one the server serves. */
 export interface Scope {
   project?: string
-  page?: string
+  pad?: string
 }
 
 /** An error the server answered with: its status and what it said. */
@@ -118,7 +118,7 @@ export interface Workpad {
   /** the projects it serves: one for a project's server */
   projects(): Promise<ProjectInfo[]>
   /** the pages, each with its title, address, subscribers, questions and how much waits on it */
-  pages(scope?: Scope): Promise<PageInfo[]>
+  pads(scope?: Scope): Promise<PageInfo[]>
   /** what is open on each page, as `workpad status` reports it (PageStatus), with its project */
   status(scope?: Scope): Promise<(PageStatus & { project: string })[]>
   /**
@@ -149,7 +149,7 @@ export interface Workpad {
    * Write a page: its markdown, as a whole. A page made here is subscribed to by whoever writes it
    * (`agent`). As with its file, a form keeps its answers while it keeps its name.
    */
-  writePage(
+  writePad(
     page: string,
     markdown: string,
     scope?: { project?: string },
@@ -410,13 +410,13 @@ export function client(
       return `${t.origin}${t.base ?? ''}`
     },
     projects,
-    pages: ({ project, ...q } = {}) => list<PageInfo>('pages', q, project),
+    pads: ({ project, ...q } = {}) => list<PageInfo>('pads', q, project),
     status: ({ project, ...q } = {}) => each<PageStatus>('/api/wp/status', q, project),
     forms: ({ project, ...q } = {}) => list<FormInfo>('forms', q, project),
     async form(ref) {
       const f = parse(ref)
       return (
-        (await list<FormInfo>('forms', { page: f.page, name: f.name }, f.project)).find(x => x.page === f.page) ?? null
+        (await list<FormInfo>('forms', { pad: f.page, name: f.name }, f.project)).find(x => x.page === f.page) ?? null
       )
     },
     chats: ({ project, ...q } = {}) => list<ChatInfo>('chats', q, project),
@@ -432,11 +432,11 @@ export function client(
       if (!p) throw new Error('name the project the pad is in')
       // with the token: a file of the repository (`-/…`) is rendered only for it
       const token = tokenOf(p)
-      return request<Anchor[]>(`${await at_(p, '/api/wp/anchors')}${query({ page })}`, {
+      return request<Anchor[]>(`${await at_(p, '/api/wp/anchors')}${query({ pad: page })}`, {
         headers: token ? { 'x-workpad-token': token } : {},
       })
     },
-    writePage: (page, markdown, { project } = {}) => write(project, '/api/wp/page', { page, markdown }),
+    writePad: (page, markdown, { project } = {}) => write(project, '/api/wp/pad', { page, markdown }),
     hold: (ref, reason) => formWrite<{ event: WpEvent }>('hold', ref, { reason }).then(r => r.event),
     release: ref => formWrite<{ event: WpEvent }>('release', ref).then(r => r.event),
     settle: ref => formWrite('settle', ref),

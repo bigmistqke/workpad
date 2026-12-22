@@ -43,7 +43,7 @@ export async function channel(proj: Project, session: string) {
 }
 
 export const listeners = async (proj: Project, page: string) =>
-  (await (await fetch(proj.url(`api/wp/listeners?page=${page}`))).json()) as { command: string }[]
+  (await (await fetch(proj.url(`api/wp/listeners?pad=${page}`))).json()) as { command: string }[]
 
 /** What the channel pushed into the session, its content and meta each. */
 export const pushed = (ch: Awaited<ReturnType<typeof channel>>) =>

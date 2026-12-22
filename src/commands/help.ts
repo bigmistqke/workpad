@@ -140,7 +140,7 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
       wp: client(async () => probe(await ensureServer()), { token: projectToken(project.wp), agent: me }),
       page: page => pageId(project, page),
       pagePath: page => `/${pageId(project, page ?? '')}`,
-      status: async page => api(`/api/wp/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
+      status: async page => api(`/api/wp/status${page ? `?pad=${encodeURIComponent(pageId(project, page))}` : ''}`),
       hearing: () => hearingIn(project),
       handOut: async (filter, onEvent, options) =>
         handOut(project.eventsFile, { ...filter, page: filter.page ? pageId(project, filter.page) : null }, onEvent, {
@@ -150,7 +150,7 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
       listen: (page, { agent = null, signal } = {}) =>
         listen({
           at: () => ensureServer().catch(() => null),
-          query: { page: pageId(project, page), ...(agent ? { agent } : {}) },
+          query: { pad: pageId(project, page), ...(agent ? { agent } : {}) },
           signal,
         }),
       unfollowed: (onEvent, { agent = null, mark, signal } = {}) =>

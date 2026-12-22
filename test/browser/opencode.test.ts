@@ -92,7 +92,7 @@ test(
     answer(proj.dir, 'mine', 'a1')
     // the channel listens on the page once confirmed; what it gets it would have said by now
     await until('the channel listens on the page', async () =>
-      ((await (await fetch(proj.url('api/wp/listeners?page=mine'))).json()) as unknown[]).length ? true : null,
+      ((await (await fetch(proj.url('api/wp/listeners?pad=mine'))).json()) as unknown[]).length ? true : null,
     )
     await still(1500)
     assert.equal(oc.prompts.length, 1, 'nothing while the session is busy')

@@ -52,7 +52,7 @@ interface Handoff {
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
 const root = document.getElementById('wp-root')!
 const page = handoff.id
-const renderUrl = () => url(`/api/wp/render?page=${encodeURIComponent(page)}`)
+const renderUrl = () => url(`/api/wp/render?pad=${encodeURIComponent(page)}`)
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
@@ -97,7 +97,7 @@ function loadEvents(whole = false): Promise<void> {
 
 async function fetchEvents(whole: boolean) {
   const res = await fetch(
-    url(`/api/wp/events?page=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
+    url(`/api/wp/events?pad=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
   )
   const got: { full?: true; events: WpEvent[]; marks?: Record<string, Partial<WpEvent>>; cursor: string } =
     await res.json()
@@ -230,7 +230,7 @@ addEventListener('pageshow', () => (leaving = false))
 async function loadAttention() {
   if (!live || isDir) return
   try {
-    setAttention(await (await fetch(url(`/api/wp/attention?page=${encodeURIComponent(page)}`))).json())
+    setAttention(await (await fetch(url(`/api/wp/attention?pad=${encodeURIComponent(page)}`))).json())
   } catch (err) {
     if (!leaving) console.error('attention:', err)
     return
@@ -249,8 +249,8 @@ async function loadListeners() {
   if (!live) return
   try {
     const [l, f] = await Promise.all([
-      fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`)).then(r => r.json()),
-      isDir ? [] : fetch(url(`/api/wp/followers?page=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
+      fetch(url(`/api/wp/listeners?pad=${encodeURIComponent(page)}`)).then(r => r.json()),
+      isDir ? [] : fetch(url(`/api/wp/followers?pad=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
     ])
     listeners = l
     followers = f
@@ -431,7 +431,7 @@ const handle: PageHandle = {
     nextFrontmatter = next.frontmatter ?? {}
     return next
   },
-  stored: () => getJson<StoredPage>(url(`/api/wp/page?page=${encodeURIComponent(page)}`)),
+  stored: () => getJson<StoredPage>(url(`/api/wp/pad?pad=${encodeURIComponent(page)}`)),
 }
 
 /** Did the page change since it was rendered here (its file's time, or it came to be)? Then say so. */
@@ -580,7 +580,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 function connect() {
   clearTimeout(retryTimer)
   if (stray || (socket && socket.readyState <= WebSocket.OPEN)) return
-  const at = new URL(url(`/api/wp/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
+  const at = new URL(url(`/api/wp/live?pad=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
   at.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = (socket = new WebSocket(at))
   // what the server says before it is known to be this page's project's waits for that

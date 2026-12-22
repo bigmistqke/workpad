@@ -32,16 +32,16 @@ A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 | call | what it gives or does |
 | --- | --- |
 | `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `entry` |
-| `pages(scope?)` | each pad: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
-| `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `pads(scope?)` | each pad: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
+| `forms({ project?, pad?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
 | `status(scope?)` | what `workpad status` reports, per pad (`PageStatus`) |
-| `chats({ project?, page?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
-| `events({ project?, page?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
+| `chats({ project?, pad?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
+| `events({ project?, pad?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
 | `live({ …the same, signal? })` | the events as they come, an async iterable; `since` replays what came after an event first |
 | `subscriptions(scope?)`, `agents({ project? })`, `listeners(scope?)` | who is subscribed where; each agent's `name`, `subscribed`, `listening`, `lastSeen`; who listens now |
 | `anchors(page, { project? })` | what a pad can be linked to |
-| `writePage(page, markdown, { project? })` | write a pad whole; a pad made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
+| `writePad(pad, markdown, { project? })` | write a pad whole; a pad made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
 | `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `workpad hold`, `release` and `settle` |
 | `handled(events, { project? })` | done with these answers, as `workpad handled` |
 
@@ -80,17 +80,17 @@ config's `origins` and `url`: a script that reaches it by another name
 | endpoint | |
 | --- | --- |
 | `GET /api/wp/projects` | the projects served |
-| `GET /api/wp/pages?page=` | the pads, `page` and those below it |
-| `GET /api/wp/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
-| `GET /api/wp/chats?page=&chat=` | the chats |
-| `GET /api/wp/subscriptions?page=&agent=`, `GET /api/wp/agents` | subscriptions, agents |
-| `GET /api/wp/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
-| `GET /api/wp/status?page=`, `GET /api/wp/events?page=&type=&kind=&since=`, `GET /api/wp/listeners?page=`, `GET /api/wp/anchors?page=` | one project's |
+| `GET /api/wp/pads?pad=` | the pads, `pad` and those below it |
+| `GET /api/wp/forms?pad=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
+| `GET /api/wp/chats?pad=&chat=` | the chats |
+| `GET /api/wp/subscriptions?pad=&agent=`, `GET /api/wp/agents` | subscriptions, agents |
+| `GET /api/wp/stream?pad=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
+| `GET /api/wp/status?pad=`, `GET /api/wp/events?pad=&type=&kind=&since=`, `GET /api/wp/listeners?pad=`, `GET /api/wp/anchors?pad=` | one project's |
 | `POST /api/wp/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
 | `POST /api/wp/forms/release` `{ page, forms, agent? }` | release them (token) |
 | `POST /api/wp/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
 | `POST /api/wp/handled` `{ ids, agent? }` | mark answers handled (token) |
-| `POST /api/wp/page` `{ page, markdown, agent? }` | write a pad (token) |
+| `POST /api/wp/pad` `{ page, markdown, agent? }` | write a pad (token) |
 | `POST /api/wp/archive` `{ page }` | archive a pad, as `workpad archive`: `{ page, how, file, archive, events }` (token) |
 | `POST /api/wp/destroy` `{ page }` | destroy a pad and its events, as `workpad destroy` (token) |
 

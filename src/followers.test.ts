@@ -27,7 +27,7 @@ after(() => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-const followers = async (page: string) => (await (await fetch(`${base}/api/wp/followers?page=${page}`)).json()) as unknown[]
+const followers = async (page: string) => (await (await fetch(`${base}/api/wp/followers?pad=${page}`)).json()) as unknown[]
 
 test('followers: the agents subscribed to a page or above it, by name, until unsubscribed', async () => {
   assert.deepEqual(await followers('plan'), [])

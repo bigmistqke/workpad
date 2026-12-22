@@ -145,7 +145,7 @@ test(
     // a process started: it may take START to listen
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=w'))).json()).length === 1 || null,
       START,
     )
     await answer(proj, page, 'serif')
@@ -324,7 +324,7 @@ test(
     // a process started: it may take START to listen
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=w'))).json()).length === 1 || null,
       START,
     )
     await answer(proj, page, 'serif')

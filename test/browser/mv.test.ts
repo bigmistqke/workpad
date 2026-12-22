@@ -115,14 +115,14 @@ test(
       () => page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
-    const pages = (await (await fetch(proj.url('api/wp/pages'))).json()) as { page?: string; id?: string }[]
+    const pages = (await (await fetch(proj.url('api/wp/pads'))).json()) as { page?: string; id?: string }[]
     assert.deepEqual(pages.map(p => p.page ?? p.id).sort(), ['docs/notes', 'other'])
 
     // a page made again at the old id is a new page: nothing of the moved one's, no redirect
     proj.page('scratch/notes', '# Notes again\n')
     assert.equal((await fetch(proj.url('scratch/notes'), { redirect: 'manual' })).status, 200)
     // its own chat's birth, written as it was drawn the first time: nothing else
-    const fresh = (await (await fetch(proj.url('api/wp/events?page=scratch/notes'))).json()) as { type: string; data: unknown }[]
+    const fresh = (await (await fetch(proj.url('api/wp/events?pad=scratch/notes'))).json()) as { type: string; data: unknown }[]
     assert.deepEqual(
       fresh.map(e => [e.type, e.data]),
       [['chat:new', { chat: 'page', source: 'document' }]],

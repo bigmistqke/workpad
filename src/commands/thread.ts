@@ -19,7 +19,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // an answer on a remote's page (`--pad mini:rg/develop/workpad-dev`): read there, through the shared server
   if (isRemotePage(pageOpt)) {
     await projectConfig(proj)
-    const there = (await remoteCall(proj, `thread?page=${encodeURIComponent(pageOpt)}`)) as {
+    const there = (await remoteCall(proj, `thread?pad=${encodeURIComponent(pageOpt)}`)) as {
       events: WpEvent[]
       source: string
     }

@@ -17,7 +17,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const base = await needServer()
   // what the page shows, to say now when nothing on it matches
   const rendered = (await (
-    await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+    await fetch(`${base}/api/wp/render?pad=${encodeURIComponent(id)}`, {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
   )

@@ -36,7 +36,7 @@ export interface ProjectInfo {
   entry: string | null
 }
 
-/** A page (GET /api/wp/pages). */
+/** A page (GET /api/wp/pads). */
 export interface PageInfo {
   project: string
   /** its id: `plan`, `task/plan` */
@@ -151,7 +151,8 @@ export interface LiveEvent extends WpEvent {
  * can be several.
  */
 export interface EventQuery {
-  page?: string | null
+  /** a pad, with the pads below it */
+  pad?: string | null
   /** event types: a form's name, `chat:message`… */
   type?: string | string[] | null
   kind?: EventKind | EventKind[] | null
@@ -167,7 +168,7 @@ export function matchesQuery(e: WpEvent, q: EventQuery): boolean {
   const types = list(q.type)
   const kinds = list(q.kind)
   return (
-    matches(e, { page: q.page || null }) &&
+    matches(e, { page: q.pad || null }) &&
     (!types.length || types.includes(e.type)) &&
     (!kinds.length || kinds.includes(kindOf(e)))
   )

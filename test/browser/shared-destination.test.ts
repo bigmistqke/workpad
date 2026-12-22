@@ -135,7 +135,7 @@ test('dangling: an unread message in a chat gone from the page and a reply in a 
   proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'A reply, passage gone.' }))
 
   // the server's status does not count them
-  const [q] = (await (await fetch(proj.url('api/wp/status?page=q'))).json()) as { unread?: unknown[]; dangling?: string[] }[]
+  const [q] = (await (await fetch(proj.url('api/wp/status?pad=q'))).json()) as { unread?: unknown[]; dangling?: string[] }[]
   assert.deepEqual(q?.dangling, ['removed'])
   assert.equal(q?.unread?.length, 1, 'only the comment reply on the server: it cannot tell a passage is gone')
 

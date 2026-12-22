@@ -19,8 +19,8 @@ changes, change it here in the same commit.
   project's token as a cookie. What runs code (the terminal drawer, starting agents) needs it, once
   per project in each browser.
 - **Pad:** a markdown file in a project's `.workpad/pages/`, drawn live in the browser. Its id is its
-  file name without `.md`. Say pad everywhere in prose and commands (`--pad`); `page` stays in
-  paths and fields (`.workpad/pages/`, `?page=`, an event's `page`) until they are renamed.
+  file name without `.md`. Say pad everywhere in prose, commands (`--pad`) and the API (`/api/wp/pads`, `?pad=`); `page`
+  stays in paths and fields (`.workpad/pages/`, an event's `page`) until they are renamed.
 - **Served file:** a markdown file of the project outside `.workpad/pages/`, drawn at
   `/-/<path>.md`. Once it has been opened or answered it counts as a pad, with the id `-/<path>.md`.
   The overview lists these as a project's **documents**.
