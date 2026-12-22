@@ -438,6 +438,8 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
       for (const w of watchers) w.close()
       watchers.clear()
       clearTimeout(reloadTimer)
+      // a walk still finding folders stops, as for a later setFiles
+      watchRound++
     },
   }
 }
