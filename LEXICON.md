@@ -66,3 +66,8 @@ changes, change it here in the same commit.
 - **Step:** one line of a task list's plan. It's done when it's ticked; the first one not ticked is
   the current step.
 - **Docked window:** a task list's or chat's window held beside the page (`?dock=task:<id>`).
+
+## Words not used
+
+- **Board:** not a workpad word. Say what is meant: the **overview**, a **project**, or a **server**
+  (another machine's: a **remote**).
