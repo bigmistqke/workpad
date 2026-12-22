@@ -592,29 +592,13 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-sm);
 }
-/* the reader's bubble: the accent, its text the accent's; its links in its text, underlined; its
-   code on a light panel (the page's code background is dark on it in either theme); a done
-   checkbox filled with its text */
+/* the reader's bubble, tinted as the page's coloured pills: the accent mixed into the page's
+   background, the page's text on it, a hairline of the accent between the two; the rest of its
+   markdown as in the agent's */
 .wp-chat-message[data-from='you'] .wp-chat-bubble {
-  --md-bg: var(--accent);
-  --md-text: var(--accent-text);
-  --md-link: var(--md-text);
-  --md-mute: 92%;
-  /* code on a light panel of the accent, in either theme, its tokens in deep hues */
-  --md-code-bg: color-mix(in srgb, var(--accent) 18%, #fff);
-  --md-code-text: #0d1220;
-  --md-code-highlight: 0%;
-  --md-syntax-keyword: #a3112e;
-  --md-syntax-function: #5b21b6;
-  --md-syntax-constant: #0a4fa8;
-  --md-syntax-string: #7a2e0e;
-  --md-syntax-comment: #4b5563;
-  --md-syntax-variable: #0f5e57;
-  --md-syntax-tag: #166534;
-  --md-mark: color-mix(in srgb, var(--md-text) 25%, transparent);
-  --md-check: var(--md-text);
+  --md-bg: color-mix(in srgb, var(--accent) var(--tint-soft), var(--bg));
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) var(--tint-strong), var(--bg));
 }
 .wp-chat-input {
   display: flex;
