@@ -33,6 +33,8 @@ import {
   entriesOf,
   serversOf,
   labelHue,
+  NO_LABEL,
+  NO_LABEL_SAID,
   spreadHues,
   total,
   withoutPages,
@@ -711,6 +713,8 @@ interface FilterRow {
   count: string
   state?: string
   end?: Html
+  /** what names the row instead of a chip: the labels' row for pads without one */
+  plain?: string
 }
 
 /**
@@ -730,20 +734,22 @@ function filterMenu(kind: 'labels' | 'servers', name: string, aria: string, rows
       ${rows.map(
         r =>
           html`<label class="wp-filter-row"${r.state ? html` data-state="${r.state}"` : ''}
-            ><input type="checkbox" value="${r.value}" checked /><span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span
+            ><input type="checkbox" value="${r.value}" checked />${r.plain != null ? html`<span class="wp-filter-plain">${r.plain}</span>` : html`<span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span>`}
             ><span class="wp-filter-count">${r.count}</span
-            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.value}">only</button
+            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.plain ?? r.value}">only</button
             >${r.end ?? ''}</label
           >`,
       )}
     </div>`
 }
 
-/** Labels ▾: a row a label in use, its count of pages; no state at the row's end. */
+/** Labels ▾: a row a label in use, its count of pages, then No label for the pads without one; no state at a row's end. */
 function labelsMenu(columns: LabelColumn[]) {
-  const rows = columns.flatMap(c =>
+  const rows: FilterRow[] = columns.flatMap(c =>
     c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
   )
+  const without = columns.find(c => c.label == null)
+  rows.push({ value: NO_LABEL, hue: 0, count: pagesCount(without?.cards.length ?? 0), plain: NO_LABEL_SAID })
   return filterMenu('labels', 'Labels', 'Show only the pads with the labels picked', rows)
 }
 
@@ -805,7 +811,7 @@ function board(
   // a label's column: the pages with it, a page with two labels in both; the pages without one last
   const labelColumn = (col: LabelColumn<BoardProject>) =>
     html`<section class="wp-board-column wp-window wp-board-label">
-      ${columnBar(col.label ?? 'Without a label', pagesCount(col.cards.length), {
+      ${columnBar(col.label ?? NO_LABEL_SAID, pagesCount(col.cards.length), {
         note: col.label == null ? 'Pads with no labels in their frontmatter' : `Pads labelled ${col.label}`,
       })}
       ${cards(col.cards, projects.length > 1)}

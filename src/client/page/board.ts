@@ -10,6 +10,7 @@
 import { setView, viewList, viewParam } from '../url.ts'
 import { storageKey } from '../base.ts'
 import { trackRemove } from './remove.ts'
+import { NO_LABEL, NO_LABEL_SAID } from '../../pages/board.ts'
 const VIEWS = ['state', 'project', 'label'] as const
 type View = (typeof VIEWS)[number]
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View)
@@ -61,8 +62,8 @@ let within = slashless(new URLSearchParams(location.search).get('in') ?? '')
 // What Labels ▾ and Servers ▾ pick (render.ts filterMenu), null for all of it: the address's
 // `?labels=design,bug`, `?servers=root,mini` (`?labels=` for none), and kept in this browser for the
 // next visit, where an address that names some wins over it. Names no longer in use are let be:
-// they pick nothing. A page shows when it has any of the labels picked; with all of them picked,
-// those without a label too, with some, not: they have none of them.
+// they pick nothing. A page shows when it has any of the labels picked; one without a label is the
+// row No label (NO_LABEL in the address), picked or not like any other.
 type Filter = 'labels' | 'servers'
 const KEPT: Record<Filter, string> = { labels: storageKey('wp-overview-labels'), servers: storageKey('wp-overview-servers') }
 function kept(filter: Filter): string[] | null {
@@ -108,8 +109,12 @@ export function applySearch() {
   const byServer = serverBoxes.length > 0 && picked.servers != null
   const byLabel = labelBoxes.length > 0 && picked.labels != null
   const ofPicked = (el: HTMLElement) => !byServer || picked.servers!.includes(serverOf(el))
-  const labelled = (item: Element) =>
-    !byLabel || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => picked.labels!.includes(c.dataset.wpLabel!))
+  // a page without a label has NO_LABEL as its only one
+  const labelled = (item: Element) => {
+    if (!byLabel) return true
+    const has = [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].map(c => c.dataset.wpLabel!)
+    return (has.length ? has : [NO_LABEL]).some(l => picked.labels!.includes(l))
+  }
   drawFilter('servers', serverBoxes)
   drawFilter('labels', labelBoxes)
   const narrowed = words.length > 0 || byLabel || within !== '' || byServer
@@ -177,7 +182,7 @@ function drawFilter(filter: Filter, boxes: HTMLInputElement[]) {
   for (const b of boxes) b.checked = names == null || names.includes(b.value)
   const said = document.querySelector(`.wp-filter-button[data-wp-filter="${filter}"] .wp-filter-said`)
   if (!said) return
-  const on = boxes.filter(b => b.checked).map(b => b.value)
+  const on = boxes.filter(b => b.checked).map(b => (b.value === NO_LABEL ? NO_LABEL_SAID.toLowerCase() : b.value))
   said.textContent = on.length === boxes.length ? 'all' : on.length === 0 ? 'none' : on.join(', ')
 }
 

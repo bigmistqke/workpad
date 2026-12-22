@@ -2079,6 +2079,9 @@ select.wp-board-view {
     background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
   }
 }
+.wp-filter-plain {
+  color: var(--muted);
+}
 .wp-filter-count {
   font-size: var(--ui-tiny);
   color: var(--muted);

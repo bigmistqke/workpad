@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
+import { NO_LABEL } from './pages/board.ts'
 import { fileFilter, type FileFilter } from './files.ts'
 import type { PageSource, PagesSource, StoredPage, WpEvent } from './define.ts'
 import { inside, isRepoId, realPath, within } from './paths.ts'
@@ -40,13 +41,13 @@ export function parseFrontmatter(source: string): { data: Record<string, unknown
  * A page's labels, from its frontmatter's `labels` (`labels: [design, chat]`, or one word as
  * `labels: design`): words the writer chose, which the core gives no meaning; the overview shows
  * them, filters by them and makes a column of each. Each as written, trimmed, once; what isn't a
- * word (a field, an empty one) is left out.
+ * word (a field, an empty one) is left out, and so is NO_LABEL, which Labels ▾ keeps for the pads without one.
  */
 export function labelsOf(frontmatter: Record<string, unknown>): string[] {
   const given = frontmatter.labels
   const list = Array.isArray(given) ? given : given == null ? [] : [given]
   const words = list.flatMap(l => (typeof l === 'string' || typeof l === 'number' ? [String(l).trim()] : []))
-  return [...new Set(words.filter(Boolean))]
+  return [...new Set(words.filter(w => w && w !== NO_LABEL))]
 }
 
 /** A markdown file as a page: its source, the body after its frontmatter, and the frontmatter parsed. */
