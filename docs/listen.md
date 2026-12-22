@@ -61,7 +61,7 @@ reporting them.
 ## What the pad shows while nobody listens
 
 The pad shows the user what waits for them: every question without an
-answer says "● unanswered" in its bar, and a message
+answer says "● open" in its bar, and a message
 from you they haven't read is marked as waiting for them (a reply in a
 comment thread, a chat message). Pills in the bar at the bottom right of the
 pad (an icon and how many: open questions, unread messages) go from one to
@@ -73,8 +73,8 @@ user is told nobody listens.
 
 An answer goes through three states:
 
-- **not received**: nobody has it yet; the form waits, marked "● waiting for
-  an agent" in grey in its bar.
+- **not received**: nobody has it yet; the form waits, marked "● not received" in
+  grey in its bar.
 - **received**: it was brought to someone, or a listen handed it to
   someone. The form folds: the question, the answer, marked
   "received", and a bar for each of its chats, which opens that chat under

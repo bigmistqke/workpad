@@ -36,7 +36,7 @@ Not started.
 - **A chat under every form,** to ask about a question without answering
   it: a message is never a submit. `:::chat{name=…}` puts one anywhere,
   and in a form adds another chat to it, between its prose. A form is a
-  window: its bar holds the question and where it stands ("● unanswered").
+  window: its bar holds the question and where it stands ("● open").
   Each chat is a window where it is (in a form, a band across the form's,
   a speech bubble in its bar for its title), its title in its bar (its
   label, else its name) and, while you have unread messages there, a
@@ -54,7 +54,7 @@ Not started.
   elsewhere leave it docked, and ☰ opens over it. Nothing docks by itself
   when the agent writes. The docked chat is in the pad's address (`?dock=chat:<name>`), so a link or a reload keeps it docked. An open form and a chat fold
   to their bar: the chevron at the bar's end, or a click on the bar, folds
-  it and unfolds it. Folded, an open form still says "● unanswered" and
+  it and unfolds it. Folded, an open form still says "● open" and
   still waits for you; a folded chat's bar still counts its unread
   messages, and a new one unfolds nothing. What you folded is in the pad's
   address (`?fold=`); going to it from ☰, a pill or a link unfolds it.
@@ -79,7 +79,7 @@ Not started.
   Folded, it shows none of the chats' messages: a new one from the agent
   is counted on the chat's bar and in ☰, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open
-  question says "● unanswered" in its bar.
+  question says "● open" in its bar.
 - **The bar at the bottom right.** One floating pill: what waits for you,
   one pill per kind and drawn as the overview's (an icon and how many),
   each only while there is any, then ☰. The pills go to the next open
@@ -107,7 +107,7 @@ Not started.
   comment, in a small line: "not received: no one follows this pad — it
   waits until an agent listens", or "not received: \<agent> isn't listening"
   when the agent that follows the pad runs no listen (it stays in the log
-  for whoever listens next), "waiting for an agent to receive it", "received by \<agent>", "handled". One no
+  for whoever listens next), "not received yet", "received by \<agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
   warning colour, and a pill in the bar at the bottom right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended
@@ -116,7 +116,7 @@ Not started.
   is live and its answers reach its agent: one that follows the pad (made,
   showed or listened on it) listens there, or, on a pad nobody follows,
   anyone listens. In the warning colour when the pad's agent isn't
-  listening ("Job isn't listening; answers wait unreceived"), whoever else
+  listening ("Job isn't listening; answers are not received"), whoever else
   listens; grey when nobody follows or listens (answers wait in the log),
   and a ring while the pad reconnects. A click on it lists who listens,
   each by name (`--agent`, `WORKPAD_AGENT`, or an agent's session), and

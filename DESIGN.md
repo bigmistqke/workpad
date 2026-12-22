@@ -676,7 +676,7 @@ Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
 docked or not, and a form, open or finished, share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a
 title (in one face for every window, the serif at the text's size, a
-variable: `--wp-window-title-font`; ☰ and the dock name chats in it too), a state ("● unanswered") or a chat's unread badge,
+variable: `--wp-window-title-font`; ☰ and the dock name chats in it too), a state ("● open") or a chat's unread badge,
 and icons flush right with nothing around them, among them a place
 (`.wp-window-buttons`) for the buttons other plugins offer on the window
 (the dock's ↘, ↖ and ✕, see the chat below); a body; bars at its foot
@@ -1959,7 +1959,7 @@ interface above; in the browser, the pad module (`src/client/page/`).
    it.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is a window (`plugins/form`): its bar holds the question's
-   title and where it stands, "● unanswered" and the rest, said there
+   title and where it stands, "● open" and the rest, said there
    rather than floated at the right of the form's first line. The title is
    the form's label, else its first block when that is a title (a heading,
    a paragraph all in bold, or one that starts with a bold question, whose
