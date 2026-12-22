@@ -2079,6 +2079,9 @@ select.wp-board-view {
     background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
   }
 }
+.wp-filter-plain {
+  color: var(--muted);
+}
 .wp-filter-count {
   font-size: var(--ui-tiny);
   color: var(--muted);
@@ -2394,39 +2397,118 @@ select.wp-board-view {
 /* a running task list is a line across the whole row, under the title and the marks beside it: its
    note isn't cut short by a pill's column it doesn't share a line with */
 .wp-board-cards > li > .wp-board-task,
-.wp-board-cards > li > .wp-board-tasks-more {
+.wp-board-cards > li > .wp-board-tasks {
   grid-column: 1 / -1;
 }
-/* the task lists past the first two (render.ts taskLines), folded under "+N more…": above the
-   title's link that covers the row, as a task line is; unfolded, its lines as the ones above */
-.wp-board-tasks-more {
+/* From three on, a card's task lists said together (render.ts taskLines), as the page's corner card
+   says them: a fold set off as a task line is, its summary their line: a bar of all their steps across
+   the row, how many with the steps done, the newest and when, and the fold's chevron at the end of
+   its first line (the pad's details' own, turned as it turns). Unfolded, a line each under it. None
+   of a pad's details' band, type, indent, room or glass. Above the title's link that covers the row,
+   as a task line is */
+.wp-board-cards > li > details.wp-board-tasks {
   position: relative;
-  margin-top: var(--space-xs);
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--wp-window-pad));
+  margin: var(--space-sm) 0 0 calc(-1 * var(--wp-window-pad));
+  padding: var(--space-sm) var(--wp-window-pad) 0;
+  border: 0;
+  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
-.wp-board-tasks-more > summary {
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
+details.wp-board-tasks > summary,
+details.wp-board-tasks[open] > summary {
+  position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-sm);
+  row-gap: var(--space-2xs);
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  font: inherit;
+  color: inherit;
 }
-.wp-board-tasks-more > summary::-webkit-details-marker {
-  display: none;
+details.wp-board-tasks > summary > * {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
-.wp-board-tasks-more > summary:is(:hover, :focus-visible) {
+details.wp-board-tasks > summary > .wp-board-task-head {
+  grid-column: 1;
+}
+details.wp-board-tasks > summary::before {
+  grid-column: 2;
+  grid-row: 2;
+}
+/* their bar: a segment per task list side by side across the row, each as wide as its steps are
+   many and filled as far as it is, as a task line's bar; a stale one's in grey */
+.wp-board-tasks-bar {
+  display: flex;
+  gap: var(--space-2xs);
+  margin: var(--space-sm) 0;
+}
+.wp-board-tasks-segment {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+}
+.wp-board-tasks-segment > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+.wp-board-tasks-segment[data-stale] > span {
+  background: var(--muted);
+}
+/* all of them stale: their line greyed; the lines unfolded under it each grey themselves */
+details.wp-board-tasks[data-stale] > summary {
+  opacity: 0.55;
+}
+details.wp-board-tasks > summary:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-task-text),
+.wp-board-task-row:is(:hover, :focus-visible) .wp-board-task-title {
   color: var(--text);
 }
-.wp-board-tasks-more:not([open]) .wp-board-more-open,
-.wp-board-tasks-more[open] .wp-board-more-closed {
-  display: none;
+.wp-board-task-when {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.wp-board-tasks-more > .wp-board-task {
-  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
-  box-sizing: border-box;
-  width: calc(100% + 2 * var(--wp-window-pad));
-  max-width: none;
-  margin: var(--space-sm) 0 0 calc(-1 * var(--wp-window-pad));
+details.wp-board-tasks[open] > .wp-board-tasks-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) calc(-1 * var(--wp-window-pad)) 0;
   padding: var(--space-sm) var(--wp-window-pad) 0;
+  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+/* an unfolded one, a line: its bar, its title, its count at the end, as a row of the corner card's list */
+.wp-board-task-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+.wp-board-task-row > .wp-board-task-bar {
+  margin: 0;
+}
+.wp-board-task-row > .wp-board-task-title {
+  flex: 1 1 auto;
+}
+.wp-board-task-row[data-stale] {
+  opacity: 0.55;
+}
+.wp-board-task-row[data-stale] .wp-board-task-bar > span {
+  background: var(--muted);
 }
 .wp-board-pills {
   display: flex;
@@ -2499,7 +2581,8 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
   gap: 4px;
   min-width: 0;
 }
-.wp-board-task-line > .wp-chip {
+.wp-board-task-line > .wp-chip,
+.wp-board-tasks .wp-chip {
   font-size: 10px;
   line-height: 1.4;
   padding: 0 6px;

@@ -125,13 +125,19 @@ that server, as always.
   labels in both, the pads without one in a column of their own at the end.
   *Labels ▾* beside the search is the same menu as *Servers ▾* (below): a
   row per label in use, its chip, how many pads have it, *only* to see
-  that label alone; *All* and *None* at the top. Pick any set of labels and
-  every view shows the pads with any of them; with all picked (as at
-  first) every pad shows, those without a label too, with some, those
-  without a label don't. A click on a label on a row picks that label
-  alone. The button says what's picked (`Labels: all`, `Labels: design,
-  bug`). Both are in the address (`?columns=label`, `?labels=design,bug`),
-  and the labels picked are remembered in the browser as the servers are.
+  that label alone, and last a row *No label* for the pads without one
+  (plain text, no chip); *All* and *None* at the top include it. Pick any
+  set and every view shows the pads with any of the labels picked, and
+  the pads without a label when *No label* is picked; with everything
+  picked (as at first) every pad shows. So with a single label in use,
+  picking only it hides the unlabelled pads, and *No label* alone shows
+  only those. A click on a label on a card picks that label alone. The
+  button says what's picked (`Labels: all`, `Labels: design, bug`,
+  `Labels: job, no label`). Both are in the address (`?columns=label`,
+  `?labels=design,bug`; `(none)` is *No label*, so `?labels=job,(none)`;
+  workpad leaves the word `(none)` out of a pad's labels), and the picks
+  are remembered in the browser as the servers are. The *Label* view
+  names its column of pads without one *No label* too.
   Labels and servers filter together. A label is a word with no meaning to
   workpad: a `done` column is yours, and changes nothing that waits.
 - **Servers: pick whose pads you see.** Once a remote is listed,

@@ -97,6 +97,7 @@ test("a page's labels: its frontmatter's list, or one word, each trimmed and onc
   assert.deepEqual(labels('labels: design'), ['design'])
   assert.deepEqual(labels('labels: [2026, done]'), ['2026', 'done'])
   assert.deepEqual(labels('labels: [{ a: 1 }, "", design]'), ['design'], 'what is not a word is left out')
+  assert.deepEqual(labels('labels: ["(none)", design]'), ['design'], 'the name Labels ▾ keeps for pads without one')
   assert.deepEqual(labels('style: x.css'), [])
   assert.deepEqual(labels('labels:'), [])
 })

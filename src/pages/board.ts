@@ -9,6 +9,14 @@
  */
 import type { IndexPad, IndexProject, RemoteState } from '../define.ts'
 
+/**
+ * What Labels ▾ picks for the pads without a label, in the address (`?labels=job,(none)`) and the
+ * browser's memory. A label is any trimmed word, so labelsOf (site.ts) leaves this one out: no
+ * label can be it. NO_LABEL_SAID is how it reads on the menu, the button and the label view.
+ */
+export const NO_LABEL = '(none)'
+export const NO_LABEL_SAID = 'No label'
+
 /** A page changed this recently, with nothing waiting on it, is active; older, quiet. */
 export const ACTIVE_FOR = 3 * 60 * 60 * 1000
 

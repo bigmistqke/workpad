@@ -9,9 +9,35 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **Breaking for scripts and agent briefs:** the flag `--page` is now `--pad` on every command
   (listen, append, events, status, handled, thread, agent unsubscribe), and `workpad root` is now
   `workpad where`. `--page` and `root` are refused; there is no alias.
+- **`workpad settle --replace-with` refuses while the form's chat waits** on a reader's message
+  without an answer, and says to answer in the chat first or settle without replacing.
+- **A project closed while its folders were still being read** no longer adds file watchers
+  afterwards.
+- **`workpad migrate`** brings a project's data up to date when a release changes its format. It is a
+  dry run by default (`--diff` shows each changed line); `--write` first copies `.workpad` to
+  `.workpad/backup/<time>/` (the newest 5 kept), `--undo` puts the newest copy back, and `--root`
+  runs it on every project under the machine config's root. Which steps a project has run is in
+  `.workpad/versions.json`. A project with steps left is refused by the other commands and its
+  server until it is migrated. No release has steps yet.
+- **Plugins can ship migrations:** a plugin's `migrations` lists its steps, written with `step()`,
+  numbered 1, 2, 3… per plugin. See [Migrating a project](guide/commands.md#migrating-a-project).
+- **`workpad init` writes a working `.gitignore` again.** Since the CLI was split into a file per
+  command it indented each line, and git ignored none of them: in a project made since then, check
+  `.workpad/.gitignore` and remove the leading spaces.
+- **`workpad show` says why the server it started refused,** instead of waiting 15 s and pointing at
+  `server.log`.
+- **A server whose certificate Node rejects is no longer called stuck:** the message names the
+  certificate error and how to make Node trust it (`NODE_EXTRA_CA_CERTS`, or
+  `NODE_OPTIONS=--use-system-ca`).
 
 ### For readers
 
+- **Labels ▾ has a No label row,** for pads without a label: with one label in use you can now see
+  only its pads. The address calls it `(none)`, which a pad can no longer use as a label, and the
+  Label view's column of pads without one is named No label too.
+- **Many task lists on an overview row read as one line.** From three running task lists on, a row
+  shows a bar with a segment per task list, how many there are and the newest; it unfolds to a line
+  each (a click, Enter or Space).
 - **Pad is the word.** The docs, help, command messages, the pad in the browser, plugin docs and
   what a Claude Code session is told say pad, not page; "board" is gone (overview, project, server
   or remote, by meaning). Commands, flags and paths still say page until a later release renames

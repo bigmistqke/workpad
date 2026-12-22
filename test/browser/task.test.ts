@@ -427,20 +427,76 @@ test(
     await tab.reload()
     await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
     await becomes(() => tab.locator('.wp-board-task').count(), 0)
-    // three running: the two moved last shown, the oldest folded under "+1 more…", "Show less" open
+    // three running: said together on one line, as the page's corner card says them (state.ts together):
+    // a bar of all their steps across the row, how many, the newest; folded, its chevron at the end
     for (const id of ['lint', 'docs', 'deploy']) {
       appendEvent(events, { page: 'goldens', type: 'task:update', data: { id, note: id, state: 'running' } }, 'cli', `agent-${id}`)
       await new Promise(r => setTimeout(r, 5))
     }
     await tab.reload()
     await card.waitFor()
-    await becomes(() => card.locator(':scope > .wp-board-task .wp-board-task-title').allInnerTexts(), ['deploy', 'docs'])
-    const more = card.locator('details.wp-board-tasks-more')
-    await becomes(() => more.locator('summary').innerText(), '+1 more…')
-    await becomes(() => more.locator('.wp-board-task').isVisible(), false)
-    await more.locator('summary').click()
-    await becomes(() => more.locator('summary').innerText(), 'Show less')
-    await becomes(() => more.locator('.wp-board-task-title').allInnerTexts(), ['lint'])
+    await becomes(() => card.locator('.wp-board-task').count(), 0, 'no line of its own for each')
+    const fold = card.locator('details.wp-board-tasks')
+    const line = fold.locator('summary')
+    await becomes(() => line.locator('.wp-board-task-title').innerText(), '3 task lists')
+    await becomes(() => line.locator('.wp-board-task-text').innerText(), 'newest: deploy')
+    await becomes(() => line.getAttribute('aria-expanded'), 'false')
+    await becomes(() => fold.locator('.wp-board-task-row').first().isVisible(), false)
+    // the bar as wide as the row's content, not a task line's short one
+    await becomes(
+      () =>
+        card.evaluate(li => {
+          const s = getComputedStyle(li)
+          const content = li.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+          return Math.round(li.querySelector('summary > .wp-board-tasks-bar')!.getBoundingClientRect().width - content)
+        }),
+      0,
+    )
+    // a segment of it per task list, the newest first: without a count, one step's room and empty
+    const segments = () =>
+      line.locator('.wp-board-tasks-segment').evaluateAll(els =>
+        els.map(e => [getComputedStyle(e).flexGrow, (e.firstElementChild as HTMLElement).style.width]),
+      )
+    await becomes(segments, [['1', '0%'], ['1', '0%'], ['1', '0%']])
+    // the pad's fold chevron, at the end of the line, turned as the fold is
+    const chevron = () =>
+      line.evaluate(el => {
+        const s = getComputedStyle(el, '::before')
+        const box = el.getBoundingClientRect()
+        const head = el.querySelector('.wp-board-task-head')!.getBoundingClientRect()
+        return { mask: s.maskImage.startsWith('url('), rotate: s.rotate, end: box.right - head.right > 0 }
+      })
+    await becomes(chevron, { mask: true, rotate: 'none', end: true })
+    // a click unfolds a line each, the newest first, and the chevron turns
+    await line.click()
+    await becomes(() => line.getAttribute('aria-expanded'), 'true')
+    await becomes(() => fold.locator('.wp-board-task-row .wp-board-task-title').allInnerTexts(), ['deploy', 'docs', 'lint'])
+    await becomes(async () => (await chevron()).rotate, '90deg')
+    await shot(tab, 'overview-tasks-together', '.wp-board[data-board=state] .wp-board-active')
+    // a live update writes the row anew and keeps it unfolded
+    appendEvent(
+      events,
+      { page: 'goldens', type: 'task:update', data: { id: 'lint', n: 1, total: 4, note: 'lint', state: 'running' } },
+      'cli',
+      'agent-lint',
+    )
+    await becomes(() => line.locator('.wp-chip').innerText(), '1 / 4')
+    // its segment as wide as its 4 steps, a quarter filled
+    await becomes(segments, [['4', '25%'], ['1', '0%'], ['1', '0%']])
+    await becomes(() => line.locator('.wp-board-task-text').innerText(), 'newest: lint')
+    await becomes(() => fold.evaluate(d => (d as HTMLDetailsElement).open), true)
+    await becomes(() => line.getAttribute('aria-expanded'), 'true')
+    await becomes(() => fold.locator('.wp-board-task-row .wp-board-task-title').allInnerTexts(), ['lint', 'deploy', 'docs'])
+    // a button to the keyboard: Enter folds it, Space unfolds it again
+    await line.focus()
+    await tab.keyboard.press('Enter')
+    await becomes(() => line.getAttribute('aria-expanded'), 'false')
+    await becomes(() => fold.locator('.wp-board-task-row').first().isVisible(), false)
+    await tab.keyboard.press('Space')
+    await becomes(() => line.getAttribute('aria-expanded'), 'true')
+    // and a click folds it
+    await line.click()
+    await becomes(() => line.getAttribute('aria-expanded'), 'false')
     assert.deepEqual(errors, [])
   },
 )

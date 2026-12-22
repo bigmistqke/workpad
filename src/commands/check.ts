@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { projectToken } from '../auth.ts'
 import type { Plugin } from '../define.ts'
+import { projectRefusal } from '../migrate.ts'
 import { type RenderedForCheck, printProblems } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -14,6 +15,12 @@ export default async function (c: Ctx): Promise<number | void> {
   // a config or its frontmatter), the errors blocks show in place (a diagram that doesn't parse),
   // broken links, and what the plugins find from the log (Plugin.check)
   const proj = needProject()
+  // the plugins' steps as well as workpad's own: a check loads the plugins, so it compares every owner
+  const refusal = await projectRefusal(proj)
+  if (refusal) {
+    console.error(`workpad: ${refusal}`)
+    exit(1)
+  }
   const base = await serverOf(proj)
   const all = (dir: string, rel = ''): string[] =>
     fs

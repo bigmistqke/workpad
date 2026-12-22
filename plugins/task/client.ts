@@ -11,11 +11,8 @@
  * or a row of the list, opens the task list's window, docked (window.ts).
  */
 import type { PadHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
-import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, type TaskList } from './state.ts'
+import { SHARED_FROM, STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, together, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
-
-/** From how many task lists on a page they share one card: fewer have a card each. */
-export const SHARED_FROM = 3
 
 /** A task list's name: its plan's title, else its id. */
 const titleOf = (p: TaskList) => p.plan?.title || p.id
@@ -225,20 +222,15 @@ const mount: PluginMount = (root: HTMLElement, page: PadHandle, api) => {
     const failed = shown.filter(p => p.state === 'failed')
     const ended = shown.filter(p => p.state !== 'running').length
     const running = shown.length - ended
-    const text = `${shown.length} task lists`
+    // what they say together, as the overview's row says it (state.ts together)
+    const { text, done, total, newest } = together(shown)
     const meta: ToastPart[] = [running && `${running} running`, ended && `${ended} ended`]
       .filter(Boolean)
       .map(text => ({ text: text as string, chip: true }))
-    // the one moved last; moved in the same millisecond, the later in the log
-    const newest = shown.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a))
     const sub: ToastSub = failed.length
       ? { text: `${failed.map(titleOf).join(', ')} failed`, tone: 'bad' }
       : { text: `newest: ${titleOf(newest)}`, lead: ago(now - Date.parse(newest.ts)) }
     const kind = failed.length ? 'alert' : 'quiet'
-    // how far they are together: the steps done of all the steps of those with a count
-    const counted = shown.filter(p => p.total)
-    const total = counted.reduce((sum, p) => sum + p.total!, 0)
-    const done = counted.reduce((sum, p) => sum + (p.state === 'done' ? p.total! : (p.n ?? 0)), 0)
     const bar: ToastBar = { value: total ? done / total : null, tone: 'accent' }
     if (!shared) {
       const panel = document.createElement('div')

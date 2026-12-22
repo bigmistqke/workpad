@@ -221,3 +221,41 @@ test('settle --replace-with refuses a form the reader answered: it stays, its an
   assert.match(fs.readFileSync(file, 'utf8'), /\*\*Decided:\*\* none\./)
   assert.deepEqual(errors, [])
 })
+
+test('settle --replace-with refuses while the form chat waits for an answer; once answered, or settled without replacing, it works', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\nAfter.\n` } })
+  t.after(() => proj.close())
+  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  // the reader's message: not from the command line
+  fs.appendFileSync(
+    path.join(proj.dir, '.workpad', 'events.ndjson'),
+    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), page: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why pino?' } }) +
+      '\n',
+  )
+  const before = fs.readFileSync(file, 'utf8')
+  const r = proj.run(['settle', 'p', 'logger', '--replace-with', '-'], { input: '**Decided:** pino.\n' })
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stderr, /chat of logger on p has a message from the reader without an answer/)
+  assert.match(r.stderr, /answer it in the chat first.*settle without replacing/)
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the page as it was')
+  assert.ok(!proj.events().some(e => e.type === 'form:settle'), 'nothing settled')
+  // answered in the chat: replaced, the chat kept where the form was
+  proj.run(['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'logger' }), '--text-file', '-'], {
+    input: 'Fast.\n',
+  })
+  const ok = proj.run(['settle', 'p', 'logger', '--replace-with', '-'], { input: '**Decided:** pino.\n' })
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(fs.readFileSync(file, 'utf8'), /\*\*Decided:\*\* pino\.\n\n::chat\{name=logger\}\n/)
+})
+
+test('settle without --replace-with still settles a form whose chat waits for an answer', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\nAfter.\n` } })
+  t.after(() => proj.close())
+  fs.appendFileSync(
+    path.join(proj.dir, '.workpad', 'events.ndjson'),
+    JSON.stringify({ id: 'm1', ts: new Date().toISOString(), page: 'p', type: 'chat:message', data: { chat: 'logger', text: 'Why?' } }) + '\n',
+  )
+  const r = proj.run(['settle', 'p', 'logger'])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /settled on p: logger/)
+})

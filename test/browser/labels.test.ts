@@ -83,7 +83,7 @@ test(
     const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-labels'))
     const box = (l: string) => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row', { hasText: l }).locator('input')
     await becomes(rows, ['design', 'chat', 'done'])
-    await becomes(counts, ['2 pads', '1 pad', '1 pad'])
+    await becomes(counts, ['2 pads', '1 pad', '1 pad', '1 pad'])
     await becomes(said, 'Labels: all ▾')
     // a label's chip in the menu its hue, as on the cards
     await becomes(
@@ -111,7 +111,7 @@ test(
       ['design', ['Pages on a wide screen', 'The chat’s height']],
       ['chat', ['The chat’s height']],
       ['done', ['Flex layout']],
-      ['Without a label', ['No labels here']],
+      ['No label', ['No labels here']],
     ])
     await becomes(() => tab.locator('.wp-board[data-board=state]').isVisible(), false)
 
@@ -128,7 +128,7 @@ test(
     const row = (l: string) => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row', { hasText: l })
     await row('chat').hover()
     await row('chat').locator('.wp-filter-only').click()
-    await becomes(boxes, ['design:false', 'chat:true', 'done:false'])
+    await becomes(boxes, ['design:false', 'chat:true', 'done:false', '(none):false'])
     await becomes(said, 'Labels: chat ▾')
     await becomes(() => new URL(tab.url()).search, '?columns=label&labels=chat')
     await becomes(kept, '["chat"]')
@@ -179,14 +179,14 @@ test(
     await becomes(() => new URL(tab.url()).search, '?labels=chat')
     await tab.goto(proj.url('?columns=label&labels=done'))
     await becomes(labelColumns, [['done', ['Flex layout']]])
-    await becomes(boxes, ['design:false', 'chat:false', 'done:true'])
+    await becomes(boxes, ['design:false', 'chat:false', 'done:true', '(none):false'])
     await becomes(said, 'Labels: done ▾')
     await becomes(kept, '["chat"]')
 
     // live: a page's labels changed in its file change its chips, its columns and the filter
     proj.page('plain', '---\nlabels: [review]\n---\n# No labels here\n')
     await becomes(rows, ['design', 'chat', 'done', 'review'])
-    await becomes(boxes, ['design:false', 'chat:false', 'done:true', 'review:false'], 'the filter kept')
+    await becomes(boxes, ['design:false', 'chat:false', 'done:true', 'review:false', '(none):false'], 'the filter kept')
     await becomes(said, 'Labels: done ▾')
     await tab.click('.wp-filter-button[data-wp-filter=labels]')
     await tab.click('.wp-filter-menu[data-wp-filter=labels] button[data-wp-pick=all]')
@@ -224,4 +224,77 @@ test('labels: a board without any has no view by label and no Labels ▾', { tim
   await becomes(() => tab.locator('select.wp-board-view').count(), 0)
   await becomes(() => tab.locator('.wp-filter-button[data-wp-filter=labels], .wp-filter-menu[data-wp-filter=labels]').count(), 0)
   await becomes(() => tab.locator('.wp-board[data-board=label]').count(), 0)
+})
+
+test('labels: No label is a row of its own, so one label in use can be seen alone', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { tagged: '---\nlabels: [job]\n---\n# Tagged\n', bare: '# Bare\n', other: '# Other\n' } })
+  const { browser: b, page: tab } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await tab.setViewportSize({ width: 1400, height: 800 })
+  await tab.goto(proj.url(''))
+  const menu = '.wp-filter-menu[data-wp-filter=labels]'
+  const said = () => tab.locator('.wp-filter-button[data-wp-filter=labels]').textContent()
+  const cards = () =>
+    tab.$$eval('.wp-board[data-board=state] .wp-board-card', cs =>
+      cs.filter(c => (c as HTMLElement).offsetParent !== null).map(c => c.querySelector('.wp-board-title')!.textContent).sort(),
+    )
+  const row = (l: string) => tab.locator(`${menu} .wp-filter-row`, { hasText: l })
+  const open = async () => {
+    await tab.click('.wp-filter-button[data-wp-filter=labels]')
+    await becomes(() => tab.locator(menu).isVisible(), true)
+  }
+  const search = () => new URL(tab.url()).search
+
+  // all: every pad; the row last, plain text with no chip, counting the pads without a label
+  await becomes(cards, ['Bare', 'Other', 'Tagged'])
+  await becomes(said, 'Labels: all ▾')
+  await becomes(() => tab.locator(`${menu} .wp-filter-row`).last().locator('.wp-filter-plain, .wp-filter-count').allTextContents(), ['No label', '2 pads'])
+  await becomes(() => tab.locator(`${menu} .wp-filter-row`).last().locator('.wp-label').count(), 0)
+
+  // job alone: only the pad with it
+  await open()
+  await row('job').hover()
+  await row('job').locator('.wp-filter-only').click()
+  await becomes(said, 'Labels: job ▾')
+  await becomes(cards, ['Tagged'])
+  await becomes(search, '?labels=job')
+
+  // No label alone: the pads without one, said and written with the reserved name
+  await row('No label').hover()
+  await row('No label').locator('.wp-filter-only').click()
+  await becomes(said, 'Labels: no label ▾')
+  await becomes(cards, ['Bare', 'Other'])
+  await becomes(search, '?labels=(none)')
+
+  // both: everything, and the button names both
+  await row('job').locator('input').click()
+  await becomes(said, 'Labels: all ▾')
+  await becomes(cards, ['Bare', 'Other', 'Tagged'])
+  await becomes(search, '')
+  await row('job').locator('input').click()
+  await becomes(said, 'Labels: no label ▾')
+  await tab.click(`${menu} button[data-wp-pick=none]`)
+  await becomes(cards, [])
+  await tab.click(`${menu} button[data-wp-pick=all]`)
+  await becomes(cards, ['Bare', 'Other', 'Tagged'])
+  await becomes(search, '')
+
+  // the address round-trips: the name read back ticks only that row; with job too, the button names both
+  await tab.goto(proj.url('?labels=(none)'))
+  await becomes(cards, ['Bare', 'Other'])
+  await becomes(() => tab.$$eval(`${menu} input`, bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`)), ['job:false', '(none):true'])
+  await tab.goto(proj.url('?labels=job,(none)'))
+  await becomes(cards, ['Bare', 'Other', 'Tagged'])
+  await tab.goto(proj.url('?labels=job'))
+  await becomes(cards, ['Tagged'])
+
+  // by label: the column of pads without one is named the same
+  await tab.goto(proj.url('?columns=label'))
+  await becomes(
+    () => tab.$$eval('.wp-board[data-board=label] > .wp-board-column .wp-window-title', ts => ts.map(x => x.textContent?.trim())),
+    ['job', 'No label'],
+  )
 })

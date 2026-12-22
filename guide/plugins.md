@@ -165,3 +165,42 @@ name. Local plugins go in `.workpad/plugins/`.
 
 How to write one, with examples, is in [plugins/README.md](../plugins/README.md);
 the plugins in that folder are the built-in ones.
+
+### Migration steps
+
+A plugin that changes the shape of what it keeps (its events, its blocks in
+pads, its files) brings a step for it in `migrations`, beside its `events`
+and `commands`; `workpad migrate` runs those a project hasn't had (see
+[Migrating a project](commands.md#migrating-a-project)). A step is data:
+its number (the plugin's next, from 1), a title, and parts.
+
+```ts
+import { definePlugin, step, renameAttribute } from '@bigmistqke/workpad'
+
+export default definePlugin({
+  name: 'task',
+  migrations: [
+    step(1, '::task{page=} is pad=', {
+      after: { workpad: 1 },
+      events: { 'task:plan': e => ('text' in e.data ? { ...e, data: planOf(e.data.text) } : e) },
+      blocks: { task: b => renameAttribute(b, 'page', 'pad') },
+    }),
+  ],
+})
+```
+
+| part | what it changes |
+| --- | --- |
+| `events` | per event type, a function from the old event to the new one; `null` drops it, a list puts several in its place; `'*'` every event, before the others. In the log and in the gone records; ids and order kept |
+| `blocks` | per directive name, in pads and archived pads: a block returned with another name, attributes or label has its opening written anew, one with another `text` is written whole; the rest of the pad stays byte for byte, code untouched. The reader's seen flags follow a rewritten block |
+| `links` | an anchor renamed in the links of pads and archived pads: `{ '#chat:page': '#chat:pad' }` |
+| `files` | a file or folder under `.workpad` (`*` any name, `**` any folders, a folder ends in `/`): `{ moveTo }`, `{ write }`, `{ remove: true }`, or a function, text in and out (for `.json`, its value) |
+| `after` | another owner's step it needs first: `{ workpad: 1 }` |
+| `config` | what the project's `config.ts` must change by hand, one sentence each; it is never rewritten |
+| `run(tree)` | anything else, after the parts: `tree` reads and writes `.workpad` as the steps before left it (`read`, `write`, `move`, `remove`, `list`, `events`, `carryFlags`), and `note` says what changed for the dry run |
+
+A step changes only what it finds old (`e.data.chat === 'page'`), so run on
+data already new it changes nothing. Typed with the event shapes before and
+after, `step<V1, V2>(…)`, a type whose shape changed needs a function, and
+that function must return the new shape: `npm run check` finds a step
+forgotten.

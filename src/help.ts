@@ -127,7 +127,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<pad|file> <form>… | --all | <form> --replace-with <file|->',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer open',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay open for good: in `workpad status`, the pad's counter, the turn-end check. Settled, it counts as answered elsewhere. A chat reply that decided it settles it in the same step: `workpad append … --settles`. With `--all`, every open (or held) question on the pad; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again.\n\n  --replace-with <file|->  also replace the form on the pad with this markdown (a file, or - for\n                           standard input), such as a line saying what was decided: one form, named.\n                           The form is found as `workpad set` finds it; one the pad lacks settles\n                           nothing. A chat with messages stays where the form was:\n                           `::chat{name=<form>}` goes after it, unless it has a chat\n                           of that name. Refused for a form the reader answered: it\n                           stays, folded into its box with their answer.\n\n  workpad settle plan logger --replace-with - <<'EOF'\n  pino, for its speed.\n  EOF",
+      "A form a chat settled, or the design moved past, would otherwise stay open for good: in `workpad status`, the pad's counter, the turn-end check. Settled, it counts as answered elsewhere. A chat reply that decided it settles it in the same step: `workpad append … --settles`. With `--all`, every open (or held) question on the pad; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again.\n\n  --replace-with <file|->  also replace the form on the pad with this markdown (a file, or - for\n                           standard input), such as a line saying what was decided: one form, named.\n                           The form is found as `workpad set` finds it; one the pad lacks settles\n                           nothing. A chat with messages stays where the form was:\n                           `::chat{name=<form>}` goes after it, unless it has a chat\n                           of that name. Refused for a form the reader answered: it\n                           stays, folded into its box with their answer. Refused too while its\n                           chat ends on a reader's message without an answer: answer it first.\n\n  workpad settle plan logger --replace-with - <<'EOF'\n  pino, for its speed.\n  EOF",
   },
   hold: {
     usage: '<pad|file> <form>… "<reason>"',
@@ -443,6 +443,29 @@ through the shared server; not with --settles.`,
     usage: '',
     summary:
       "run this project's server in the foreground; outside a project or for a project of the machine's root, the shared server",
+  },
+  migrate: {
+    usage: '[--diff] [--write | --undo] [--root]',
+    summary:
+      "bring this project's data up to this workpad: show what the steps not yet run would change; --write keeps a copy and runs them",
+    details: `A migration step changes the shape of what workpad keeps (the log's events, the pads' blocks and
+links, files in .workpad/), for one owner: workpad itself or a plugin, each numbering its own steps
+1, 2, 3…. A project records, per owner, the number of the last step it had in
+.workpad/versions.json (none: every owner at 0; \`workpad init\` writes the newest numbers). Every
+other command refuses a project with workpad's own steps left, and a server, \`check\` and this
+one every owner's, naming this command. The machine config (~/.config/workpad/config.json) has
+steps of its own, recorded in versions.json beside it; a project's .workpad/config.ts is never
+rewritten: a step that needs it changed says what to change, and --write waits for it.
+
+Without --write, nothing is written: per step, what it would change, counted.
+  --diff               each changed line too (the log: each changed event)
+  --write              copy .workpad to .workpad/backup/<time>/ (the newest 5 kept; the copy
+                       has the token, and ignores itself in git), run the steps in order on the
+                       data in memory, then write it and the record. A step that throws writes
+                       nothing; a write that fails puts the copy back. Refused while a server
+                       serves the project, naming it. Run twice, the second does nothing.
+  --undo               put .workpad back as the newest copy has it (the record with it)
+  --root               every project the machine config's root includes, one after another`,
   },
   skill: { usage: '[dir]', summary: 'print where the agent skill is, or link it into a skills folder' },
   paths: {

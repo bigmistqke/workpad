@@ -206,18 +206,27 @@ export function createContext(base: Base) {
         mine = claim()
       }
     }
+    // a server that refuses to start (a project with migration steps left) says why in its log
+    let refused: string | null = null
     if (mine) {
       const log = fs.openSync(proj.logFile, 'a')
+      const from = fs.fstatSync(log).size
       const child = spawn(process.execPath, [CLI, 'serve'], {
         cwd: proj.dir,
         detached: true,
         stdio: ['ignore', log, log],
         env: process.env,
       })
+      child.on('exit', code => {
+        if (!code) return
+        const said = fs.readFileSync(proj.logFile, 'utf8').slice(from).trim().replace(/^workpad: /, '')
+        refused = said || `the server exited with ${code}`
+      })
       child.unref()
     }
     for (let i = 0; i < 75; i++) {
       await changes.next(200)
+      if (refused) throw new Error(`server did not start: ${refused}`)
       const base = await running(proj)
       if (base) return base
     }

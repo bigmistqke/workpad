@@ -238,6 +238,29 @@ export const isOverdue = (p: TaskList, now: number): boolean => p.state === 'run
 /** `1,413` */
 export const thousands = (n: number) => n.toLocaleString('en-US')
 
+/**
+ * From how many task lists they are said together, as one: on a page they share one card in the
+ * corner (client.ts), on the overview one line on their page's row (src/pages/render.ts).
+ */
+export const SHARED_FROM = 3
+
+/**
+ * What task lists said together say: how many (`6 task lists`), the steps done of all the steps of
+ * those with a count (a done one's all done), and the one that moved last (moved in the same
+ * millisecond, the later in the list). `done` and `total` are 0 when none has a count.
+ */
+export function together<T extends Pick<TaskList, 'n' | 'total' | 'ts'> & { state?: TaskState }>(
+  lists: T[],
+): { text: string; done: number; total: number; newest: T } {
+  const counted = lists.filter(p => p.total)
+  return {
+    text: `${lists.length} task lists`,
+    total: counted.reduce((sum, p) => sum + p.total!, 0),
+    done: counted.reduce((sum, p) => sum + (p.state === 'done' ? p.total! : (p.n ?? 0)), 0),
+    newest: lists.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a)),
+  }
+}
+
 /** `287 / 1,413`, or '' without a count. */
 export const countText = (p: Pick<TaskList, 'n' | 'total'>) =>
   p.n != null && p.total != null ? said(p.n, p.total) : ''

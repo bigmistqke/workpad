@@ -19,6 +19,7 @@ import { versionsOf } from '../set.ts'
 import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
 import { chip, countText, parts } from '../parts.ts'
+import { SHARED_FROM, together } from '../../plugins/task/state.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPad, Plugin, RemoteState, RenderContext, Rendered, StoredPad, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
@@ -32,6 +33,8 @@ import {
   entriesOf,
   serversOf,
   labelHue,
+  NO_LABEL,
+  NO_LABEL_SAID,
   spreadHues,
   total,
   withoutPages,
@@ -550,23 +553,49 @@ function card(c: Card<BoardProject>, withProject: boolean) {
   </li>`
 }
 
-/** how many of a card's running task lists show before the rest fold under "+N more…" */
-const TASKS_SHOWN = 2
-
 /**
- * A card's running task lists, the latest to move first: the first TASKS_SHOWN shown, so folded the
- * card still says the latest updates, and the rest in a fold under "+N more…" ("Show less" when open). The fold is keyed by
- * its page (data-wp-fold), so a live update keeps it open or closed as the reader left it.
+ * A card's running task lists: one or two a line each (taskLine), the latest to move first. From
+ * SHARED_FROM on they are said together, as the page's corner card says them (plugins/task/client.ts,
+ * state.ts together): a fold whose summary is a bar of all their steps across the row, a segment per task list (taskSegment), how many
+ * (`6 task lists`) with the steps done of all, and the one that moved last with when; unfolded, a
+ * line each (taskRow). The fold is keyed by its page (data-wp-fold), so a live update keeps it open
+ * or closed as the reader left it.
  */
 function taskLines(c: Card<BoardProject>) {
   const tasks = [...(c.page.tasks ?? [])].sort((a, b) => b.ts.localeCompare(a.ts))
-  const shown = tasks.slice(0, TASKS_SHOWN).map(p => taskLine(p, c.page.url))
-  const rest = tasks.slice(TASKS_SHOWN)
-  if (!rest.length) return shown
-  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.pad}`}">
-      <summary><span class="wp-board-more-closed">+${String(rest.length)} more…</span><span class="wp-board-more-open">Show less</span></summary>
-      ${rest.map(p => taskLine(p, c.page.url))}
+  if (tasks.length < SHARED_FROM) return tasks.map(p => taskLine(p, c.page.url))
+  const { text, done, total, newest } = together(tasks)
+  const stale = tasks.every(p => p.stale)
+  return html`<details class="wp-board-tasks" data-wp-fold="${`tasks:${c.project.base}:${c.page.pad}`}"${stale ? html` data-stale` : ''}>
+      <summary class="wp-board-tasks-summary" aria-expanded="false" title="${`${text}: running`}"
+        ><span class="wp-board-tasks-bar">${tasks.map(taskSegment)}</span
+        ><span class="wp-board-task-head"><span class="wp-board-task-title">${text}</span>${total ? chip(countText(done, total)) : ''}</span
+        ><span class="wp-board-task-line"><span class="wp-board-task-text">newest: ${newest.title || newest.id}</span><span class="wp-board-task-when">${time(Date.parse(newest.ts))}</span></span
+      ></summary>
+      <span class="wp-board-tasks-rows">${tasks.map(p => taskRow(p, c.page.url))}</span>
     </details>`
+}
+
+/**
+ * A task list's part of its card's summary bar (taskLines): as wide as its steps are many among all
+ * of theirs (one step's room without a count), filled as far as it is, dimmed when stale.
+ */
+function taskSegment(p: NonNullable<IndexPad['tasks']>[number]) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<span class="wp-board-tasks-segment" style="flex-grow:${String(p.total || 1)}"${p.stale ? html` data-stale` : ''}><span style="width:${width}"></span></span>`
+}
+
+/**
+ * A running task list unfolded from its card's summary (taskLines): one line, its bar, its title and
+ * its count, as a row of the corner card's list; a link to it docked on its page, as taskLine is.
+ */
+function taskRow(p: NonNullable<IndexPad['tasks']>[number], url: string) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<a class="wp-board-task-row" href="${url}?dock=task:${encodeURIComponent(p.id)}"${p.stale ? html` data-stale` : ''} title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
+    ><span class="wp-board-task-bar"><span style="width:${width}"></span></span
+    ><span class="wp-board-task-title">${p.title || p.id}</span
+    >${p.n != null && p.total != null ? chip(countText(p.n, p.total)) : ''}</a
+  >`
 }
 
 /**
@@ -684,6 +713,8 @@ interface FilterRow {
   count: string
   state?: string
   end?: Html
+  /** what names the row instead of a chip: the labels' row for pads without one */
+  plain?: string
 }
 
 /**
@@ -703,20 +734,22 @@ function filterMenu(kind: 'labels' | 'servers', name: string, aria: string, rows
       ${rows.map(
         r =>
           html`<label class="wp-filter-row"${r.state ? html` data-state="${r.state}"` : ''}
-            ><input type="checkbox" value="${r.value}" checked /><span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span
+            ><input type="checkbox" value="${r.value}" checked />${r.plain != null ? html`<span class="wp-filter-plain">${r.plain}</span>` : html`<span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span>`}
             ><span class="wp-filter-count">${r.count}</span
-            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.value}">only</button
+            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.plain ?? r.value}">only</button
             >${r.end ?? ''}</label
           >`,
       )}
     </div>`
 }
 
-/** Labels ▾: a row a label in use, its count of pages; no state at the row's end. */
+/** Labels ▾: a row a label in use, its count of pages, then No label for the pads without one; no state at a row's end. */
 function labelsMenu(columns: LabelColumn[]) {
-  const rows = columns.flatMap(c =>
+  const rows: FilterRow[] = columns.flatMap(c =>
     c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
   )
+  const without = columns.find(c => c.label == null)
+  rows.push({ value: NO_LABEL, hue: 0, count: pagesCount(without?.cards.length ?? 0), plain: NO_LABEL_SAID })
   return filterMenu('labels', 'Labels', 'Show only the pads with the labels picked', rows)
 }
 
@@ -778,7 +811,7 @@ function board(
   // a label's column: the pages with it, a page with two labels in both; the pages without one last
   const labelColumn = (col: LabelColumn<BoardProject>) =>
     html`<section class="wp-board-column wp-window wp-board-label">
-      ${columnBar(col.label ?? 'Without a label', pagesCount(col.cards.length), {
+      ${columnBar(col.label ?? NO_LABEL_SAID, pagesCount(col.cards.length), {
         note: col.label == null ? 'Pads with no labels in their frontmatter' : `Pads labelled ${col.label}`,
       })}
       ${cards(col.cards, projects.length > 1)}

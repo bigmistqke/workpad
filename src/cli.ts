@@ -19,6 +19,14 @@ import { listen } from './listen.ts'
 import { giveStdin, readStdin } from './stdin.ts'
 import { filesThroughStdin, remoteAddress, runRemote, type Remote } from './remote.ts'
 import { createContext, type Base, type Ctx } from './commands/context.ts'
+import { ownRefusal } from './steps.ts'
+import { migrations } from './migrations.ts'
+
+/**
+ * The commands a project with migration steps left still runs: the one that runs them, those that
+ * only say something, and `serve`, whose server compares every owner's steps itself as it starts.
+ */
+const RUN_UNMIGRATED = new Set([undefined, 'migrate', 'where', 'help', 'init', 'serve'])
 
 /** The options of the commands, parsed as `workpad <command> <options>` takes them. */
 const parse = (args: string[]) =>
@@ -70,6 +78,10 @@ const parse = (args: string[]) =>
       json: { type: 'boolean' },
       // tick: the box turned back
       untick: { type: 'boolean' },
+      // migrate: each changed line; the last copy put back; every project of the machine's root
+      diff: { type: 'boolean' },
+      undo: { type: 'boolean' },
+      root: { type: 'boolean' },
       // -C after the command, as before it
       C: { type: 'string', short: 'C' },
     },
@@ -269,6 +281,12 @@ export async function run(args: string[], io: Io): Promise<number> {
       leadingC,
       trailingC,
     }
+    // data older than this workpad (or newer) is never read as if it weren't: from workpad's own
+    // steps alone here, one small file read; where plugins load, every owner's (src/migrate.ts)
+    if (project && !RUN_UNMIGRATED.has(cmd)) {
+      const refusal = ownRefusal(project.wp, migrations)
+      if (refusal) fail(new Error(refusal))
+    }
     const c: Ctx = { ...base, ...createContext(base) }
     let code: number | void
     switch (cmd) {
@@ -374,6 +392,9 @@ export async function run(args: string[], io: Io): Promise<number> {
         break
       case 'skill':
         code = await (await import('./commands/skill.ts')).default(c)
+        break
+      case 'migrate':
+        code = await (await import('./commands/migrate.ts')).default(c)
         break
       default:
         code = await (await import('./commands/help.ts')).default(c)

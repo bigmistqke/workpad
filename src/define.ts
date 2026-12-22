@@ -22,6 +22,21 @@ export type { FilesConfig } from './files.ts'
 import type { FilesConfig } from './files.ts'
 import type { Hearing, RoleConfig } from './roles.ts'
 export type { Hearing, RoleConfig } from './roles.ts'
+// migration steps: a plugin's `migrations`, made with step()
+export { step, renameAttribute } from './steps.ts'
+export type {
+  Step,
+  StepParts,
+  StepVersion,
+  EventShapes,
+  ShapedEvent,
+  EventChange,
+  BlockNode,
+  BlockChange,
+  FileChange,
+  MigrationTree,
+} from './steps.ts'
+import type { Step } from './steps.ts'
 
 // ---- config ------------------------------------------------------------------------------------
 
@@ -151,6 +166,13 @@ export interface Plugin {
   setup?(ctx: PluginContext): PluginHooks | Promise<PluginHooks>
   /** by subcommand: `''` is `workpad <name>` itself, `stop` is `workpad <name> stop` */
   commands?: Record<string, Command>
+  /**
+   * Its migration steps, oldest first, each made with step(): how the data it keeps (its events,
+   * its blocks in pads, its files) changes shape, version by version. `workpad migrate` runs those a
+   * project hasn't had yet, and records the last one's number in `.workpad/versions.json` under
+   * the plugin's name. Each plugin numbers its own steps, 1, 2, 3….
+   */
+  migrations?: Step[]
   /**
    * Markdown for whoever writes pages here, printed by `workpad docs` after how pages are written,
    * under a heading the core adds (`# Plugin: <name>`), so start below it (`##`):
