@@ -207,13 +207,43 @@ export async function accepts(origin: string, timeout = 1000): Promise<boolean> 
   })
 }
 
-/** A server at `origin` that accepts connections and gives its health check no answer at all. */
+/** Codes of a certificate Node doesn't trust (its CA isn't among Node's), as opposed to one that is wrong. */
+const UNTRUSTED = new Set([
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+])
+
+/**
+ * What to say about the server at `origin` whose certificate Node rejected with `err` (fetch's), or
+ * null when it isn't a certificate's fault. Curl and the browser may well take it: they trust the
+ * system's CAs, which Node doesn't by default.
+ */
+export function certificateProblem(origin: string, err: unknown): string | null {
+  const cause = (err as { cause?: { code?: unknown; message?: unknown } } | null)?.cause
+  const code = typeof cause?.code === 'string' ? cause.code : ''
+  if (!/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code)) return null
+  const said = `Node rejects the certificate of the server at ${origin} (${code}: ${cause!.message})`
+  return UNTRUSTED.has(code)
+    ? `${said}. Have Node trust its CA: NODE_EXTRA_CA_CERTS=<the CA's .pem file>, or NODE_OPTIONS=--use-system-ca to take the system's`
+    : said
+}
+
+/**
+ * A server at `origin` that accepts connections and gives its health check no answer at all. One
+ * whose certificate Node rejects answers no health check either, and is not stuck: that throws,
+ * saying so (certificateProblem).
+ */
 export async function stuckAt(origin: string): Promise<boolean> {
   if (!(await accepts(origin))) return false
   try {
     await fetch(`${origin}/api/wp/health`, { signal: AbortSignal.timeout(2000) })
     return false
-  } catch {
+  } catch (err) {
+    const certificate = certificateProblem(origin, err)
+    if (certificate) throw new Error(certificate)
     return true
   }
 }
