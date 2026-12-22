@@ -444,6 +444,29 @@ through the shared server; not with --settles.`,
     summary:
       "run this project's server in the foreground; outside a project or for a project of the machine's root, the shared server",
   },
+  migrate: {
+    usage: '[--diff] [--write | --undo] [--root]',
+    summary:
+      "bring this project's data up to this workpad: show what the steps not yet run would change; --write keeps a copy and runs them",
+    details: `A migration step changes the shape of what workpad keeps (the log's events, the pads' blocks and
+links, files in .workpad/), for one owner: workpad itself or a plugin, each numbering its own steps
+1, 2, 3…. A project records, per owner, the number of the last step it had in
+.workpad/versions.json (none: every owner at 0; \`workpad init\` writes the newest numbers). Every
+other command refuses a project with workpad's own steps left, and a server, \`check\` and this
+one every owner's, naming this command. The machine config (~/.config/workpad/config.json) has
+steps of its own, recorded in versions.json beside it; a project's .workpad/config.ts is never
+rewritten: a step that needs it changed says what to change, and --write waits for it.
+
+Without --write, nothing is written: per step, what it would change, counted.
+  --diff               each changed line too (the log: each changed event)
+  --write              copy .workpad to .workpad/backup/<time>/ (the newest 5 kept; the copy
+                       has the token, and ignores itself in git), run the steps in order on the
+                       data in memory, then write it and the record. A step that throws writes
+                       nothing; a write that fails puts the copy back. Refused while a server
+                       serves the project, naming it. Run twice, the second does nothing.
+  --undo               put .workpad back as the newest copy has it (the record with it)
+  --root               every project the machine config's root includes, one after another`,
+  },
   skill: { usage: '[dir]', summary: 'print where the agent skill is, or link it into a skills folder' },
   paths: {
     usage: '[--write|--read]',

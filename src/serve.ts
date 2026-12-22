@@ -34,6 +34,7 @@ import {
 import { createHub, shutdownTokenFile } from './hub.ts'
 import { claimPort, holdPort, ownedPorts, portsDir, releasePort } from './ports.ts'
 import { compareVersions, VERSION } from './package.ts'
+import { projectRefusal } from './migrate.ts'
 
 /** Listen on the previous port, else the default, else the next free one; then record it in server.json. */
 export async function start(project: Project): Promise<number> {
@@ -139,6 +140,9 @@ export async function serveProject(
   candidates: number[],
   ownTaken?: (port: number) => Promise<void>,
 ): Promise<Serving | null> {
+  // data older than this workpad isn't served as if it were new: `workpad migrate` first
+  const refusal = await projectRefusal(project)
+  if (refusal) throw new Error(refusal)
   fs.mkdirSync(project.pagesDir, { recursive: true })
   const machine = readMachineConfig()
   const host = listenHost(machine)

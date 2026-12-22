@@ -77,6 +77,8 @@ import type { LiveEvent } from './state.ts'
 import type { IndexProject, Listener } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 import { projectIndex } from './project-index.ts'
+import { ownRefusal } from './steps.ts'
+import { migrations } from './migrations.ts'
 
 /**
  * The file of the token that asks a shared server to make way (POST /api/wp/shutdown): its
@@ -236,6 +238,9 @@ export function createHub({
       }
   }
 
+  /** the projects not served for steps left, said once each */
+  const refused = new Set<string>()
+
   function sync(projects: RootProject[]) {
     // projects come and go: the overview lists them
     setImmediate(() => touch())
@@ -253,6 +258,15 @@ export function createHub({
       if (served.has(key)) continue
       const project = projectAt(p.dir)
       if (!project) continue
+      // a project with workpad's own steps left isn't served as if its data were new; its other
+      // projects are (a plugin's steps it doesn't know here: those its project's server refuses)
+      const refusal = solo ? null : ownRefusal(project.wp, migrations)
+      if (refusal) {
+        if (!refused.has(key)) console.log(`workpad: ${p.base} (${p.dir}) is not served: ${refusal.replace(/`workpad migrate/g, `\`workpad -C ${p.dir} migrate`)}`)
+        refused.add(key)
+        continue
+      }
+      refused.delete(key)
       const server = createServer(project, {
         base: p.base,
         // a lone project is no entry of a root: it renders as a server of its own does

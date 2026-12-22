@@ -2,15 +2,20 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { findProjectDir, linkedWorktree, configFileIn } from '../config.ts'
-import { whose } from '../status.ts'
-import { running } from './helpers.ts'
+import { linkedWorktree, configFileIn, project as projectAt } from '../config.ts'
+import { currentVersions } from '../migrate.ts'
+import { recordFile, writeRecord } from '../steps.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
   const { positionals, project, status } = c
 
-  function init(name: string | undefined) {
+  /** A new project has had every step there is: each owner's newest number, so nothing is due. */
+  async function writeVersions(wp: string) {
+    writeRecord(wp, await currentVersions(projectAt(path.dirname(wp))!))
+  }
+
+  async function init(name: string | undefined) {
     const dir = process.cwd()
     const wp = path.join(dir, '.workpad')
     if (fs.existsSync(wp)) {
@@ -19,6 +24,7 @@ export default async function (c: Ctx): Promise<number | void> {
       const worktree = linkedWorktree(dir)
       if (worktree?.root === dir && !fs.existsSync(path.join(wp, 'pages'))) {
         fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+        if (!fs.existsSync(recordFile(wp))) await writeVersions(wp)
         console.log(
           `project: ${wp}\n  a project of its own now, not ${worktree.main}'s: its pads go in ${path.join(wp, 'pages')}`,
         )
@@ -48,8 +54,10 @@ ${named ? `  name: '${name}',\n` : ''}${home ? '  // only .workpad/ is served: t
 pages/
 # pads that did their job, kept with their answers by \`workpad archive\`
 archive/
-# events from the pads (and which ones an agent received), and the running server's port and output
+# events from the pads (and which ones an agent received), which migration steps they have had,
+# and the running server's port and output
 events.ndjson
+versions.json
 server.json
 server.log
 server.lock
@@ -57,6 +65,7 @@ server.lock
 token
 `,
     )
+    await writeVersions(wp)
     console.log(`project: ${wp}
   pads:      ${path.join(wp, 'pages')} (gitignored); \`workpad show <pad>\` starts the server
   config:    ${configFileIn(wp) ?? `none: the defaults (markdown with the built-in plugins); add ${path.join(wp, 'config.ts')} to change them`}`)
@@ -64,6 +73,6 @@ token
 
   // ---- status ------------------------------------------------------------------------------------
 
-  init(positionals[0])
+  await init(positionals[0])
   return
 }
