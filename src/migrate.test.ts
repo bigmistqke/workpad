@@ -403,16 +403,53 @@ test('the command line: a project with steps left is refused but by migrate, whe
   assert.match(newer.stderr, new RegExp(`migrated by a newer workpad: it is at workpad ${newest(migrations) + 1}`))
 })
 
-test('step 1 on a project without pads: its empty pages/ folder (empty folders in it too) becomes the file', async () => {
+test('step 1 on a project without pads but a log: its empty pages/ folder (empty folders in it too) becomes the file', async () => {
   const dir = temp('empty')
   const wp = path.join(dir, '.workpad')
   fs.mkdirSync(path.join(wp, 'pages', 'drafts'), { recursive: true })
+  fs.writeFileSync(path.join(wp, 'events.ndjson'), JSON.stringify(ev('e1', '', 'workpad:name', { name: 'x' })) + '\n')
+  assert.equal((await cli(dir, ['status'])).code, 1, 'a log: old data')
   const wrote = await cli(dir, ['migrate', '--write'])
   assert.equal(wrote.code, 0, wrote.stderr)
   assert.match(wrote.stdout, /workpad 1 +pages → pads +done/)
   assert.equal(fs.readFileSync(path.join(wp, 'pages'), 'utf8'), PAGES_TOMBSTONE)
   assert.deepEqual(readRecord(wp), newestVersions())
   assert.equal((await cli(dir, ['status'])).code, 0)
+})
+
+test('a new project with no record (a fresh clone) is not refused: recorded on first use; one with old data is', async () => {
+  // as a clone has it: the config, the pads, the .gitignore; no log, no archive, no record
+  const dir = temp('clone')
+  const wp = path.join(dir, '.workpad')
+  fs.mkdirSync(path.join(wp, 'pads'), { recursive: true })
+  fs.writeFileSync(path.join(wp, 'pads', 'hello.md'), '# Hello\n')
+  fs.writeFileSync(path.join(wp, '.gitignore'), 'archive/\nevents.ndjson\nversions.json\n')
+  const got = await cli(dir, ['get', 'hello'])
+  assert.equal(got.stdout, '# Hello\n', got.stderr)
+  assert.deepEqual(readRecord(wp), newestVersions(), 'every owner at its newest')
+  assert.equal((await cli(dir, ['migrate'])).stdout, `Nothing to migrate: this project is at ${Object.entries(newestVersions()).map(([o, v]) => `${o} ${v}`).join(', ')}.\n`)
+
+  // a server is the first to use it: recorded as it starts
+  const served = temp('clone-served')
+  fs.mkdirSync(path.join(served, '.workpad', 'pads'), { recursive: true })
+  const serving = await serveProject(projectAt(served)!, [await freePort()])
+  await serving!.close()
+  assert.deepEqual(readRecord(path.join(served, '.workpad')), newestVersions())
+
+  // no record, and a log, an archive, or pads in pages/: old data, refused
+  for (const [what, make] of [
+    ['a log', (wp: string) => fs.writeFileSync(path.join(wp, 'events.ndjson'), '')],
+    ['an archive', (wp: string) => fs.mkdirSync(path.join(wp, 'archive'))],
+    ['pads in pages/', (wp: string) => (fs.mkdirSync(path.join(wp, 'pages')), fs.writeFileSync(path.join(wp, 'pages', 'a.md'), '# A\n'))],
+  ] as const) {
+    const old = temp('old')
+    fs.mkdirSync(path.join(old, '.workpad', 'pads'), { recursive: true })
+    make(path.join(old, '.workpad'))
+    const out = await cli(old, ['status'])
+    assert.equal(out.code, 1, what)
+    assert.match(out.stderr, /older than this workpad/, what)
+    assert.ok(!fs.existsSync(path.join(old, '.workpad', 'versions.json')), what)
+  }
 })
 
 test('workpad init writes each owner\'s newest number: nothing is due on a new project', async () => {

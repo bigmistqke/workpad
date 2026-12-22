@@ -23,6 +23,8 @@ import {
   asStepVersion,
   compareStepVersions,
   dueMessage,
+  holdsFile,
+  isNewProject,
   newerMessage,
   newest,
   NO_STEP,
@@ -143,6 +145,8 @@ export async function loadPlugins(project: Project): Promise<{ plugins: Plugin[]
  * compares them, and the config's error is said where it always is.
  */
 export async function projectRefusal(project: Project): Promise<string | null> {
+  // a new project is recorded now; one whose config doesn't load stays new, and nothing is due on it
+  if ((await recordNew(project)) || isNewProject(project.wp)) return null
   const loaded = await createConfigLoader(project, { pages: false }).config()
   const owners = loaded.errors.length ? ownersOf([]) : ownersOf(loaded.plugins)
   return refusalOf(owners, readRecord(project.wp))
@@ -154,6 +158,24 @@ export async function currentVersions(project: Project): Promise<Versions> {
   const out: Versions = {}
   for (const o of ownersOf(plugins)) out[o.name] = newest(o.steps)
   return out
+}
+
+/**
+ * Record a new project (isNewProject: no record, nothing a step would change, as a fresh clone is)
+ * at each owner's newest number, as `workpad init` would have; true when it did. Not while its
+ * config doesn't load (its plugins unknown): it stays new until a use that loads it.
+ */
+export async function recordNew(project: Project): Promise<boolean> {
+  if (!isNewProject(project.wp)) return false
+  let versions: Versions
+  try {
+    versions = await currentVersions(project)
+  } catch {
+    return false
+  }
+  fs.mkdirSync(project.wp, { recursive: true })
+  writeRecord(project.wp, versions)
+  return true
 }
 
 // ---- the tree: .workpad as the steps change it ------------------------------------------------------
@@ -548,11 +570,6 @@ export class Tree implements MigrationTree {
       fs.renameSync(tmp, path.join(this.wp, LOG))
     }
   }
-}
-
-/** Whether a folder holds a file, at any depth (a folder of empty folders holds none). */
-function holdsFile(dir: string): boolean {
-  return fs.readdirSync(dir, { withFileTypes: true }).some(d => !d.isDirectory() || holdsFile(path.join(dir, d.name)))
 }
 
 // ---- the parts -------------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ import { listen } from './listen.ts'
 import { giveStdin, readStdin } from './stdin.ts'
 import { filesThroughStdin, remoteAddress, runRemote, type Remote } from './remote.ts'
 import { createContext, type Base, type Ctx } from './commands/context.ts'
-import { ownRefusal } from './steps.ts'
+import { isNewProject, ownRefusal } from './steps.ts'
 import { migrations } from './migrations.ts'
 
 /**
@@ -281,6 +281,11 @@ export async function run(args: string[], io: Io): Promise<number> {
       leadingC,
       trailingC,
     }
+    // a new project with no record (a fresh clone) is recorded at every owner's newest number on
+    // its first use, before it has data a step would change. Dynamic: the plugins' numbers need its
+    // config loaded, which only this once does
+    if (project && cmd !== 'init' && cmd !== 'help' && isNewProject(project.wp))
+      await (await import('./migrate.ts')).recordNew(project)
     // data older than this workpad (or newer) is never read as if it weren't: from workpad's own
     // steps alone here, one small file read; where plugins load, every owner's (src/migrate.ts)
     if (project && !RUN_UNMIGRATED.has(cmd)) {

@@ -77,7 +77,8 @@ import type { LiveEvent } from './state.ts'
 import type { IndexProject, Listener } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 import { projectIndex } from './project-index.ts'
-import { ownRefusal } from './steps.ts'
+import { isNewProject, ownRefusal } from './steps.ts'
+import { recordNew } from './migrate.ts'
 import { migrations } from './migrations.ts'
 
 /**
@@ -267,6 +268,8 @@ export function createHub({
         continue
       }
       refused.delete(key)
+      // a new project (a fresh clone) is recorded before the reader's answers give it a log
+      if (!solo && isNewProject(project.wp)) void recordNew(project)
       const server = createServer(project, {
         base: p.base,
         // a lone project is no entry of a root: it renders as a server of its own does

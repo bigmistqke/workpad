@@ -232,11 +232,30 @@ export function newerMessage(ahead: OwnerState[]): string {
 }
 
 /**
+ * Whether the project in `wp` is new rather than old: it has no record, and nothing a step would
+ * change: no file in a `pages/` folder, no log, no archive. A fresh clone is one (`versions.json`
+ * isn't in git, and neither are the log and the archive); its record is written on first use
+ * (src/migrate.ts recordNew). One with no record and any of these is at step 0 of every owner.
+ */
+export function isNewProject(wp: string): boolean {
+  if (fs.existsSync(recordFile(wp))) return false
+  if (fs.existsSync(path.join(wp, 'events.ndjson')) || fs.existsSync(path.join(wp, 'archive'))) return false
+  const pages = path.join(wp, 'pages')
+  return !fs.statSync(pages, { throwIfNoEntry: false })?.isDirectory() || !holdsFile(pages)
+}
+
+/** Whether a folder holds a file, at any depth (a folder of empty folders holds none). */
+export function holdsFile(dir: string): boolean {
+  return fs.readdirSync(dir, { withFileTypes: true }).some(d => !d.isDirectory() || holdsFile(path.join(dir, d.name)))
+}
+
+/**
  * What stops a command on this project, from workpad's own steps alone (the plugins' need their
  * config loaded: see src/migrate.ts): steps left, or a record newer than this workpad. Null when
- * nothing does.
+ * nothing does, and for a new project (isNewProject).
  */
 export function ownRefusal(wp: string, own: readonly { version: StepVersion }[]): string | null {
+  if (isNewProject(wp)) return null
   const state = workpadState(readRecord(wp), own)
   if (compareStepVersions(state.at, state.newest) < 0) return dueMessage([state])
   if (compareStepVersions(state.at, state.newest) > 0) return newerMessage([state])
