@@ -208,7 +208,8 @@ export interface Hearing {
    * role's `'*'` alone (its channel confirmed with no role, a role of `'*'`: the role's event), not
    * a subscription (`listen --channel` too) or a role entry that names the page. What was waiting there before it isn't
    * pushed to it, nor counted at its turn's end, unless it was handed to it. Null when the page
-   * is the agent's (it took it up) or it doesn't hear it.
+   * is the agent's (it took it up) or it doesn't hear it. A subscription with `fresh` (a show or
+   * check of a page others follow) hears it from then on too.
    */
   fresh(agent: string, page: string): string | null
   /** an agent's role, as the log keeps it; undefined without one */
@@ -258,7 +259,7 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
     const why: { id: string; channel: boolean; fresh: boolean }[] = []
     for (const s of subs.get(agent) ?? [])
       if (covers(s.page, page) && (ownCounts || !s.data?.own))
-        why.push({ id: s.id, channel: !!s.data?.channel, fresh: false })
+        why.push({ id: s.id, channel: !!s.data?.channel, fresh: !!s.data?.fresh })
     const r = assigned.get(agent)
     const by = own?.filter(e => e !== 'own' && entryHears(e, page, () => false)) ?? []
     // an entry naming the page (a folder, a page id) takes it up; '*' alone hears it from then on
