@@ -343,7 +343,7 @@ config only says what the server serves, and so what boxes it may be given
   folder, no disk walk), the shared server is its server, at its path, and
   every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the shared one that serves it, and nobody learned why.
 - **A listen without a pad covers the whole root.** `workpad listen`
-  without `--page` in a project of the root listens on every pad of every
+  without `--pad` in a project of the root listens on every pad of every
   project of the root: one agent overseeing the others runs one and hears everything. The command reads each project's
   log, with `project` (the folder) and the pad's `url` added to each event,
   so the agent knows where to answer; its received marks go to that
@@ -1201,7 +1201,7 @@ there is a new pad with none of the moved one's events. A cycle is no
 loop: each move applies once, in order. On the writing side, an event
 appended for an id that has no pad and that a pad moved away from is
 written with the moved pad's id (`appendEvent`), and a command given the
-old id (`listen --page`, `archive`, `status`) takes it as the pad's new
+old id (`listen --pad`, `archive`, `status`) takes it as the pad's new
 id the same way: an agent or a tab that still knows the old id reaches the
 pad, not nobody, until a pad is made there again. The old address
 redirects (`/<from>` to `/<to>`, the
@@ -1408,7 +1408,7 @@ you are is under one command, `workpad agent` (`name`, `list`, `ping`),
 so nothing reads as naming a project.
 
 Who is *subscribed* to a pad is kept in the log: `workpad new`,
-`listen --page`, and `show` and `check` naming the pad subscribe who runs
+`listen --pad`, and `show` and `check` naming the pad subscribe who runs
 them (`workpad:subscribe`, `by` the identity), once; a pad an agent
 follows already, by name, from a pad above it or every pad, adds none.
 Agents write pad files directly and then show and check them, as the
@@ -1456,8 +1456,8 @@ check sent it to reply there. So such a pad brings what comes after the
 role event, nothing from before, and the turn-end check counts only what
 came after or was handed to the agent. What waited is said once, in the
 confirm (`backlogText`, from the status): per pad its counts, ages and
-`workpad listen --channel --page <pad>`. Taking the pad up (that, a
-`listen --page`, making, showing or checking it) makes it the agent's, and
+`workpad listen --channel --pad <pad>`. Taking the pad up (that, a
+`listen --pad`, making, showing or checking it) makes it the agent's, and
 the channel catches up with the past once (handOut's `upTo`). Nothing is
 lost: it stays on the pad, in its counts and in `workpad status`. A pad it no longer hears is let go. They replaced claims (`workpad claim`, a
 pad's one owner), which said whose answers they were; with broadcast, who
@@ -1499,7 +1499,7 @@ agent forgetting to listen is caught from outside it:
   open while it waits for the reader: it has no answer, or a running
   listen asks for it by name (the agent wants a new answer). Only the reader's
   events answer it.
-- **Subscriptions.** `workpad new`, `listen --page`, and `show` and
+- **Subscriptions.** `workpad new`, `listen --pad`, and `show` and
   `check` naming a pad append a `workpad:subscribe` event, `by` who runs them; the colon keeps it apart
   from form names. Who that is comes from `--agent` or `WORKPAD_AGENT` first;
   else the session, which only the agent's tooling knows, so the core asks

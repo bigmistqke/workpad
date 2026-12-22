@@ -20,7 +20,7 @@ and `comments:resolve` (`data.replyTo` the comment's id) when the reader
 closed it. A thread stays on the pad until the reader closes it. Answer
 every comment in its thread, whole, as you answer in any chat, the reply's
 markdown on standard input:
-`workpad append --page <file> --type chat:message --data '{"chat":"comment-<comment id>"}' --text-file -`.
+`workpad append --pad <file> --type chat:message --data '{"chat":"comment-<comment id>"}' --text-file -`.
 The reply handles the comment (the thread's chat was born about it:
 `chat:new` with `about`, the chat plugin's docs); `workpad handled` refuses
 a comment. The reply is checked as any chat message is: one with a problem

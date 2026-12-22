@@ -28,7 +28,7 @@ edge instead, a diff's rows too:
 
 ````markdown
 ```sh {wrap}
-workpad append --page plan --type chat:message --data '{"chat":"notes","text":"a long line"}'
+workpad append --pad plan --type chat:message --data '{"chat":"notes","text":"a long line"}'
 ```
 ````
 

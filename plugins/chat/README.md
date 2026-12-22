@@ -184,7 +184,7 @@ text comes from standard input (a quoted heredoc: no shell quoting in the
 markdown) or a file (`--text-file reply.md`):
 
 ```sh
-workpad append --page <file> --type chat:message --data '{"chat":"<name>"}' --text-file - <<'EOF'
+workpad append --pad <file> --type chat:message --data '{"chat":"<name>"}' --text-file - <<'EOF'
 your answer, in markdown
 EOF
 ```

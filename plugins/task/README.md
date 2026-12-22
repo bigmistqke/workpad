@@ -78,7 +78,7 @@ everyone following the pad, as any pad chat does, and you answer in it as
 in any chat:
 
 ```sh
-workpad append --page <file> --type chat:message --data '{"chat":"task-<id>"}' --text-file - <<'MSG'
+workpad append --pad <file> --type chat:message --data '{"chat":"task-<id>"}' --text-file - <<'MSG'
 your answer
 MSG
 ```

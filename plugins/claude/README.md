@@ -70,7 +70,7 @@ message:
 No `listen` needs to run for the agent, and it gets your answer while it
 works; the answer counts as received once it is sent, and the form folds.
 The session's pads are those it made or listened on; `workpad listen
---channel` makes more its own (every pad without `--page`, also later
+--channel` makes more its own (every pad without `--pad`, also later
 ones) and exits at once. Confirmed without a role, it hears every pad from
 the confirm on: what earlier sessions left waiting there isn't pushed, and
 the confirm lists it, by pad, with the command that takes one up.
@@ -143,7 +143,7 @@ A pad on another machine's server, an ssh remote of the machine config
 the remote, a colon and the pad's path on that server:
 
 ```sh
-workpad listen --channel --page mini:rg/develop/workpad-dev
+workpad listen --channel --pad mini:rg/develop/workpad-dev
 ```
 
 The session follows it (a subscription in this project's log), and the
@@ -153,7 +153,7 @@ messages, never the session's own, the pad named `mini:rg/develop/workpad-dev`.
 The shared server reads each remote project's token over the tunnel's ssh
 when the tunnel opens, keeps it in memory only, and follows each remote
 project with one connection however many sessions follow its pads. The
-agent replies there with the same `--page`: `workpad append`, `workpad
+agent replies there with the same `--pad`: `workpad append`, `workpad
 handled <id>`, `workpad thread <id>`, which go through the shared server with
 the remote's token and are written as the agent's. It works in a project the
 shared server serves. What the relay brings is not marked received on the
@@ -199,9 +199,9 @@ order and only what can work in that session: when the channel is set up and
 not confirmed, to confirm it (`workpad agent ping --wait`); when none can work
 (no `workpad` server in `.mcp.json` or `~/.claude.json`, or the session started
 without the flag, which it reads from the claude process when it can), how to
-get one; and `workpad listen --wait --page …` only for a session that stays
+get one; and `workpad listen --wait --pad …` only for a session that stays
 without a channel (with a confirmed channel, a pad it doesn't bring yet is taken
-on with `workpad listen --channel --page …`, which exits at once). A flag it cannot read it does not guess: the channel then counts as set
+on with `workpad listen --channel --pad …`, which exits at once). A flag it cannot read it does not guess: the channel then counts as set
 up, and the ping settles it. It is the safety
 net for a session started without the channel, and for an answer the agent
 received and then forgot. On a pad the session hears only from its

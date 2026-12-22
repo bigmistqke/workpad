@@ -70,7 +70,7 @@ npx workpad show plan           # starts the server, prints http://localhost:477
 Open the URL, then listen for the answer in another terminal:
 
 ```sh
-npx workpad listen --wait --page plan --type ship
+npx workpad listen --wait --pad plan --type ship
 # {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 

@@ -32,10 +32,10 @@ or a `listen --type` that asks for them.
 Reading answers:
 
 ```sh
-workpad listen --wait --page plan --type ship  # the next answer to that form, then exits
-workpad listen --page plan                     # streams them, never exits
-workpad listen --channel --page plan           # your session's channel brings them; exits at once
-workpad events --page plan --last 1      # what was already submitted
+workpad listen --wait --pad plan --type ship  # the next answer to that form, then exits
+workpad listen --pad plan                     # streams them, never exits
+workpad listen --channel --pad plan           # your session's channel brings them; exits at once
+workpad events --pad plan --last 1      # what was already submitted
 ```
 
 `listen` never loses an answer. An answer goes through three states: *not
@@ -55,9 +55,9 @@ comes to it once, not again; the pad's green dot lists who listens.
 wants to use the log its own way:
 
 ```sh
-workpad events --follow --page plan      # every new event as it comes, marking nothing
+workpad events --follow --pad plan      # every new event as it comes, marking nothing
 workpad handled <event id>               # the agent is done with it
-workpad append --page plan --type <t>    # write one
+workpad append --pad plan --type <t>    # write one
 ```
 
 The same pieces are a module, `@bigmistqke/workpad/log`: `read`,

@@ -426,7 +426,7 @@ quoting breaks on quotes, backticks and `$`); for a long one, build it in a
 small script file:
 
 ```sh
-workpad append --page <file> --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+workpad append --pad <file> --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
 Your reply, in **markdown**: `code`, "quotes" and $ are safe here.
 EOF
 ```
@@ -576,12 +576,12 @@ workpad agent name "logger fix"
 You are **subscribed** to (you follow) a pad you make with `workpad new`,
 one you show or check by name (`workpad show <file>`, `workpad check
 <file>`), one you `workpad set` a block on when nobody follows it, and one
-you listen on with `workpad listen --page`: a pad you write is a pad you
+you listen on with `workpad listen --pad`: a pad you write is a pad you
 follow. On a pad another agent already follows, `show` and `check` make
 you hear it from then on, not what that agent received before;
-`workpad listen --page` takes up the backlog. A served markdown file with
+`workpad listen --pad` takes up the backlog. A served markdown file with
 a form counts as a pad once opened or answered: its id is
-`-/<path>.md` (write `--page=-/<path>.md`). The pad is yours to see to (a plugin reminds
+`-/<path>.md` (write `--pad=-/<path>.md`). The pad is yours to see to (a plugin reminds
 you of what is left on it), and a plugin's channel brings you its answers,
 also those the reader gave before you followed it. `show` and `check` say
 `you follow <pad>` and what brings its answers; when they say nothing of
@@ -590,7 +590,7 @@ project's server), run the `listen` they name: the pad's dot is green
 only when an agent that follows it listens, and otherwise tells the reader
 you aren't listening. When the user hands you a pad that already exists,
 listen on it once and it is yours too (with a confirmed channel, `workpad
-listen --channel --page <file>`, which exits at once); never copy it with
+listen --channel --pad <file>`, which exits at once); never copy it with
 `workpad new`. A pad someone else writes for you needs a follower before
 its link goes to the reader (`workpad docs agents`).
 
@@ -620,11 +620,11 @@ workpad agent ping --wait
   hear come to you, received already. With no role that is every pad,
   also those made later, from the confirm on: what earlier sessions left
   waiting isn't brought to you; the confirm lists it by pad, and
-  `workpad listen --channel --page <pad>` takes one up if it is yours to
+  `workpad listen --channel --pad <pad>` takes one up if it is yours to
   pick up. With a role (`WORKPAD_ROLE` in your environment,
   or `--role`), what the config says it hears, such as a worker's job
   folder and its own pads; the confirm says what you hear (`workpad docs
-  agents`). To take on another page, `workpad listen --channel --page
+  agents`). To take on another page, `workpad listen --channel --pad
   <file>`. It exits at once; it brings the reader's answers, messages and
   comments waiting there, not what other agents said there before (it says
   how many; `workpad thread <id>` reads one). No
@@ -634,18 +634,18 @@ workpad agent ping --wait
 
 A pad of another machine's project (an ssh remote of the machine config,
 `mini: develop` on the overview) comes to your channel too: name it by the
-remote, a colon and its path there, `workpad listen --channel --page
+remote, a colon and its path there, `workpad listen --channel --pad
 mini:rg/develop/workpad-dev`, in a project the shared server serves. What
 comes there from then on arrives named so, and you answer there with the
-same `--page`: `workpad append --page mini:rg/develop/workpad-dev …`,
-`workpad handled <id> --page …`, `workpad thread <id> --page …`.
+same `--pad`: `workpad append --pad mini:rg/develop/workpad-dev …`,
+`workpad handled <id> --pad …`, `workpad thread <id> --pad …`.
 
 Answers come one line each: `plan: form scope: "Smaller" (id mwv…; …)`.
 Act on each, handle it, then end your turn; the plugin reminds you once of
 what you left.
 
-**Without a channel**, run `workpad listen --wait --page <file>` (a
-`--page` for each of your pads) in the background; it exits with what
+**Without a channel**, run `workpad listen --wait --pad <file>` (a
+`--pad` for each of your pads) in the background; it exits with what
 waits, and you run it again after each answer for as long as the pad has
 questions or chats waiting, and only then. Never watch pads by polling
 `workpad events`: it marks nothing received, so the pad tells the user

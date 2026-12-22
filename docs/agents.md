@@ -24,7 +24,7 @@ Your channel brings the answers on the pads you hear, and the turn-end
 check reminds you of what is left on them. With no role, you hear every
 pad once your channel is confirmed, from then on: what earlier sessions
 left waiting is not brought to you nor counted at your turn's end; the
-confirm lists it, by pad, with `workpad listen --channel --page <pad>`
+confirm lists it, by pad, with `workpad listen --channel --pad <pad>`
 to take one up. The same goes for a role's `'*'`; a pad or folder a role
 names is taken up, with what waits there for you: the reader's answers,
 messages and comments. What other agents said on a pad before you took it
@@ -68,7 +68,7 @@ message's markdown aren't sent).
 A pad someone else writes for you (a helper agent, a script that exits)
 must have a follower before its link goes to the reader: an answer on a
 pad nobody follows reaches nobody. Take it on yourself (`workpad listen
---channel --page <file>`), or make sure a coordinator's `workpad listen
+--channel --pad <file>`), or make sure a coordinator's `workpad listen
 --unfollowed` covers it.
 
 ## A coordinator

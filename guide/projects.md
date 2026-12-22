@@ -154,7 +154,7 @@ that server, as always.
   shared server. Events stay in each project's own `.workpad/events.ndjson`.
   A project outside every include runs its own server, as without the config.
 - **A listen without a pad covers the whole root.** `workpad listen`
-  without `--page` in a project of the root listens on every pad of each of
+  without `--pad` in a project of the root listens on every pad of each of
   the root's projects, from each project's own log, and says where each
   answer is from (`project`, its folder, and the pad's `url`). So an agent
   overseeing the others runs `workpad listen` once (it runs on) and hears

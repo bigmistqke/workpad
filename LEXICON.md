@@ -19,13 +19,13 @@ changes, change it here in the same commit.
   project's token as a cookie. What runs code (the terminal drawer, starting agents) needs it, once
   per project in each browser.
 - **Pad:** a markdown file in a project's `.workpad/pages/`, drawn live in the browser. Its id is its
-  file name without `.md`. Say pad everywhere in prose; `page` stays in commands, paths and fields
-  (`--page`, `.workpad/pages/`) until they are renamed.
+  file name without `.md`. Say pad everywhere in prose and commands (`--pad`); `page` stays in
+  paths and fields (`.workpad/pages/`, `?page=`, an event's `page`) until they are renamed.
 - **Served file:** a markdown file of the project outside `.workpad/pages/`, drawn at
   `/-/<path>.md`. Once it has been opened or answered it counts as a pad, with the id `-/<path>.md`.
   The overview lists these as a project's **documents**.
 - **Remote pad:** a pad on a remote's server, named by the remote, a colon and its path there:
-  `--page mini:rg/develop/workpad-dev`.
+  `--pad mini:rg/develop/workpad-dev`.
 - **Worktree:** a git worktree of a project uses its main checkout's project (its pads, its server,
   its log), unless its own `.workpad/` has a `pages/` folder.
 - **Block:** any piece of a pad's syntax that a plugin draws: a form, a chat, a `::task`, a
@@ -106,13 +106,13 @@ changes, change it here in the same commit.
 
 - **Follow:** a mark in the log saying a pad is this agent's to see to. It lasts until it is
   undone, whether or not the agent is running. `new`, `show`, `check`, `set` (on a pad nobody
-  follows) and `listen --page` write it. Following decides whose a pad's answers are; it delivers
+  follows) and `listen --pad` write it. Following decides whose a pad's answers are; it delivers
   nothing.
 - **Subscribed:** the wider word. An agent is subscribed to a pad when it follows it or has a role
   that hears it. `workpad status` and the overview list a pad's subscribers, in the order they came.
 - **Listen:** a process running now that takes a pad's answers as they come and marks them
   received: `workpad listen`, or the session's channel. It ends when the process ends. Listening on a
-  pad with `--page` also follows it; following doesn't start a listen.
+  pad with `--pad` also follows it; following doesn't start a listen.
 - **Channel:** a listen built into an agent program by its plugin (the Claude Code plugin), which
   pushes answers into the session as messages. A **confirmed** channel has passed `workpad agent
   ping`.
@@ -137,7 +137,7 @@ changes, change it here in the same commit.
 - **Unfollowed:** of a pad, that no live session follows: its session gone or stopped, or its channel
   never confirmed.
 - **Take up:** to make a pad yours with what waits there for you (`workpad listen --channel
-  --page`): the reader's answers, messages and comments, not what other agents said before.
+  --pad`): the reader's answers, messages and comments, not what other agents said before.
 - **Ping, pong, confirm:** the round trip that proves a channel reaches its session. `workpad agent
   ping` pushes a pong with a code, and the code, run back or seen at a turn's end, confirms it.
 - **Turn-end check:** what a plugin runs when an agent's turn ends: with something left on its
@@ -221,7 +221,7 @@ changes, change it here in the same commit.
 
 ## Words not used
 
-- **Page:** say **pad**. `page` stays in commands, paths and fields until they are renamed. It
+- **Page:** say **pad**. `page` stays in paths and fields until they are renamed. It
   means only a browser page or an HTML page.
 - **Board:** not a workpad word. Say what is meant: the **overview**, a **project**, or a **server**
   (another machine's: a **remote**).

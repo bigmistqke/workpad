@@ -83,7 +83,7 @@ import checklist from './plugins/checklist/index.ts'
 export default defineConfig({ plugins: [checklist()] })
 ```
 
-An agent can wait for a tick by asking for it: `workpad wait --page
+An agent can wait for a tick by asking for it: `workpad wait --pad
 <file> --type checklist:tick`.
 
 ## Behaviour on every pad: votes

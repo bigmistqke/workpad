@@ -22,7 +22,7 @@ git add -N .   # new files show in the diff too
 ```
 
 Get the file from `workpad new review` first, as for any pad. Then
-`workpad listen --wait --page <file>` (or your channel): it hands you the
+`workpad listen --wait --pad <file>` (or your channel): it hands you the
 line comments (`comments:new`), the messages about a file (`chat:message`,
 with the file as `chat`) and the verdict. For a comment or message, change
 the code or reply in its thread; after changing code, write the pad again

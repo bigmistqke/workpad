@@ -57,12 +57,12 @@ from the confirm on: the project outlives sessions, so what earlier ones
 left waiting (their chats, old forms) isn't brought to a new one, nor
 counted by its turn-end check. The confirm lists it instead, by pad, with
 the counts and the command that takes the pad up (`workpad listen
---channel --page <pad>`); making, showing, checking or listening on a pad
+--channel --pad <pad>`); making, showing, checking or listening on a pad
 takes it up too, and then what waits there comes. A role's `'*'` works the
 same; a pad or folder a role names brings what waits there. Nothing is
 lost: it stays on the pad, in its counts and in `workpad status`. Besides
 its role, an agent always hears what it listened on by name (`workpad
-listen --channel --page <file>`).
+listen --channel --pad <file>`).
 
 A coordinator with job agents, each in a git worktree of the project:
 
