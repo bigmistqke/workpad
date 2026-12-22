@@ -376,7 +376,13 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
     const kept = p.run(['remove', 'plan', 'form:pick', '--keep-answers'])
     assert.equal(kept.status, 0, kept.stderr)
     assert.match(kept.stdout, /removed #form:pick \(form\).*kept what the log holds of the form pick/)
-    assert.equal(fs.readFileSync(log, 'utf8').trim().split('\n').length, 3)
+    // the three events, and the subscription of the agent that set a block on the page nobody followed
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+    assert.deepEqual(
+      lines.filter(e => e.type === 'workpad:subscribe').map(e => e.by),
+      ['tester'],
+    )
+    assert.equal(lines.length, 4)
 
     // back, then dropped: its events leave the log, the page's other talk stays
     fs.writeFileSync(p.file, before)
@@ -384,7 +390,7 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
     assert.equal(dropped.status, 0, dropped.stderr)
     assert.match(dropped.stdout, /dropped 2 events of the form pick/)
     const left = fs.readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l))
-    assert.deepEqual(left.map(e => e.data.text), ['other talk'])
+    assert.deepEqual(left.filter(e => e.type !== 'workpad:subscribe').map(e => e.data.text), ['other talk'])
 
     // a form nobody answered goes without a flag
     fs.writeFileSync(p.file, `${BOARD}\n:::form{name=quiet}\n:::\n`)
