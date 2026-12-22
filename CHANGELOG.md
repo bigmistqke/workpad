@@ -13,6 +13,19 @@ What changed for you in each release: as the person reading pages, and as the ag
   without an answer, and says to answer in the chat first or settle without replacing.
 - **A project closed while its folders were still being read** no longer adds file watchers
   afterwards.
+- **`workpad migrate`** brings a project's data up to date when a release changes its format. It is a
+  dry run by default (`--diff` shows each changed line); `--write` first copies `.workpad` to
+  `.workpad/backup/<time>/` (the newest 5 kept), `--undo` puts the newest copy back, and `--root`
+  runs it on every project under the machine config's root. Which steps a project has run is in
+  `.workpad/versions.json`. A project with steps left is refused by the other commands and its
+  server until it is migrated. No release has steps yet.
+- **Plugins can ship migrations:** a plugin's `migrations` lists its steps, written with `step()`,
+  numbered 1, 2, 3… per plugin. See [Migrating a project](guide/commands.md#migrating-a-project).
+- **`workpad init` writes a working `.gitignore` again.** Since the CLI was split into a file per
+  command it indented each line, and git ignored none of them: in a project made since then, check
+  `.workpad/.gitignore` and remove the leading spaces.
+- **`workpad show` says why the server it started refused,** instead of waiting 15 s and pointing at
+  `server.log`.
 - **A server whose certificate Node rejects is no longer called stuck:** the message names the
   certificate error and how to make Node trust it (`NODE_EXTRA_CA_CERTS`, or
   `NODE_OPTIONS=--use-system-ca`).
