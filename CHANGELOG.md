@@ -30,7 +30,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   Write it as `--page=-/<path>.md` or `--page <path>.md`.
 - **`::task{id=… page=…}` shows a task list's window anywhere on a page,** live, with its chat when
   it is the page's own; `page` defaults to the block's page. A plugin's block places one with
-  `ctx.markdown`. Use it on a job's page in place of a `::::timeline` copy of the steps.
+  `ctx.task(page, id)`. Use it on a job's page in place of a `::::timeline` copy of the steps.
 - New route `GET /api/wp/followers?page=`, and `api.followers` for plugins.
 
 - A page on another machine's board (an ssh remote of the machine config) comes to a session's
@@ -124,6 +124,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 ### For contributors
 
 - A plugin can ship a `block.ts` beside its `client.ts`, built as its own browser module, `block.js`.
+- A plugin can add functions to every block's context (`Plugin.context`); a name clash fails the config.
 
 - `createHub` has a `solo` option, a project served as the whole root at `/`, and `workpad serve` makes
   that instead of `createServer`: a server of one project is no second shape, and the router's
