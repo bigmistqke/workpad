@@ -4,6 +4,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+### Agents
+
+- **Breaking for scripts and agent briefs:** the flag `--page` is now `--pad` on every command
+  (listen, append, events, status, handled, thread, agent unsubscribe), and `workpad root` is now
+  `workpad where`. `--page` and `root` are refused; there is no alias.
+
 ### For readers
 
 - **Pad is the word.** The docs, help, command messages, the pad in the browser, plugin docs and
