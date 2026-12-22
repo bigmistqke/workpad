@@ -307,3 +307,21 @@ test('the turn-end check asks the server nothing for a session that hears no pad
   assert.equal(asked, 1)
   assert.equal(channels, 1)
 })
+
+test('a task list logged with --eta holds the turn-end stale reminder until its ETA', async () => {
+  const { log, ctx } = board()
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  /** A's task list `id`, last logged `min` minutes ago, with an ETA of `eta` seconds or none. */
+  const logged = (id: string, min: number, eta: number | null) =>
+    fs.appendFileSync(
+      log,
+      JSON.stringify({ id: `u-${id}`, ts: ago(min), page: 'x', type: 'task:update', action: null, by: 'A', from: 'cli', data: { id, n: null, total: null, note: 'waiting for a review', state: 'running', eta } }) + '\n',
+    )
+  logged('review', 20, 4 * 3600)
+  assert.equal(await stopReminder(ctx, 'A'), null, '20 min into a 4 h ETA: not stale')
+  logged('quick', 20, null)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list quick on pad x is stale/, 'without one, stale after 15 min')
+  assert.doesNotMatch((await stopReminder(ctx, 'A'))!.reason, /task list review/)
+  logged('late', 5 * 60, 4 * 3600)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list late on pad x is stale/, 'past its ETA it is said')
+})
