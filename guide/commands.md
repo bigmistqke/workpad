@@ -57,6 +57,7 @@ commands answer it too.
 | `workpad serve` | run the server in the foreground; for a project of the machine config's root, or outside any project, the shared server |
 | `workpad skill [dir]` | print where the agent skill is, or link it into a skills folder |
 | `workpad paths [--write\|--read]` | the folders the shared server needs, `:` between them, for a sandbox wrapper to grant (see [Many projects, one server](projects.md#many-projects-one-server)) |
+| `workpad migrate [--diff] [--write \| --undo] [--root]` | bring the project's data up to this workpad: what the migration steps not yet run would change (see [Migrating a project](#migrating-a-project)); `--write` keeps a copy and runs them |
 
 **Selectors.** `anchors`, `get`, `set` and `remove` take, besides an anchor (`#form:logger`, `#open-questions`) or a bare name, a CSS-like selector for many blocks at once: a type alone (`form`, `chat`, `details`, `tab`, `heading`: the types `workpad anchors` prints) is every block of that type, and attribute tests narrow it: `form[parked]` (present), `[name=x]`, `[name^=start-]` (starts with), `[name$=-mr]` (ends with), `[name*=ock]` (contains); several parts must all hold, `form[name^=start-][parked]`. The attributes are those the block is written with, and `name` is the anchor's name. Nothing more: no pseudo-classes, descendants or commas; a selector that doesn't parse shows the accepted forms, and one that matches nothing exits 1. A bare word that is a block type on the pad selects that type (name a block called so by `#form:form`). Quote selectors in the shell:
 
@@ -70,3 +71,42 @@ Filters: `--pad <pad|file>` (includes pads below it), `--type <type>` (a form's 
 `listen --wait` also takes `--timeout <seconds>` (exits 2 on timeout);
 commands that act as someone take `--agent <who>` (else `WORKPAD_AGENT`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
+
+## Migrating a project
+
+When a release changes the shape of what workpad keeps (the log's events,
+the blocks and links in pads, the files in `.workpad/`), it brings a
+migration step that changes a project's data to the new shape: workpad's
+own, or a plugin's for its own data. Each owner numbers its steps 1, 2, 3…,
+and a project records in `.workpad/versions.json` the number of the last
+step it had, per owner (`{ "workpad": 1, "chat": 1 }`; none is every owner
+at 0). `workpad init` writes the newest numbers, so a new project has
+nothing to run.
+
+A newer workpad on a project with steps left refuses it, naming the
+command: every command does for workpad's own steps (`migrate`, `where`,
+`help` and `init` still run), and a project's server and `workpad check`
+for every owner's, the plugins' too. It never reads the old shape as if it
+were new.
+
+```sh
+workpad migrate            # what each step would change, counted; nothing is written
+workpad migrate --diff     # each changed line too (the log: each changed event)
+workpad migrate --write    # a copy first, then the steps, then the record
+workpad migrate --undo     # put the newest copy back
+workpad -C ../other migrate --write
+```
+
+`--write` copies `.workpad` to `.workpad/backup/<time>/` (the newest five
+kept; the copy holds the token, and its folder ignores itself in git), runs
+the steps in order on the data in memory, then writes it and the record: a
+step that throws writes nothing, and a write that fails puts the copy back.
+It refuses while a server serves the project, naming the server to stop.
+Run again, it finds nothing to do. `--root` runs on every project the
+machine config's root includes, one after another.
+
+The machine config (`~/.config/workpad/config.json`) has steps of its own,
+recorded in a `versions.json` beside it; `migrate` lists them apart and
+keeps a copy in `backup/` beside it. A project's `.workpad/config.ts` is
+code its user writes and is never rewritten: a step that needs it changed
+says what to change, and `--write` waits until it is.
