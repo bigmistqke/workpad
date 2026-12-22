@@ -15,6 +15,7 @@ import { labelHue } from './pages/board.ts'
 import { alive } from './running.ts'
 import { OLDEST_REMOTE } from './remote-relay.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const ssh = sshStandIn()
 const env = { ...ssh.env, WORKPAD_TIMERS: 'tunnelRetry=50' }
@@ -138,8 +139,8 @@ test('the overview lists them, says the board is up, and links to its pages ther
 })
 
 test("with a folder of the root as well: Servers ▾ lists the root and the remote, the ssh one's state at its row's end; a remote card's `mini:` in its remote's hue", async () => {
-  fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
+  padsFolder(path.join(root, 'box/notes'))
+  fs.writeFileSync(path.join(root, 'box/notes/.workpad/pads/todo.md'), '# Todo\n')
   config({ include: ['~/box/*'] }, { mini: { type: 'ssh', host: 'mini', localPort: port } })
   hub.rescan()
   try {

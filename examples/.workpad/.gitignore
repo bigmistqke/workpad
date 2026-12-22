@@ -1,7 +1,7 @@
 # the example pads are kept in git; what serving them makes is not
-# pages that did their job, kept with their answers by `workpad archive`
+# pads that did their job, kept with their answers by `workpad archive`
 archive/
-# events from the pages (and which ones an agent received), and the running server's port and output
+# events from the pads (and which ones an agent received), and the running server's port and output
 events.ndjson
 server.json
 server.log

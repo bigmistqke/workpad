@@ -100,7 +100,7 @@ test('status and unread across a move: the answer and the agent\'s unread messag
 function tmpProject(t: { after(fn: () => void): void }) {
   const wp = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-moves-'))
   t.after(() => fs.rmSync(wp, { recursive: true, force: true }))
-  const proj = { pagesDir: path.join(wp, 'pages'), eventsFile: path.join(wp, 'events.ndjson') }
+  const proj = { pagesDir: path.join(wp, 'pads'), eventsFile: path.join(wp, 'events.ndjson') }
   fs.mkdirSync(proj.pagesDir)
   const page = (id: string) => {
     fs.mkdirSync(path.dirname(path.join(proj.pagesDir, `${id}.md`)), { recursive: true })

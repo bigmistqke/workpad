@@ -32,6 +32,7 @@ import {
 } from './state.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
+import { padsFolder } from '../../test/fixture.ts'
 
 const T0 = Date.parse('2026-12-01T12:00:00.000Z')
 const at = (min: number) => new Date(T0 + min * MINUTE).toISOString()
@@ -283,8 +284,8 @@ test('task: one nudge per running list on one clock: overdue if past its ETA, el
 function tempProject() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-task-'))
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe probe runs.\n')
+  padsFolder(path.dirname(wp))
+  fs.writeFileSync(path.join(wp, 'pads', 'goldens.md'), '# Goldens\n\nThe probe runs.\n')
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 
@@ -332,7 +333,7 @@ const plan = (p: ReturnType<typeof tempProject>, id: string, title = 'Probe') =>
 
 test('task: the command appends an update, by the agent that runs it, and leaves the page be', async () => {
   const p = tempProject()
-  const before = fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8')
+  const before = fs.readFileSync(path.join(p.wp, 'pads', 'goldens.md'), 'utf8')
   plan(p, 'probe')
   const { out, err } = await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'])
   // its count is the ticked steps: a count given is left out
@@ -352,7 +353,7 @@ test('task: the command appends an update, by the agent that runs it, and leaves
     plan: { title: 'Probe', step: 'Capture' },
   })
   assert.match(out, /^goldens: /)
-  assert.equal(fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8'), before)
+  assert.equal(fs.readFileSync(path.join(p.wp, 'pads', 'goldens.md'), 'utf8'), before)
   await assert.rejects(runCommand(p, ['nowhere', 'probe', 'x']), /no pad nowhere/)
   await assert.rejects(runCommand(p, ['goldens', 'pro be', 'x']), /letters, digits/)
   await assert.rejects(runCommand(p, ['goldens', 'probe']), /usage/)

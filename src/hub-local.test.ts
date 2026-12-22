@@ -11,6 +11,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { IndexProject } from './define.ts'
 import { createHub } from './hub.ts'
+import { upToDate } from '../test/fixture.ts'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-hub-local-')))
 const servers: http.Server[] = []
@@ -52,7 +53,7 @@ const plan = (dir: string, title: string): IndexProject => ({
 /** A worktree's server: its index as `set` gives it, its stream told on `set`; its port recorded in its server.json. */
 async function worktree(name: string, title: string, { record = true } = {}) {
   const dir = path.join(root, 'wt', name)
-  fs.mkdirSync(path.join(dir, '.workpad'), { recursive: true })
+  upToDate(dir)
   let index = [plan(dir, title)]
   const streams = new Set<http.ServerResponse>()
   const server = http.createServer((req, res) => {

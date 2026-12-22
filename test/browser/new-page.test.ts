@@ -17,7 +17,7 @@ test(
   async t => {
     const proj = await project({ pages: { other: '# Other\n\nText.\n' } })
     t.after(() => proj.close())
-    const file = (id: string) => path.join(proj.dir, '.workpad', 'pages', `${id}.md`)
+    const file = (id: string) => path.join(proj.dir, '.workpad', 'pads', `${id}.md`)
 
     const refused = proj.run(['new', 'design/plan', '--file', '-'], { input: BAD })
     assert.equal(refused.status, 1, refused.stderr)

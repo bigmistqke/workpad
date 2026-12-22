@@ -80,7 +80,7 @@ test(
       assert.equal(first.status, 0, first.stderr)
       assert.equal(
         first.stderr,
-        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --pad .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
+        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --pad .workpad/pads/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
       )
       assert.equal(subscribed(page, 'a1'), 1)
       const status = (await (await fetch(proj.url(`api/wp/status?pad=${page}`))).json()) as { subscribers: string[] }[]

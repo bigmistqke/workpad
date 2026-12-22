@@ -114,7 +114,9 @@ one shared server serves, and that server's state folder (see Entries):
 ```
 <repo>/.workpad/
   config.ts     optional: defineConfig({ name, plugins, style, files }), only what differs
-  pages/        the project's pads, served at /<pad>
+  pads/         the project's pads, served at /<pad>
+  versions.json which migration steps the project has had (`workpad migrate`)
+  pages         a migrated project's file saying where the pads went (an older workpad stops on it)
   events.ndjson the project's events: form submits, threads, comments, and what agents received and handled
   token         the secret for what runs code (the terminal)
   server.json   the port of the project's server, its process while it runs (and its URL, with $WORKPAD_URL)
@@ -125,12 +127,12 @@ one shared server serves, and that server's state folder (see Entries):
 `workpad init` creates it. Every command works on the project of the
 current folder: the nearest folder upward with a `.workpad/` folder. In a
 linked git worktree, that is the main checkout's project when it has a
-`.workpad/`, unless the worktree's own `.workpad/` has a `pages/` folder.
+`.workpad/`, unless the worktree's own `.workpad/` has a `pads/` folder.
 A repository that commits its `config.ts` checks it out into every
 worktree, so a `.workpad/` there says nothing about wanting a project apart:
 a session started in a worktree (Claude Code's channel starts where the
 session does) found that copy and ran a server of its own, which the
-reader never had open. `pages/` is gitignored, so it is there only when
+reader never had open. `pads/` is gitignored, so it is there only when
 someone made it (`workpad init` in the worktree does): a rule read off the
 folder, the same for every command and the channel, with no setting.
 Without a config the project has the defaults: the built-in plugins and
@@ -427,7 +429,7 @@ fails to load serves no files either.
 
 Several agents can work in one project at once, and a pad and its forms
 are addressed by name only. So an agent makes a pad with `workpad new
-<name>` instead of picking a file: it creates `pages/<name>.md`, or
+<name>` instead of picking a file: it creates `pads/<name>.md`, or
 `<name>-2.md`, `<name>-3.md` and so on when that exists, with an exclusive
 create, so two agents asking at the same moment never get the same pad.
 The skill tells agents to write only pads they made and to listen with
@@ -489,7 +491,7 @@ answer comes back to the agent through the event log.
 
 ```mermaid
 flowchart LR
-  agent([agent]) -- "workpad new, add, set" --> md[".workpad/pages/*.md"]
+  agent([agent]) -- "workpad new, add, set" --> md[".workpad/pads/*.md"]
   md --> server["the project's server"]
   server -- "HTML + live channel" --> browser([the reader's browser])
   browser -- "answers, chat messages, comments" --> log[(".workpad/events.ndjson")]

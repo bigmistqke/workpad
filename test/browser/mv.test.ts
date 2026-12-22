@@ -61,8 +61,8 @@ test(
 
     const out = proj.cli('mv', 'scratch/notes', 'docs/notes')
     assert.equal(out.trim(), 'moved scratch/notes → docs/notes: 1 comment, 1 chat, 1 answer follow it')
-    assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/docs/notes.md')))
-    assert.ok(!fs.existsSync(path.join(proj.dir, '.workpad/pages/scratch/notes.md')))
+    assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/docs/notes.md')))
+    assert.ok(!fs.existsSync(path.join(proj.dir, '.workpad/pads/scratch/notes.md')))
     const after = fs.readFileSync(path.join(proj.dir, '.workpad', 'events.ndjson'), 'utf8')
     assert.ok(after.startsWith(before), 'the log only grew')
     assert.deepEqual(
@@ -143,7 +143,7 @@ test('mv: refused onto a page that is there, and for a repository file', { timeo
   const repo = proj.run(['mv', 'README.md', 'readme'])
   assert.equal(repo.status, 1)
   assert.match(repo.stderr, /-\/README\.md is a file of the repository, not a pad/)
-  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/a.md')))
+  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/a.md')))
 })
 
 test('destroy and archive after a move take everything the page had, from before the move too', { timeout: 60000 }, async t => {
@@ -176,5 +176,5 @@ test('workpad -C <folder> mv moves a page of that project, from anywhere', { tim
     encoding: 'utf8',
   })
   assert.equal(out.trim(), 'moved a → x/a: nothing was said on it yet')
-  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/x/a.md')))
+  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/x/a.md')))
 })

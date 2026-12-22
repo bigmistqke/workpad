@@ -144,7 +144,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   assert.ok(!s.title.startsWith('(!'), 'the badge is gone')
 
   // a live update: the marks stay, the new block is marked new
-  const file = `${proj.dir}/.workpad/pages/q.md`
+  const file = `${proj.dir}/.workpad/pads/q.md`
   fs.writeFileSync(
     file,
     fs.readFileSync(file, 'utf8').replace('Intro paragraph.', 'Intro paragraph.\n\nA new paragraph.'),

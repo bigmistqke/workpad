@@ -131,12 +131,12 @@ export function appendEvent(
 /**
  * The page an event is written for: `page`, unless no page is there and a page was moved away from
  * it (moves.ts): then the id it moved to, so what still names the old id reaches the page. The
- * pages are the folder beside the log (`.workpad/pages`); a repository file's id (`-/…`), the
+ * pages are the folder beside the log (`.workpad/pads`); a repository file's id (`-/…`), the
  * server's own (`_/…`) and no page (`''`) are as given.
  */
 function writtenFor(file: string, page: string): string {
   if (!page || page.startsWith('-/') || page.startsWith('_/')) return page
-  const pages = path.join(path.dirname(file), 'pages')
+  const pages = path.join(path.dirname(file), 'pads')
   return currentId(read(file).events, page, id => fs.existsSync(path.join(pages, `${id}.md`)))
 }
 

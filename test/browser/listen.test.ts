@@ -144,7 +144,7 @@ test(
       const res = await fetch(proj.url(`api/wp/listeners?pad=${page}`), { headers: { cookie: `wp-token=${token}` } })
       return ((await res.json()) as unknown[]).length > 0
     }
-    const wait = proj.spawn('listen', '--wait', '--pad', 'a', '--pad', '.workpad/pages/b.md')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'a', '--pad', '.workpad/pads/b.md')
     await until('listening on a and b', async () => ((await listening('a')) && (await listening('b'))) || null, START)
     assert.equal(await listening('c'), false, 'not on a page it was not given')
 

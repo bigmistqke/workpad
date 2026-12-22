@@ -7,7 +7,7 @@
  * send it requests.
  *
  *   /                the overview: the project's pages
- *   /<page>          a page from .workpad/pages/<page>.md
+ *   /<page>          a page from .workpad/pads/<page>.md
  *   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
  *   /_/docs          how to write pages here: markdown, and each plugin's docs
  *   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)

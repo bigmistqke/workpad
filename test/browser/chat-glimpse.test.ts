@@ -326,7 +326,7 @@ test('a press on a chat background does nothing; no scroll hint without more mes
 
 test('a chat window has no maximize button; an image window still has one', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk height=24rem}\n:::\n\n:::window[Picture]\n![a picture](pic.svg)\n:::\n' } })
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/pic.svg`, '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="#468"/></svg>')
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/pic.svg`, '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="#468"/></svg>')
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

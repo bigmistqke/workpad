@@ -13,6 +13,7 @@ import { createServer } from './server.ts'
 import { readEvents } from './events.ts'
 import { archiveFile } from './archive.ts'
 import type { WpEvent } from './define.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const ev = (id: string, ts: string, page: string, type = 'pick', data: Record<string, unknown> = { x: 'A' }) =>
   ({ id, ts, page, type, action: 'Send', data }) as WpEvent
@@ -21,15 +22,15 @@ const ev = (id: string, ts: string, page: string, type = 'pick', data: Record<st
 function board(pages: Record<string, string>, events: WpEvent[]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-gone-'))
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+  padsFolder(path.dirname(wp))
   for (const [id, text] of Object.entries(pages)) {
-    const file = path.join(wp, 'pages', `${id}.md`)
+    const file = path.join(wp, 'pads', `${id}.md`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }
   fs.writeFileSync(path.join(wp, 'events.ndjson'), events.map(e => JSON.stringify(e) + '\n').join(''))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
-  return { dir, wp, pagesDir: path.join(wp, 'pages'), eventsFile: path.join(wp, 'events.ndjson') }
+  return { dir, wp, pagesDir: path.join(wp, 'pads'), eventsFile: path.join(wp, 'events.ndjson') }
 }
 
 const archives = (wp: string) =>

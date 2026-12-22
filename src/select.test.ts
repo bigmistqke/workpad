@@ -9,6 +9,7 @@ import path from 'node:path'
 import { findBlock, getBlock, selectBlocks, setBlocks } from './set.ts'
 import { appendEvent } from './events.ts'
 import { run as workpad } from './cli.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const FORMS = `# Plan
 
@@ -56,11 +57,11 @@ const sink = () => {
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-select-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-select-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_AGENT: 'tester' }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
-  const file = path.join(dir, '.workpad', 'pages', 'plan.md')
+  const file = path.join(dir, '.workpad', 'pads', 'plan.md')
   writes.set(dir, 0)
   const run = async (args: string[], input?: string) => {
     const [stdout, stderr] = [sink(), sink()]

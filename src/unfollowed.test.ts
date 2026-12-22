@@ -11,10 +11,11 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { appendEvent, SUBSCRIBE } from './events.ts'
 import type { Unfollowed } from './listeners.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-unfollowed-'))
-fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes'), { recursive: true })
-for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${page}.md`), '# P\n')
+fs.mkdirSync(path.join(padsFolder(dir), 'notes'), { recursive: true })
+for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${page}.md`), '# P\n')
 const server = createServer(projectAt(dir)!)
 const http_ = http.createServer((req, res) => void server.handle(req, res))
 await new Promise<void>(r => http_.listen(0, '127.0.0.1', r))
@@ -116,9 +117,9 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   await new Promise(r => setTimeout(r, 200))
   assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'still taken')
   channel.abort()
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'later.md'), '# Later\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'later.md'), '# Later\n')
   await told(u, ['later', 'notes/a', 'plan'])
-  fs.rmSync(path.join(dir, '.workpad', 'pages', 'later.md'))
+  fs.rmSync(path.join(dir, '.workpad', 'pads', 'later.md'))
   await told(u, ['notes/a', 'plan'])
   u.stop()
 })

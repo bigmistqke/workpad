@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser, project, until } from './project.ts'
+import { padsFolder } from '../fixture.ts'
 
 const SKETCH = (text: string, link = '<link rel="stylesheet" href="@workpad/theme.css">') => `# Sketch
 
@@ -149,8 +150,7 @@ test(
   { timeout: 60000 },
   async t => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-sketch-')))
-    const pages = path.join(root, 'jobs', 'sketchy', '.workpad', 'pages')
-    fs.mkdirSync(pages, { recursive: true })
+    const pages = padsFolder(path.join(root, 'jobs', 'sketchy'))
     fs.writeFileSync(path.join(pages, 's.md'), SKETCH('Under a base.'))
     const machine = path.join(root, 'machine')
     fs.mkdirSync(machine)

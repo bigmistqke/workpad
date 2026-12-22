@@ -141,7 +141,7 @@ test(
     proj.cliWith(job, 'agent', 'name', 'Job')
     const made = proj.run(['new', 'q', '--file', '-'], { input: PAGE, env: job })
     assert.equal(made.status, 0, made.stderr)
-    assert.match(made.stderr, /^you follow q; nothing of yours listens on it here: `workpad listen --wait --pad \.workpad\/pages\/q\.md`/)
+    assert.match(made.stderr, /^you follow q; nothing of yours listens on it here: `workpad listen --wait --pad \.workpad\/pads\/q\.md`/)
     const other = proj.spawnWith({ WORKPAD_AGENT: '', CLAUDE_CODE_SESSION_ID: '' }, 'listen', '--pad', 'q', '--type', 'talk')
     t.after(() => void other.kill())
     await until(

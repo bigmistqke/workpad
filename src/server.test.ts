@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
 import { createServer, type ServerOptions, type WorkpadServer } from './server.ts'
 import { answersFor } from './status.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const PAGE = `# Plan
 
@@ -26,14 +27,14 @@ async function serve(
   options: ServerOptions = {},
 ): Promise<{ base: string; dir: string; server: WorkpadServer }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-server-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, '.workpad', file)), { recursive: true })
     fs.writeFileSync(path.join(dir, '.workpad', file), text)
   }
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), PAGE)
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes'))
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'notes', 'a.md'), '# A\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'q.md'), PAGE)
+  fs.mkdirSync(path.join(dir, '.workpad', 'pads', 'notes'))
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'notes', 'a.md'), '# A\n')
   const server = createServer(projectAt(dir)!, options)
   const http_ = http.createServer((req, res) => {
     void server.handle(req, res)
@@ -318,7 +319,7 @@ test('any number listen on a page, the same identity too; each is held until it 
 })
 
 test("status: a page's questions are kept until its file changes, then read again", async () => {
-  const file = path.join(dir, '.workpad', 'pages', 'kept.md')
+  const file = path.join(dir, '.workpad', 'pads', 'kept.md')
   fs.writeFileSync(file, '# Kept\n\n:::form{name=first}\n:button[Go]\n:::\n')
   const asks = async () => (await server.status('kept'))[0]!.asks
   assert.deepEqual(await asks(), ['first'])
@@ -333,7 +334,7 @@ test("status: a page's questions are kept until its file changes, then read agai
 })
 
 test("status: a page's labels are its frontmatter's, read again when its file changes", async () => {
-  const file = path.join(dir, '.workpad', 'pages', 'labelled.md')
+  const file = path.join(dir, '.workpad', 'pads', 'labelled.md')
   fs.writeFileSync(file, '---\nlabels: [design, chat]\n---\n# Labelled\n')
   const labels = async () => (await server.status('labelled'))[0]!.labels
   assert.deepEqual(await labels(), ['design', 'chat'])
@@ -359,7 +360,7 @@ test("status: a page's questions, chats and forms come from one reading of it", 
 })
 
 test("files a block or the page's markdown names beside the page get the server's address for them", async () => {
-  const pics = path.join(dir, '.workpad', 'pages', 'pics')
+  const pics = path.join(dir, '.workpad', 'pads', 'pics')
   fs.mkdirSync(pics, { recursive: true })
   fs.writeFileSync(path.join(pics, 'shot.png'), 'png')
   fs.writeFileSync(path.join(pics, 'raw.png'), 'png')
@@ -379,7 +380,7 @@ test("files a block or the page's markdown names beside the page get the server'
 test('a changed page file tells the open page', async () => {
   const watch = live(`${base}/api/wp/live?pad=q`)
   await new Promise(r => setTimeout(r, 100))
-  fs.appendFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '\nMore.\n')
+  fs.appendFileSync(path.join(dir, '.workpad', 'pads', 'q.md'), '\nMore.\n')
   await until('change', () => watch.seen.includes('change'))
   watch.stop()
 })
@@ -457,12 +458,12 @@ test('.workpad/ watched folder by folder (as on Linux), only what the server rea
   await server.config()
   await new Promise(r => setTimeout(r, 300))
   // a page folder made after the start, two deep, and a page written in it
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep'))
+  fs.mkdirSync(path.join(dir, '.workpad', 'pads', 'notes', 'deep'))
   await new Promise(r => setTimeout(r, 300))
   const deep = live(`${base}/api/wp/live?pad=notes/deep/a`)
   const q = live(`${base}/api/wp/live?pad=q`)
   await Promise.all([deep.opened, q.opened])
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep', 'a.md'), '# A\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'notes', 'deep', 'a.md'), '# A\n')
   await until('the page made in a folder made later', () => deep.seen.includes('change'))
   // the log
   fs.appendFileSync(
@@ -591,7 +592,7 @@ test("in a git repository, the documents are git's, without new ones in a hidden
 
 test('every page ends with a chat, unless it says not to or has one of that name; a repository file has none', async () => {
   const { base, dir, server } = await serve()
-  const pages = path.join(dir, '.workpad', 'pages')
+  const pages = path.join(dir, '.workpad', 'pads')
   fs.writeFileSync(path.join(pages, 'plain.md'), '# Plain\n\nText.\n')
   fs.writeFileSync(path.join(pages, 'off.md'), '---\nplugins:\n  chat: false\n---\n# Off\n')
   fs.writeFileSync(path.join(pages, 'own.md'), '# Own\n\n:::chat{name=page}\nAsk here.\n:::\n')
@@ -623,8 +624,8 @@ test('a page opened before its folder is made goes live once the folder is made 
   const watch = live(`${base}/api/wp/live?pad=later/plan`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'later'))
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'later', 'plan.md'), '# Later\n')
+  fs.mkdirSync(path.join(dir, '.workpad', 'pads', 'later'))
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'later', 'plan.md'), '# Later\n')
   await until('the change', () => watch.seen.includes('change'))
   watch.stop()
   assert.equal((await fetch(`${base}/later/plan`)).status, 200)
@@ -635,7 +636,7 @@ test('a folder in the pages linked in from outside the project holds no page: no
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-outside-'))
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A\n')
-  fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
+  fs.symlinkSync(outside, path.join(dir, '.workpad', 'pads', 'linked'))
   assert.equal((await fetch(`${base}/linked/a`)).status, 404)
   assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404, 'nor a page in a folder made there later')
   const watch = live(`${base}/api/wp/live?pad=linked/a`)
@@ -655,7 +656,7 @@ test('a pages folder that is itself a link to outside the project serves no page
   const { base, dir } = await serve()
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-outside-'))
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
-  const pages = path.join(dir, '.workpad', 'pages')
+  const pages = path.join(dir, '.workpad', 'pads')
   fs.cpSync(pages, outside, { recursive: true })
   fs.rmSync(pages, { recursive: true })
   fs.symlinkSync(outside, pages)
@@ -838,7 +839,7 @@ test('a config that fails to load keeps the live channel, so its tabs hear the f
   const watch = live(`${base}/api/wp/live?pad=q`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'q.md'), '# Changed\n')
   await until('the change', () => watch.seen.includes('change'))
   watch.stop()
 })
@@ -865,7 +866,7 @@ test("a plugin's route hears what the server hears (ctx.onChange), and its tabs 
     body: JSON.stringify({ pad: 'q', to: 'Q' }),
   })
   assert.deepEqual(await scrolled.json(), { tabs: 1 }, 'the route follows q: one tab shows it')
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'q.md'), '# Changed\n')
   const changes = (await heard) as { type: string; pad?: string; pads?: string[] }[]
   assert.ok(changes.some(c => c.type === 'events' && c.pads?.includes('q')), 'the scroll, an event of q')
   assert.ok(changes.some(c => c.type === 'change' && c.pad === 'q'), 'q changed')
@@ -931,7 +932,7 @@ test('a plugin naming a file outside its public folder is a config error, shown 
 test('the built-in plugins bring their blocks without any config', async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
-    path.join(dir, '.workpad', 'pages', 'blocks.md'),
+    path.join(dir, '.workpad', 'pads', 'blocks.md'),
     '> [!TIP] Hi\n> There.\n\n:::chat{name=talk}\n:::\n',
   )
   const page = await (await fetch(`${base}/blocks`)).text()
@@ -942,7 +943,7 @@ test('the built-in plugins bring their blocks without any config', async () => {
 test('a form has its chat under it, unless it says chat=false', async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
-    path.join(dir, '.workpad', 'pages', 'f.md'),
+    path.join(dir, '.workpad', 'pads', 'f.md'),
     ':::form{name=ask}\n:radio[A]{name=x}\n:::\n\n:::form{name=go chat=false}\n:button[Start it]\n:::\n',
   )
   const page = await (await fetch(`${base}/f`)).text()
@@ -955,7 +956,7 @@ test('a form has its chat under it, unless it says chat=false', async () => {
 test("alerts: a quote that starts with its type, GitHub's and Obsidian's; another type, or none, a quote", async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
-    path.join(dir, '.workpad', 'pages', 'alerts.md'),
+    path.join(dir, '.workpad', 'pads', 'alerts.md'),
     [
       '> [!WARNING] Heads *up*',
       '> Solid 2 is a release candidate.',
@@ -998,7 +999,7 @@ test("alerts: a quote that starts with its type, GitHub's and Obsidian's; anothe
 
 test("what is wrong on a page is told above it: a block nobody brings, an input outside its form, an attribute not read, a missing anchor; a right page, nothing", async () => {
   const { base, dir } = await serve()
-  const write = (name: string, text: string) => fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
+  const write = (name: string, text: string) => fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${name}.md`), text)
   write(
     'wrong',
     [
@@ -1076,7 +1077,7 @@ test('a page that is not there: a styled page saying so, the path in it as writt
 test('code fences show their text: ```text is code, not a text field, and a diff without hunks shows every line', async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
-    path.join(dir, '.workpad', 'pages', 'code.md'),
+    path.join(dir, '.workpad', 'pads', 'code.md'),
     '# Code\n\n```text\nError: it failed\n```\n\n```diff\n function f() {\n-  return 1\n+  return 2\n }\n```\n\nAfter.\n',
   )
   // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
@@ -1207,7 +1208,7 @@ test("status: the forms in the agent's messages are the page's questions, in a c
         }),
       ].join('\n') + '\n',
   })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'talks.md'), '# Talks\n\n:::chat{name=talk}\n:::\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'talks.md'), '# Talks\n\n:::chat{name=talk}\n:::\n')
   const [p] = await server.status('talks')
   assert.deepEqual(p!.asks, ['talk/way', 'talk/1'], 'not the one in a chat no longer on the page')
   assert.deepEqual(p!.open, ['talk/1'], 'one answered, one open')
@@ -1215,7 +1216,7 @@ test("status: the forms in the agent's messages are the page's questions, in a c
 
 test("a form named with a slash on the page is refused: those are a chat message's", async () => {
   const { base, dir } = await serve()
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'slash.md'), ':::form{name=a/b}\n:::\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'slash.md'), ':::form{name=a/b}\n:::\n')
   const page = await (await fetch(`${base}/slash`)).text()
   assert.match(page, /form name &quot;a\/b&quot; has a slash/)
 })
@@ -1224,7 +1225,7 @@ test("#n and !n link to the issues and merge requests of the project's GitLab re
   const { base, dir } = await serve()
   execFileSync('git', ['init', '-q'], { cwd: dir })
   execFileSync('git', ['remote', 'add', 'origin', 'git@gitlab.example.com:team/app.git'], { cwd: dir })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'refs.md'), 'Closes #7 via !8; `#9` stays.\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'refs.md'), 'Closes #7 via !8; `#9` stays.\n')
   const page = await (await fetch(`${base}/refs`)).text()
   assert.match(page, /<a href="https:\/\/gitlab.example.com\/team\/app\/-\/issues\/7"[^>]*>#7<\/a>/)
   assert.match(page, /<a href="https:\/\/gitlab.example.com\/team\/app\/-\/merge_requests\/8"[^>]*>!8<\/a>/)
@@ -1233,7 +1234,7 @@ test("#n and !n link to the issues and merge requests of the project's GitLab re
 
 test('an iframe shows an HTML file next to the pages, as it is; a script src is refused', async () => {
   const { base, dir } = await serve()
-  const pages = path.join(dir, '.workpad', 'pages')
+  const pages = path.join(dir, '.workpad', 'pads')
   fs.writeFileSync(path.join(pages, 'demo.html'), '<!doctype html><p id="inside">inside</p>')
   fs.writeFileSync(
     path.join(pages, 'f.md'),
@@ -1254,7 +1255,7 @@ test("a config plugin with a built-in's name replaces it; a plugin's style is on
     'config.ts': `export default { plugins: [{ name: 'details', style: 'every.css', blocks: { details: { html: () => '<p class="mine">mine</p>' } } }] }\n`,
     'public/every.css': 'p { color: red }\n',
   })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'c.md'), ':::details[Why]\nThere.\n:::\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'c.md'), ':::details[Why]\nThere.\n:::\n')
   const page = await (await fetch(`${base}/c`)).text()
   assert.match(page, /class="mine"/)
   // in the content: the page's own folded "no longer on this page" after it is the core's
@@ -1266,7 +1267,7 @@ test('two plugins bringing the same block is a config error, shown on the page',
   const { base, dir } = await serve({
     'config.ts': `export default { plugins: [{ name: 'other', blocks: { grid: { html: () => '' } } }] }\n`,
   })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'g.md'), '# G\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'g.md'), '# G\n')
   assert.match(await (await fetch(`${base}/g`)).text(), /block &quot;grid&quot; comes from two plugins: grid and other/)
 })
 
@@ -1285,7 +1286,7 @@ test("a plugin's event types must be named after it", async () => {
   const { base, dir } = await serve({
     'config.ts': `export default { plugins: [{ name: 'votes', events: { 'up': {} } }] }\n`,
   })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'v.md'), '# V\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'v.md'), '# V\n')
   assert.match(
     await (await fetch(`${base}/v`)).text(),
     /event type &quot;up&quot; must be named after it: votes:&lt;what&gt;/,
@@ -1301,7 +1302,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
       '] }',
       '',
     ].join('\n'),
-    'pages/c.md': [
+    'pads/c.md': [
       '# Composed',
       '',
       '::image{src="shot.png" compose=inner,outer title="the title"}',
@@ -1343,7 +1344,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
   )
 
   // a build that skips a plugin leaves its composing out, quietly
-  const result = await server.build({ pads: ['.workpad/pages/c.md'], out: 'site', skip: ['outer'] })
+  const result = await server.build({ pads: ['.workpad/pads/c.md'], out: 'site', skip: ['outer'] })
   const built = fs.readFileSync(result.pages[0]!.to, 'utf8')
   assert.doesNotMatch(built, /class="outer"/)
   assert.doesNotMatch(built, /no plugin named "outer"/)
@@ -1368,8 +1369,8 @@ test("a project's own overview is a board of its pages, its rows without the pro
 test("the overview's unread pill links the first unread message's own anchor: a chat's message, one in a comment's thread", async () => {
   const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
   const { base } = await serve({
-    'pages/r.md': '# R\n\n:::chat{name=talk}\n:::\n',
-    'pages/s.md': '# S\n\nA passage to talk about.\n',
+    'pads/r.md': '# R\n\n:::chat{name=talk}\n:::\n',
+    'pads/s.md': '# S\n\nA passage to talk about.\n',
     'events.ndjson':
       line({ id: 'm1', ts: '2026-01-01T00:00:00Z', page: 'r', type: 'chat:message', data: { chat: 'talk', text: 'hi' }, from: 'cli' }) +
       line({ id: 'c1', ts: '2026-01-01T00:00:01Z', page: 's', type: 'comments:new', data: { quote: 'passage', text: 'why?' } }) +
@@ -1386,7 +1387,7 @@ test("the overview's unread pill links the first unread message's own anchor: a 
 
 test('a project without pages keeps the plain overview', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-server-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const server = createServer(projectAt(dir)!)
   const http_ = http.createServer((req, res) => void server.handle(req, res))
   await new Promise<void>(r => http_.listen(0, '127.0.0.1', r))
@@ -1412,7 +1413,7 @@ test('a change made just as the server adds a watch is not lost', async () => {
     // started as `workpad serve` starts it: its config loaded, so the project's files are watched
     await server.config()
     fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), "export default { roles: { w: { hears: 'jobs/*' } } }\n")
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'p.md'), '# P\n')
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'p.md'), '# P\n')
     await notices('p')
     await until(`server ${round}: the config changed`, async () =>
       (await notices('notes/a')).some(n => n.includes("'*' stands alone")),
@@ -1434,7 +1435,7 @@ test('an event on a page id with `..` is refused (400), and the log keeps nothin
 })
 
 test("a sketch's document is served at its own address, sandboxed by its own policy, with no token", async () => {
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'sketched.md'), '# Sketched\n\n:::iframe\n<script>document.title = "x"</script>\n:::\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'sketched.md'), '# Sketched\n\n:::iframe\n<script>document.title = "x"</script>\n:::\n')
   const html = (await (await fetch(`${base}/api/wp/render?pad=sketched`)).json()).html as string
   const src = /<iframe src="(\/_\/sandbox\/[0-9a-f]+\.html)" sandbox="allow-scripts allow-popups allow-forms"/.exec(html)?.[1]
   assert.ok(src, html)
@@ -1447,7 +1448,7 @@ test("a sketch's document is served at its own address, sandboxed by its own pol
 })
 
 test('a page, a missing one and the overview are sent with a policy: scripts only from the server, its theme script by hash', async () => {
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'policed.md'), '# Policed\n\nText.\n')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'policed.md'), '# Policed\n\nText.\n')
   for (const at of ['/policed', '/nothing-here', '/']) {
     const res = await fetch(`${base}${at}`)
     const policy = res.headers.get('content-security-policy') ?? ''

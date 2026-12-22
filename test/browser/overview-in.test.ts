@@ -12,11 +12,13 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser } from './project.ts'
+import { upToDate } from '../fixture.ts'
 
 test('overview in: a name narrows the overview, shown as a token that × and Backspace take off', { timeout: 60000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-in-')))
   const page = (rel: string, name: string, text: string) => {
-    const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+    const file = path.join(root, rel, '.workpad', 'pads', `${name}.md`)
+    upToDate(path.join(root, rel))
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }

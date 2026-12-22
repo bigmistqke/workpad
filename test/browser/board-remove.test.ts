@@ -10,11 +10,11 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser } from './project.ts'
+import { padsFolder } from '../fixture.ts'
 
 test('overview: the card\'s context menu opens a confirmation for Archive or Delete, listing what still waits, Cancel and Esc close, the card goes', { timeout: 60000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-board-remove-')))
-  const pages = path.join(root, 'jobs/asks/.workpad/pages')
-  fs.mkdirSync(pages, { recursive: true })
+  const pages = padsFolder(path.join(root, 'jobs/asks'))
   fs.writeFileSync(path.join(pages, 'old.md'), '# Old plan\n')
   fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
   fs.writeFileSync(path.join(pages, 'stays.md'), '# Stays\n')

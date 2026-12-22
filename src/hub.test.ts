@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub, shutdownTokenFile } from './hub.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
@@ -16,9 +17,9 @@ after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function project(rel: string, pages: Record<string, string> = { plan: PAGE }) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${name}.md`), text)
   return dir
 }
 

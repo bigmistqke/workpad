@@ -137,10 +137,10 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         deps.onChange?.()
         return deps.logChanged()
       }
-      // the pages folder, a page in it or a folder of pages: made, changed or removed
-      if (inner === 'pages' || inner.startsWith('pages/')) gone.changed(inner.slice('pages/'.length))
-      if (inner.startsWith('pages/')) {
-        if (inner.endsWith('.md')) deps.pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))
+      // the pads folder, a pad in it or a folder of pads: made, changed or removed
+      if (inner === 'pads' || inner.startsWith('pads/')) gone.changed(inner.slice('pads/'.length))
+      if (inner.startsWith('pads/')) {
+        if (inner.endsWith('.md')) deps.pageChanged(inner.slice('pads/'.length).replace(/\.md$/, ''))
         else deps.servedFileChanged(path.join(project.dir, f))
         return
       }
@@ -240,8 +240,8 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         return false
       }
     }
-    // a folder in .workpad/ the server reads: the pages folder and those below it, the config's own
-    const read = (rel: string) => rel === '.workpad/pages' || rel.startsWith('.workpad/pages/') || SOURCES.includes(rel)
+    // a folder in .workpad/ the server reads: the pads folder and those below it, the config's own
+    const read = (rel: string) => rel === '.workpad/pads' || rel.startsWith('.workpad/pads/') || SOURCES.includes(rel)
     // a folder in the project folder (`src`, `src/lib` by folder): watched, if it can hold something shown
     const watchFolder = (rel: string) => {
       if (round !== watchRound || projectWatchers.has(rel)) return
@@ -287,7 +287,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
       if (!wp) continue
       for (let dir = path.dirname(file); dir !== wp && within(dir, wp); dir = path.dirname(dir)) {
         const rel = ['.workpad', ...path.relative(wp, dir).split(path.sep)].join('/')
-        if (rel !== '.workpad/pages' && !rel.startsWith('.workpad/pages/')) out.add(rel)
+        if (rel !== '.workpad/pads' && !rel.startsWith('.workpad/pads/')) out.add(rel)
       }
     }
     return [...out].toSorted()
@@ -348,7 +348,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         if (seen.has(name) !== now.has(name)) fileChanged(relPath(path.join(folder, name)))
     }
     // a page with events whose file went before the watch was there: looked for, as a change would
-    gone.changed('.workpad/pages')
+    gone.changed('.workpad/pads')
   }
   catchUps.add(catchUp)
 

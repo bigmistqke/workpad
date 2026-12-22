@@ -39,7 +39,7 @@ ${BLOCK(700)}
 
 test('iframe: as tall as what it shows; max-height caps it; a height is fixed; a box decides', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { f: PAGE } })
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/page.html`, `<!doctype html><body style="margin:0">${BLOCK(550)}</body>`)
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/page.html`, `<!doctype html><body style="margin:0">${BLOCK(550)}</body>`)
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { browser, project, until, type Project } from './project.ts'
 
 const EXAMPLES = fileURLToPath(new URL('../../examples/', import.meta.url))
-const PAGES = path.join(EXAMPLES, '.workpad', 'pages')
+const PAGES = path.join(EXAMPLES, '.workpad', 'pads')
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const pads = fs
   .readdirSync(PAGES)
@@ -21,7 +21,7 @@ const pads = fs
 /** A project with the examples' config and pages (their folders too), its server running. */
 async function examples(): Promise<Project> {
   const proj = await project({ config: fs.readFileSync(path.join(EXAMPLES, '.workpad', 'config.ts'), 'utf8') })
-  fs.cpSync(PAGES, path.join(proj.dir, '.workpad', 'pages'), { recursive: true })
+  fs.cpSync(PAGES, path.join(proj.dir, '.workpad', 'pads'), { recursive: true })
   return proj
 }
 

@@ -82,11 +82,11 @@ them are in one project.
 **A git worktree uses its main checkout's project.** Commands and a channel
 started in a linked git worktree (`git worktree add`) use the main
 checkout's project when that has a `.workpad/`: its pads, its log, its
-server. A `.workpad/` in the worktree without a `pages/` folder of its own
+server. A `.workpad/` in the worktree without a `pads/` folder of its own
 is only the config git checked out. A worktree that should have a project of
-its own gets one with `workpad init` there, which makes that `pages/`
+its own gets one with `workpad init` there, which makes that `pads/`
 folder; write pads where `workpad new` and `workpad where` say, never into
-a worktree's `.workpad/pages/` by hand.
+a worktree's `.workpad/pads/` by hand.
 
 A command of the project's own is a plugin's: a plugin in
 `.workpad/plugins/` with `commands` (see
@@ -224,6 +224,6 @@ watches; `WORKPAD_WATCH=folders` does the same elsewhere.
 Only what is inside the project is served. A symlink in it that leads
 outside the project, or to `.workpad/token`, serves nothing under `-/` and
 isn't listed. The pads come only from inside the project too: a pads
-folder (`.workpad/pages`, or a folder in it) that links to elsewhere holds
+folder (`.workpad/pads`, or a folder in it) that links to elsewhere holds
 no pads. Keep it in the project, or mount it there instead of linking it.
 A pad name with `..` in it is refused.

@@ -6,13 +6,14 @@ import { hostRun } from '../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { padsFolder } from '../test/fixture.ts'
 
 
 /** A project in a temporary folder, and the command line run in it. */
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-append-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-append-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_AGENT: 'tester' }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
@@ -35,7 +36,7 @@ function project() {
     const events = fs.readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8').trim().split('\n')
     return events.map(l => JSON.parse(l)).find(e => e.id === id)
   }
-  return { dir, run, close, logged, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
+  return { dir, run, close, logged, file: path.join(dir, '.workpad', 'pads', 'plan.md') }
 }
 
 test("workpad append: the data from a file or stdin, a chat reply's text from a file", () => {
@@ -311,7 +312,7 @@ test('--page and `workpad root` are gone: --pad and `workpad where` in their pla
 
     const where = p.run(['where'])
     assert.equal(where.status, 0, where.stderr)
-    assert.equal(where.stdout.trim(), path.join(p.dir, '.workpad', 'pages'))
+    assert.equal(where.stdout.trim(), path.join(p.dir, '.workpad', 'pads'))
     assert.notEqual(p.run(['root']).status, 0)
   } finally {
     p.close()

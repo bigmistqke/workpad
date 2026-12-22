@@ -76,7 +76,7 @@ test('no role: once its channel is confirmed, an agent hears every page, also on
   assert.match(said, /You hear every pad, also those made later: 1 pad now: before\./)
   // a page another agent makes later, and one written straight to disk
   proj.run(['new', 'later'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
-  fs.writeFileSync(path.join(proj.dir, '.workpad', 'pages', 'later.md'), FORM)
+  fs.writeFileSync(path.join(proj.dir, '.workpad', 'pads', 'later.md'), FORM)
   page(proj, 'deep/later')
   answer(proj.dir, 'later', 'a1')
   answer(proj.dir, 'deep/later', 'a2')
@@ -205,10 +205,10 @@ test('a git worktree of the project uses its board: its commands and its channel
   const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8' })
 
   const root = run(path.join(wt, 'src'), 'where')
-  assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages')))
+  assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pads')))
   const made = run(wt, 'new', 'jobs/42/plan')
   assert.equal(made.status, 0, made.stderr)
-  assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages', 'jobs', '42', 'plan.md')))
+  assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pads', 'jobs', '42', 'plan.md')))
   const shown = run(wt, 'show', 'jobs/42/plan')
   assert.equal(shown.stdout.trim(), proj.url('jobs/42/plan'), shown.stderr)
   assert.ok(!fs.existsSync(path.join(wt, '.workpad', 'server.json')), 'no server of its own')
@@ -226,7 +226,7 @@ test('a git worktree of the project uses its board: its commands and its channel
   // `workpad init` there gives it a board of its own
   const init = run(wt, 'init')
   assert.match(init.stdout, /a project of its own now/)
-  assert.equal(fs.realpathSync(run(wt, 'where').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
+  assert.equal(fs.realpathSync(run(wt, 'where').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pads'))
 })
 
 /** The channel, started in `cwd`, past the handshake. */

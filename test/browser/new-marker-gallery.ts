@@ -9,7 +9,7 @@
 // A run is `page:<seed>[:<width>][:light|dark]` or `board:<seed>[:<width>][:light|dark][:state|project]`;
 // width and columns default to what the fuzz test picks from the seed. Without runs, a varied set.
 // It writes <out>/fuzz-markers.md and its files in <out>/fuzz-markers/ (emptied first); --out
-// defaults to this checkout's .workpad/pages/review. Needs ffmpeg for the videos.
+// defaults to this checkout's .workpad/pads/review. Needs ffmpeg for the videos.
 //
 // The marks are kept from fading for the picture: the page is told its tab is hidden while an
 // update comes in (nothing counts as seen), and shown again before the next, so the marks of one
@@ -35,7 +35,7 @@ const flag = (name: string, fallback: string) => {
   const [, value] = args.splice(i, 2)
   return value
 }
-const OUT = path.resolve(flag('--out', path.join(ROOT, '.workpad', 'pages', 'review')))
+const OUT = path.resolve(flag('--out', path.join(ROOT, '.workpad', 'pads', 'review')))
 const STEPS = Number(flag('--steps', '10'))
 /** the steps of a run shown open; the rest folded */
 const OPEN = Number(flag('--open', '4'))

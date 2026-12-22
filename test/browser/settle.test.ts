@@ -109,7 +109,7 @@ test('settle --replace-with keeps a form chat that talked where the form was; ch
     await b.close()
     await proj.close()
   })
-  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  const file = path.join(proj.dir, '.workpad', 'pads', 'p.md')
   const say = (chat: string) =>
     proj.run(['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-'], {
       input: 'Pino?\n',
@@ -203,7 +203,7 @@ test('settle --replace-with refuses a form the reader answered: it stays, its an
     await b.close()
     await proj.close()
   })
-  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  const file = path.join(proj.dir, '.workpad', 'pads', 'p.md')
   // the reader answers logger in the page
   await page.goto(proj.url('p'))
   await page.waitForSelector('form[name=logger][data-wp-open]', { state: 'attached' })
@@ -225,7 +225,7 @@ test('settle --replace-with refuses a form the reader answered: it stays, its an
 test('settle --replace-with refuses while the form chat waits for an answer; once answered, or settled without replacing, it works', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\nAfter.\n` } })
   t.after(() => proj.close())
-  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  const file = path.join(proj.dir, '.workpad', 'pads', 'p.md')
   // the reader's message: not from the command line
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),

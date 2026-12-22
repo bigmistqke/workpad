@@ -470,7 +470,7 @@ async function makeProject({
     fs.writeFileSync(path.join(dir, file), text, { mode: 0o755 })
   }
   const page = (name: string, source: string) => {
-    const file = path.join(dir, '.workpad', 'pages', `${name}.md`)
+    const file = path.join(dir, '.workpad', 'pads', `${name}.md`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, source)
     return file

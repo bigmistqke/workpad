@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
 import { createHub } from './hub.ts'
 import type { IndexProject } from './define.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-hub-single-')))
 const closers: (() => void)[] = []
@@ -30,8 +31,8 @@ async function listen(handle: http.RequestListener): Promise<number> {
 
 // the project, served on its own as `workpad serve` does, its port recorded in its server.json
 const dir = path.join(root, 'wt', 'solo')
-fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
+padsFolder(dir)
+fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
 const project = projectAt(dir)!
 const solo = createHub({ solo: project })
 await solo.ready()

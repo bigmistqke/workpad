@@ -23,6 +23,7 @@ import {
 } from './set.ts'
 import { appendEvent } from './events.ts'
 import type { WpEvent } from './define.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 
 const PAGE = `# Plan
@@ -126,7 +127,7 @@ test('a chat by name; a missing name lists what the page has', () => {
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-set-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-set-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_AGENT: 'tester' }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
@@ -138,7 +139,7 @@ function project() {
     fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(home, { recursive: true, force: true })
   }
-  return { dir, run, close, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
+  return { dir, run, close, file: path.join(dir, '.workpad', 'pads', 'plan.md') }
 }
 
 test('workpad set: a form, a section and a chat replaced from a file or stdin; a missing name exits 1', async () => {
@@ -154,7 +155,7 @@ test('workpad set: a form, a section and a chat replaced from a file or stdin; a
     assert.equal(fs.readFileSync(p.file, 'utf8'), afterForm)
 
     const chat = p.run(
-      ['set', '.workpad/pages/plan.md', '#chat:notes', '--file', '-'],
+      ['set', '.workpad/pads/plan.md', '#chat:notes', '--file', '-'],
       ':::chat{name=notes}\nOn.\n:::\n',
     )
     assert.equal(chat.status, 0, chat.stderr)
@@ -404,8 +405,8 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
 test("workpad append --pad: a page's path from the pages folder is that page; a page with no file is refused", async () => {
   const p = project()
   try {
-    fs.mkdirSync(path.join(p.dir, '.workpad', 'pages', 'design'))
-    fs.writeFileSync(path.join(p.dir, '.workpad', 'pages', 'design', 'docking.md'), '# Docking\n')
+    fs.mkdirSync(path.join(p.dir, '.workpad', 'pads', 'design'))
+    fs.writeFileSync(path.join(p.dir, '.workpad', 'pads', 'design', 'docking.md'), '# Docking\n')
     const data = ['--type', 'chat:message', '--data', '{"chat":"page","text":"hi"}']
     const ok = p.run(['append', '--pad', 'design/docking.md', ...data])
     assert.equal(ok.status, 0, ok.stderr)

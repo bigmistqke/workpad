@@ -50,9 +50,9 @@ WORKPAD_ROLE=worker WORKPAD_SET="job=42" claude …   # in the job's worktree
 ```
 
 A session in a git worktree of the project uses the main checkout's project
-(its pads, its server), unless the worktree's `.workpad/` has a `pages/`
+(its pads, its server), unless the worktree's `.workpad/` has a `pads/`
 folder of its own (`workpad init` there makes one). So write pads where
-`workpad new` says, not into the worktree's `.workpad/pages/`.
+`workpad new` says, not into the worktree's `.workpad/pads/`.
 
 An agent started elsewhere that should work on this project gets
 `WORKPAD_PROJECT=<the project's folder>` in its environment: its commands,

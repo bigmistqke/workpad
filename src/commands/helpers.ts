@@ -77,7 +77,7 @@ export async function keepImages(proj: Project, data: Record<string, unknown>) {
   data.text = keepLocalImages(data.text, { cwd: process.cwd(), wp: proj.wp, base })
 }
 
-/** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pages/plan.md`. */
+/** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pads/plan.md`. */
 export function fileOf(proj: Project, target: string): string {
   const id = pageId(proj, target)
   if (!id) throw new Error(`no pad ${target}`)

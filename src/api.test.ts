@@ -13,6 +13,7 @@ import { createServer } from './server.ts'
 import { createHub } from './hub.ts'
 import { appendEvent } from './events.ts'
 import { connect, WorkpadError, type FormInfo, type LiveEvent } from './api.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const PLAN = `# Plan
 
@@ -36,9 +37,9 @@ after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function makeProject(rel: string, pages: Record<string, string>) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${name}.md`), text)
   return dir
 }
 
@@ -181,7 +182,7 @@ test('POST /api/wp/pad: writes a page (the token needed), a page made subscribed
   const made = await post('/api/wp/pad', { pad: 'notes/new', markdown: '# New\n', agent: 'writer' })
   assert.deepEqual(made.body, {
     pad: 'notes/new',
-    file: path.join(dir, '.workpad/pages/notes/new.md'),
+    file: path.join(dir, '.workpad/pads/notes/new.md'),
     url: '/notes/new',
     created: true,
   })
@@ -202,18 +203,18 @@ test('POST /api/wp/pad: writes a page (the token needed), a page made subscribed
   // ?pad= narrows the list; the old ?page= is not read
   assert.deepEqual(((await get('/api/wp/pads?pad=plan')).body as { pad: string }[]).map(p => p.pad), ['plan'])
   assert.equal((await get('/api/wp/pads?page=plan')).body.length, 2)
-  fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
+  fs.rmSync(path.join(dir, '.workpad/pads/notes'), { recursive: true })
 })
 
 test("the old names answer nothing: /api/wp/page and /api/wp/pages are gone", async () => {
   assert.equal((await fetch(`${base}/api/wp/pages`)).status, 404)
   assert.equal((await fetch(`${base}/api/wp/page?pad=plan`)).status, 404)
   assert.equal((await post('/api/wp/page', { page: 'old', markdown: '# Old\n' })).status, 404)
-  assert.ok(!fs.existsSync(path.join(dir, '.workpad/pages/old.md')))
+  assert.ok(!fs.existsSync(path.join(dir, '.workpad/pads/old.md')))
 })
 
 test('POST /api/wp/archive and /destroy: the token needed, archived kept in archive/, destroyed gone with its events', async () => {
-  const pages = path.join(dir, '.workpad/pages')
+  const pages = path.join(dir, '.workpad/pads')
   fs.writeFileSync(path.join(pages, 'old.md'), '# Old\n\n:::form{name=why}\n:text[Why]{name=why}\n:::\n')
   fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
   appendEvent(log, { page: 'old', type: 'why', data: { why: 'kept' } })

@@ -15,6 +15,7 @@ import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
 import { becomes, browser, onTheClock, project, still, until } from './project.ts'
+import { upToDate } from '../fixture.ts'
 
 const SHOTS = process.env.TASK_SHOTS
 const shot = async (page: Page, name: string, selector?: string) => {
@@ -310,7 +311,8 @@ test(
   async t => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-task-board-')))
     const pageFile = (rel: string, name: string, text: string, hoursAgo: number) => {
-      const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+      const file = path.join(root, rel, '.workpad', 'pads', `${name}.md`)
+      upToDate(path.join(root, rel))
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, text)
       const when = new Date(Date.now() - hoursAgo * 3_600_000)

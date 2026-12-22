@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { VERSION } from './package.ts'
 import { hostRun } from '../test/host-run.ts'
 import { stopChildren, stopProcess } from '../test/servers.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
@@ -61,8 +62,8 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   const dirs: string[] = []
   const make = (rel: string) => {
     const dir = path.join(root, rel)
-    fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), PAGE)
+    padsFolder(dir)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), PAGE)
     dirs.push(dir)
     return dir
   }

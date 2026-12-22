@@ -22,6 +22,7 @@ import {
   windowOf,
   type Tick,
 } from './tasks.ts'
+import { padsFolder } from '../../test/fixture.ts'
 
 const PLAN_TEXT = `# Faster tests
 
@@ -184,8 +185,8 @@ test('tasks: a plan as JSON is {title, description?, steps: string[]}', () => {
 function tempProject() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-tasks-'))
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe tests run.\n')
+  padsFolder(path.dirname(wp))
+  fs.writeFileSync(path.join(wp, 'pads', 'goldens.md'), '# Goldens\n\nThe tests run.\n')
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 

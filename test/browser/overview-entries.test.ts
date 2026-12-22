@@ -18,6 +18,7 @@ import { OLDEST_REMOTE } from '../../src/remote-relay.ts'
 import type { IndexProject } from '../../src/define.ts'
 import { freePort, sshStandIn } from '../ssh-stand-in.ts'
 import { becomes, browser } from './project.ts'
+import { upToDate } from '../fixture.ts'
 
 /** The other machine's project, as its server's index gives it: a page, and a chat on it. */
 const remoteProject = (): IndexProject => ({
@@ -53,7 +54,8 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
   const ssh = sshStandIn()
   const page = (rel: string, name: string, text: string) => {
-    const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+    const file = path.join(root, rel, '.workpad', 'pads', `${name}.md`)
+    upToDate(path.join(root, rel))
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }

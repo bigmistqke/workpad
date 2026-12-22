@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -55,7 +56,7 @@ test('workpad --version loads no markdown, renderer or server', () => {
 test("a Claude Code hook loads the project's config and plugins, and no markdown, renderer or server", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-light-'))
   try {
-    fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+    padsFolder(dir)
     fs.writeFileSync(
       path.join(dir, '.workpad', 'config.ts'),
       `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`,

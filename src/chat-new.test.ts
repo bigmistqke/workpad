@@ -11,6 +11,7 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { chatNew, readEvents, rewrite } from './events.ts'
 import { CHAT_NEW, chatSources } from './chat-new.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const births = (file: string) =>
   readEvents(file)
@@ -48,8 +49,8 @@ test("chatSources: each chat's source, by its first chat:new", () => {
 
 test("the server writes a chat:new for each chat a page's markdown draws, once, even for renders at once", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-chat-new-server-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  const page = path.join(dir, '.workpad', 'pages', 'q.md')
+  padsFolder(dir)
+  const page = path.join(dir, '.workpad', 'pads', 'q.md')
   fs.writeFileSync(page, '# Q\n\n::chat{name=notes}\n\n:::form{name=pick}\n:radio[A]{name=x}\n:::\n')
   const server = createServer(projectAt(dir)!)
   const http_ = http.createServer((req, res) => void server.handle(req, res))

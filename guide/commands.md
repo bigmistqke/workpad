@@ -2,7 +2,7 @@
 
 Every command works on the project of the current folder: the nearest folder
 upward with a `.workpad/` folder (in a git worktree, its main checkout's,
-unless the worktree's `.workpad/` has a `pages/` folder of its own).
+unless the worktree's `.workpad/` has a `pads/` folder of its own).
 `workpad -C <folder> <command> …` runs a command as if started in that
 folder, as `git -C` does: another project, without `cd`
 (`workpad -C ../round_table append …`). Its pads, its log, its server

@@ -63,7 +63,7 @@ Whichever we pick, the name goes in the config.
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><rect width="400" height="120" fill="#8ab"/></svg>'
 
 test('form window: its bar holds the title and the state; chats are bands across it, prose between', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { w: PAGE }, files: { '.workpad/pages/shot.svg': SVG } })
+  const proj = await project({ pages: { w: PAGE }, files: { '.workpad/pads/shot.svg': SVG } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -240,7 +240,7 @@ test('form window: its bar holds the title and the state; chats are bands across
 })
 
 test('form window: --settles from a chat written in a form settles that form', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { s: PAGE }, files: { '.workpad/pages/shot.svg': SVG } })
+  const proj = await project({ pages: { s: PAGE }, files: { '.workpad/pads/shot.svg': SVG } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

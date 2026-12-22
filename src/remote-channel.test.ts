@@ -19,6 +19,7 @@ import { followRemote } from './remote-board.ts'
 import { OLDEST_REMOTE, remotePage } from './remote-relay.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
 import { stopChildren } from '../test/servers.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const ssh = sshStandIn()
@@ -57,8 +58,8 @@ const listenOn = async (server: http.Server) => {
   return (server.address() as AddressInfo).port
 }
 const project = (dir: string, pages: Record<string, string>, config?: string) => {
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  for (const [id, text] of Object.entries(pages)) fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${id}.md`), text)
+  padsFolder(dir)
+  for (const [id, text] of Object.entries(pages)) fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${id}.md`), text)
   if (config) fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), config)
   return dir
 }

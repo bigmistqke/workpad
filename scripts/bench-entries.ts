@@ -61,8 +61,8 @@ function workpad(dir: string) {
     fs.mkdirSync(path.dirname(path.join(wp, rel)), { recursive: true })
     fs.writeFileSync(path.join(wp, rel), text)
   }
-  for (let i = 0; i < 5; i++) put(`pages/page-${i}.md`, PAGE)
-  for (const f of ['plans', 'notes']) for (let i = 0; i < 2; i++) put(`pages/${f}/page-${i}.md`, PAGE)
+  for (let i = 0; i < 5; i++) put(`pads/page-${i}.md`, PAGE)
+  for (const f of ['plans', 'notes']) for (let i = 0; i < 2; i++) put(`pads/${f}/page-${i}.md`, PAGE)
   for (let i = 0; i < 8; i++) put(`archive/old-${i}-2026-12-01.md`, PAGE)
   put('assets/style.css', 'body {}\n')
   put('terminal/session.log', 'x\n')

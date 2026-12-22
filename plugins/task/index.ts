@@ -82,10 +82,10 @@ export function nudgeStale(file: string, now: number, options: TaskOptions = {})
   return due.map(n => appendEvent(file, n, 'cli', NUDGER))
 }
 
-/** Whether page `page` is there to show a task list: a page of `.workpad/pages/`, or a file of the repository. */
+/** Whether page `page` is there to show a task list: a page of `.workpad/pads/`, or a file of the repository. */
 function pageExists(wp: string, dir: string, page: string) {
   if (page.startsWith('-/')) return fs.existsSync(path.join(dir, page.slice(2)))
-  const pages = path.join(wp, 'pages')
+  const pages = path.join(wp, 'pads')
   return fs.existsSync(path.join(pages, `${page}.md`)) || fs.existsSync(path.join(pages, page, 'index.md'))
 }
 

@@ -10,6 +10,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser, until } from './project.ts'
+import { padsFolder, upToDate } from '../fixture.ts'
 
 // a parked form beside the question: set aside, it waits for no one, so the page counts one open
 const QUESTION = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n:::form[Later]{name=later chat=false parked}\n:button[Start it]\n:::\n`
@@ -20,7 +21,8 @@ test(
   async t => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-board-')))
     const page = (rel: string, name: string, text: string, hoursAgo = 0) => {
-      const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+      const file = path.join(root, rel, '.workpad', 'pads', `${name}.md`)
+      upToDate(path.join(root, rel))
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, text)
       if (hoursAgo) {
@@ -28,7 +30,7 @@ test(
         fs.utimesSync(file, when, when)
       }
     }
-    const bare = (rel: string) => fs.mkdirSync(path.join(root, rel, '.workpad', 'pages'), { recursive: true })
+    const bare = (rel: string) => padsFolder(path.join(root, rel))
     page('jobs/asks', 'plan', QUESTION, 1)
     page('jobs/asks', 'notes', '# Asks notes\n', 2)
     page('jobs/busy', 'draft', '# Draft\n')

@@ -11,10 +11,11 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { appendEvent, NAME, SUBSCRIBE } from './events.ts'
 import { UNSUBSCRIBE } from './status.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-followers-'))
-fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes'), { recursive: true })
-for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${page}.md`), '# P\n')
+fs.mkdirSync(path.join(padsFolder(dir), 'notes'), { recursive: true })
+for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${page}.md`), '# P\n')
 const proj = projectAt(dir)!
 const server = createServer(proj)
 const http_ = http.createServer((req, res) => void server.handle(req, res))

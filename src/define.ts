@@ -114,7 +114,7 @@ export interface MarkdownReading {
  */
 export interface Plugin {
   /**
-   * letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins),
+   * letters, digits, - and _; not a folder of the core (`pads`, `pages`, and `plugins` for local plugins),
    * a built-in command, nor a path of the core's API: `workpad`, its own plugin (`/api/wp/…`),
    * and `health`
    */
@@ -581,7 +581,7 @@ export interface CommandContext {
    * session a plugin names). `await ctx.wp.forms({ state: 'open' })`, `ctx.wp.hold(form, reason)`.
    */
   wp: Workpad
-  /** the id of a pad given as its name or its file (`plan`, `.workpad/pages/plan.md`): `plan` */
+  /** the id of a pad given as its name or its file (`plan`, `.workpad/pads/plan.md`): `plan` */
   pad(pad: string): string
   /** the path of a pad or file of the project, as the server serves it: `/plan` */
   padPath(pad?: string): string
@@ -814,7 +814,7 @@ interface StoredBase {
   mtime: number | null
 }
 
-/** A page: a markdown file in .workpad/pages/, or one in the repository. */
+/** A page: a markdown file in .workpad/pads/, or one in the repository. */
 export interface PadSource extends StoredBase {
   kind: 'pad'
   source: string

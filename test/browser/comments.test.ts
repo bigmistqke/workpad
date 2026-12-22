@@ -182,7 +182,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
 
   // a live edit elsewhere keeps the passage
-  const file = `${proj.dir}/.workpad/pages/q.md`
+  const file = `${proj.dir}/.workpad/pads/q.md`
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('# Test\n', '# Test\n\nA new first paragraph.\n'))
   await until('the edit arrived', () =>
     page.evaluate(() => document.body.textContent!.includes('A new first paragraph')),

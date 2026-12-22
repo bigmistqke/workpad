@@ -6,7 +6,8 @@
  * A project is a folder (usually a repository root) with a `.workpad/` folder in it.
  * Everything workpad keeps lives in that folder:
  *   config.ts      what the project changes from the defaults (optional)
- *   pages/         the pages, served at /<page>
+ *   pads/          the pads, served at /<pad>
+ *   versions.json  which migration steps the project has had (src/steps.ts)
  *   events.ndjson  the events: form submits, chat messages, comments, and what agents received and handled
  *   token          the secret for what runs code (the terminal), made on first use
  *   server.json    the port of this project's server, and its process while it runs
@@ -89,14 +90,14 @@ export function linkedWorktree(from: string = process.cwd()): { root: string; ma
 
 /**
  * The project folder a path is in: the nearest folder upward with a `.workpad/` folder. In a linked
- * git worktree, the board is the main checkout's: a `.workpad/` there without a `pages/` folder of
+ * git worktree, the board is the main checkout's: a `.workpad/` there without a `pads/` folder of
  * its own is only the config git checked out, so the same folder in the main checkout is the
- * project, when that has a `.workpad/`. A worktree whose `.workpad/` has `pages/` (`workpad init`
+ * project, when that has a `.workpad/`. A worktree whose `.workpad/` has `pads/` (`workpad init`
  * there makes it) is a board of its own.
  */
 export function findProjectDir(from: string = process.cwd()): string | null {
   const own = nearest(from, '.workpad', isDir)
-  if (own && isDir(path.join(own, '.workpad', 'pages'))) return own
+  if (own && isDir(path.join(own, '.workpad', 'pads'))) return own
   const worktree = linkedWorktree(from)
   if (worktree && (!own || own === worktree.root || own.startsWith(worktree.root + path.sep))) {
     const main = path.join(worktree.main, path.relative(worktree.root, own ?? worktree.root))
@@ -149,7 +150,7 @@ export function project(dir: string | null | undefined): Project | null {
     get configFile() {
       return configFileIn(wp)
     },
-    pagesDir: path.join(wp, 'pages'),
+    pagesDir: path.join(wp, 'pads'),
     eventsFile: path.join(wp, 'events.ndjson'),
     serverFile: path.join(wp, 'server.json'),
     logFile: path.join(wp, 'server.log'),

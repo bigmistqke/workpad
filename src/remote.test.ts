@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hostRun } from '../test/host-run.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -21,8 +22,8 @@ const home = path.join(tmp, 'home')
 const here = path.join(tmp, 'here')
 /** a line for each time ssh ran: its host */
 const sshLog = path.join(tmp, 'ssh.log')
-const pages = path.join(home, 'proj', '.workpad', 'pages')
-for (const dir of [bin, pages, here]) fs.mkdirSync(dir, { recursive: true })
+const pages = padsFolder(path.join(home, 'proj'))
+for (const dir of [bin, here]) fs.mkdirSync(dir, { recursive: true })
 fs.writeFileSync(path.join(pages, 'plan.md'), '# Plan\n')
 fs.writeFileSync(
   path.join(bin, 'ssh'),
@@ -148,8 +149,8 @@ test('WORKPAD_PROJECT=host:path runs the command there', () => {
 
 test('a local folder with a colon in its name is still local', () => {
   const local = path.join(here, 'local:board')
-  fs.mkdirSync(path.join(local, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(local, '.workpad', 'pages', 'here.md'), '# Here\n')
+  padsFolder(local)
+  fs.writeFileSync(path.join(local, '.workpad', 'pads', 'here.md'), '# Here\n')
   fs.rmSync(sshLog, { force: true })
   const r = run(['-C', 'local:board', 'get', 'here'])
   assert.equal(r.status, 0, r.stderr)

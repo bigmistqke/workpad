@@ -1304,7 +1304,7 @@ A pad is markdown, with GFM tables. Raw HTML shows as the text it is: write a bl
 ${groups.join('\n\n')}
 \`\`\`\`
 
-Examples: a pad per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a pad: \`examples/.workpad/pages/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
+Examples: a pad per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a pad: \`examples/.workpad/pads/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
 `
   }
 }

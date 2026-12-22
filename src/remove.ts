@@ -66,7 +66,7 @@ export async function removePage(
   warn: (text: string) => void = console.error,
 ): Promise<Removed> {
   if (!page || isRepoId(page) || page.startsWith('_/'))
-    throw refused(`${page || '""'} is not a pad: ${how} is for the pads in .workpad/pages`, 400)
+    throw refused(`${page || '""'} is not a pad: ${how} is for the pads in .workpad/pads`, 400)
   const file = path.join(project.pagesDir, `${checkedPageId(page)}.md`)
   const exists = fs.existsSync(file)
   if (!exists && !readEvents(project.eventsFile).some(e => e.page === page))

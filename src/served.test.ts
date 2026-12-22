@@ -1,5 +1,5 @@
 // A markdown file of the project served at /-/<path> (a job's file, outside the pages folder) is a page
-// like those in .workpad/pages once the log names it: `workpad status` lists its open forms and
+// like those in .workpad/pads once the log names it: `workpad status` lists its open forms and
 // `workpad thread` shows an answer with its form.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { appendEvent } from './events.ts'
 import { run as workpad } from './cli.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const JOB = `# Job
 
@@ -32,8 +33,8 @@ const sink = () => {
 function project(t: { after(fn: () => void): void }) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-served-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-served-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# Plan\n')
+  padsFolder(dir)
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# Plan\n')
   fs.mkdirSync(path.join(dir, 'job'))
   fs.writeFileSync(path.join(dir, 'job', 'job.md'), JOB)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_STATE: path.join(home, 'state'), WORKPAD_AGENT: 'tester' }
@@ -68,7 +69,7 @@ test("a served file's answer: status lists it as not received, and thread shows 
 
 test('in a project with no page of its own, status still asks about a served file the log names', async t => {
   const p = project(t)
-  fs.rmSync(path.join(p.dir, '.workpad', 'pages', 'plan.md'))
+  fs.rmSync(path.join(p.dir, '.workpad', 'pads', 'plan.md'))
   appendEvent(p.eventsFile, { page: '-/job/job.md', type: 'go', data: { x: 'no' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)

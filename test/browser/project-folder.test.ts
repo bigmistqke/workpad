@@ -24,9 +24,9 @@ test(
 
     const made = a.run(['-C', toB, 'new', 'plan'])
     assert.equal(made.status, 0, made.stderr)
-    assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(b.dir, '.workpad', 'pages', 'plan.md')))
+    assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(b.dir, '.workpad', 'pads', 'plan.md')))
     fs.writeFileSync(made.stdout.trim(), '# The plan\n\nWritten from A.\n\n:::chat{name=talk}\n:::\n')
-    assert.ok(!fs.existsSync(path.join(a.dir, '.workpad', 'pages', 'plan.md')))
+    assert.ok(!fs.existsSync(path.join(a.dir, '.workpad', 'pads', 'plan.md')))
 
     // after the command too
     const appended = a.run([
@@ -55,13 +55,13 @@ test(
     const viaEnv = a.run(['where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(viaEnv.stdout.trim()),
-      fs.realpathSync(path.join(b.dir, '.workpad', 'pages')),
+      fs.realpathSync(path.join(b.dir, '.workpad', 'pads')),
       viaEnv.stderr,
     )
     const both = a.run(['-C', a.dir, 'where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(both.stdout.trim()),
-      fs.realpathSync(path.join(a.dir, '.workpad', 'pages')),
+      fs.realpathSync(path.join(a.dir, '.workpad', 'pads')),
       both.stderr,
     )
 
@@ -69,7 +69,7 @@ test(
     b.cli('new', 'scrap')
     const destroyed = a.run(['-C', toB, 'destroy', 'scrap'])
     assert.equal(destroyed.status, 0, destroyed.stderr)
-    assert.ok(!fs.existsSync(path.join(b.dir, '.workpad', 'pages', 'scrap.md')))
+    assert.ok(!fs.existsSync(path.join(b.dir, '.workpad', 'pads', 'scrap.md')))
   },
 )
 

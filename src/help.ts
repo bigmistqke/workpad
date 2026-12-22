@@ -51,10 +51,10 @@ doesn't parse shows these forms. Quote it in the shell: 'form[name^=start-]'.`
 export const COMMAND_HELP: Record<string, CommandHelp> = {
   init: {
     usage: '[name]',
-    summary: 'make this folder a project: .workpad/pages/',
+    summary: 'make this folder a project: .workpad/pads/',
     details: 'Writes a config only for what differs from the defaults (a name; files: false in the home folder).',
   },
-  where: { usage: '', summary: "print where pads go (this project's .workpad/pages)" },
+  where: { usage: '', summary: "print where pads go (this project's .workpad/pads)" },
   new: {
     usage: '<name> [--file <file|->]',
     summary: 'create a pad under a name no other pad has (name, name-2, …): with --file, checked and written, its URL printed; else empty, its path printed',

@@ -19,7 +19,7 @@ function docsProject(config = '') {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     fs.writeFileSync(path.join(dir, rel), text)
   }
-  write('.workpad/pages/.keep', '')
+  write('.workpad/pads/.keep', '')
   if (config) write('.workpad/config.ts', config)
   write(
     'docs/README.md',

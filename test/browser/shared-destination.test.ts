@@ -67,7 +67,7 @@ test("an unread message in a task list's chat: the overview card's chat pill lan
 
 test("an unread message in a task list's chat: on another page, the header's menu of what waits elsewhere goes the same way", { timeout: 60000 }, async t => {
   const { proj, page, errors, id } = await setup(t)
-  fs.writeFileSync(path.join(proj.dir, '.workpad/pages/other.md'), '# Other\n\nNothing here.\n')
+  fs.writeFileSync(path.join(proj.dir, '.workpad/pads/other.md'), '# Other\n\nNothing here.\n')
   await page.goto(proj.url('other'))
   const toggle = page.locator('.wp-elsewhere-toggle')
   await toggle.waitFor({ state: 'visible' })

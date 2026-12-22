@@ -18,16 +18,16 @@ changes, change it here in the same commit.
 - **Sign-in:** opening the link a command prints (`workpad terminal`), which gives the browser the
   project's token as a cookie. What runs code (the terminal drawer, starting agents) needs it, once
   per project in each browser.
-- **Pad:** a markdown file in a project's `.workpad/pages/`, drawn live in the browser. Its id is its
+- **Pad:** a markdown file in a project's `.workpad/pads/`, drawn live in the browser. Its id is its
   file name without `.md`. Say pad everywhere in prose, commands (`--pad`) and the API (`/api/wp/pads`, `?pad=`); `page`
-  stays in paths and fields (`.workpad/pages/`, an event's `page`) until they are renamed.
-- **Served file:** a markdown file of the project outside `.workpad/pages/`, drawn at
+  stays in fields (an event's `page`) until they are renamed.
+- **Served file:** a markdown file of the project outside `.workpad/pads/`, drawn at
   `/-/<path>.md`. Once it has been opened or answered it counts as a pad, with the id `-/<path>.md`.
   The overview lists these as a project's **documents**.
 - **Remote pad:** a pad on a remote's server, named by the remote, a colon and its path there:
   `--pad mini:rg/develop/workpad-dev`.
 - **Worktree:** a git worktree of a project uses its main checkout's project (its pads, its server,
-  its log), unless its own `.workpad/` has a `pages/` folder.
+  its log), unless its own `.workpad/` has a `pads/` folder.
 - **Block:** any piece of a pad's syntax that a plugin draws: a form, a chat, a `::task`, a
   `:badge`, a code fence. A named block, or a heading's section, has an **anchor** (`#form:<name>`,
   `#chat:<name>`), by which commands (`get`, `set`, `remove`, `move`) find it.

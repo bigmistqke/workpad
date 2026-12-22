@@ -58,7 +58,7 @@ test(
 
     const out = proj.cli('destroy', 'temp')
     assert.match(out, /destroyed temp: removed its file, and \d+ events from the log/)
-    assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pages/temp.md`), 'the file is gone')
+    assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pads/temp.md`), 'the file is gone')
     assert.deepEqual(
       proj.events().filter(e => e.page === 'temp'),
       [],
@@ -128,7 +128,7 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
   const kept = /kept with its answers in (\S+),/.exec(out)?.[1]
   assert.ok(kept, out)
   assert.match(kept, /\.workpad\/archive\/done-\d{4}-\d\d-\d\d\.md$/)
-  assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pages/done.md`), 'it left the pages')
+  assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pads/done.md`), 'it left the pages')
   assert.deepEqual(
     proj.events().filter(e => e.page === 'done'),
     [],

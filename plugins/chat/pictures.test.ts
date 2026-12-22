@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { appendEvent } from '../../src/events.ts'
 import { removable, storeUpload, uploadUrl } from './uploads.ts'
+import { padsFolder } from '../../test/fixture.ts'
 
 
 /** A 1×1 PNG. */
@@ -29,9 +30,9 @@ function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-pictures-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-pictures-home-'))
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(wp, 'pages', 'p.md'), '# P\n\n:::chat{name=talk}\n:::\n\n:::chat{name=other}\n:::\n')
-  fs.writeFileSync(path.join(wp, 'pages', 'r.md'), '# R\n\n:::chat{name=talk}\n:::\n')
+  padsFolder(path.dirname(wp))
+  fs.writeFileSync(path.join(wp, 'pads', 'p.md'), '# P\n\n:::chat{name=talk}\n:::\n\n:::chat{name=other}\n:::\n')
+  fs.writeFileSync(path.join(wp, 'pads', 'r.md'), '# R\n\n:::chat{name=talk}\n:::\n')
   const assets = path.join(wp, 'assets', 'chat')
   const file = path.join(wp, 'events.ndjson')
   const say = (page: string, chat: string, ...names: string[]) => {

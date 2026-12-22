@@ -6,7 +6,7 @@ that fills the browser window with it (the same button, or Esc, puts it
 back).
 
 Attributes: `src` (required: an http(s) URL, or a path such as `demo.html`
-for `.workpad/pages/demo.html`), `height`, `max-height`, `compose=window`,
+for `.workpad/pads/demo.html`), `height`, `max-height`, `compose=window`,
 `wide` (wider than the text column).
 
 **How tall:** without a `height`, the frame is as tall as the page in it,

@@ -291,7 +291,7 @@ export function createHub({
   // lists every project's pages; rendered and live like any project's, so it looks like one
   // (a solo server has none: its one project is at /)
   const overviewDir = path.join(state, 'overview')
-  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
+  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pads'), { recursive: true })
   const overview = solo ? null : projectAt(overviewDir)!
   const shutdownToken = overview ? projectToken(overview.wp) : ''
   const root = !overview ? null : createServer(overview, {

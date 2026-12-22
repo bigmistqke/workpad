@@ -66,7 +66,7 @@ test(
     const proj = await project({ pages: { decisions: DECISIONS } })
     t.after(() => proj.close())
 
-    const file = path.join(proj.dir, '.workpad', 'pages', 'decisions.md')
+    const file = path.join(proj.dir, '.workpad', 'pads', 'decisions.md')
     const rendered = proj
       .cli('anchors', 'decisions')
       .trim()

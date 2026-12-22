@@ -11,6 +11,7 @@ import { serveRoute, type Handler } from './routes.ts'
 import { upgradeRoute, upgradeWebSocket } from './upgrade.ts'
 import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 /** A server whose one route answers both requests and upgrades. */
 async function serving(handler: (req: Request) => Response | Promise<Response>) {
@@ -220,7 +221,7 @@ export default {
 `
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-upgrade-'))
-fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+padsFolder(dir)
 fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), CONFIG)
 fs.writeFileSync(path.join(dir, '.workpad', 'token'), 'secret\n')
 const server = createServer(projectAt(dir)!)
@@ -265,7 +266,7 @@ test("a plugin's route with auth: false: a WebSocket without the token, but neve
 
 test("a plugin route's sockets close when its server stops", async () => {
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-upgrade-'))
-  fs.mkdirSync(path.join(dir2, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir2)
   fs.writeFileSync(path.join(dir2, '.workpad', 'config.ts'), CONFIG)
   fs.writeFileSync(path.join(dir2, '.workpad', 'token'), 'secret\n')
   const s = createServer(projectAt(dir2)!)

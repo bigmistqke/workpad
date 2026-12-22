@@ -46,7 +46,7 @@ export function movePage(
   const repo = [from, to].find(id => id === '-' || id.startsWith('-/'))
   if (repo)
     throw new Error(
-      `${repo} is a file of the repository, not a pad: mv moves the pads in .workpad/pages (a repository file moves with git mv; its events stay on its old path)`,
+      `${repo} is a file of the repository, not a pad: mv moves the pads in .workpad/pads (a repository file moves with git mv; its events stay on its old path)`,
     )
   if (!isPageName(from)) throw new Error(`no pad ${from}`)
   if (!isPageName(to)) throw new Error(`${to}: a pad is named like plan or task/plan`)

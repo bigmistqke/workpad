@@ -45,8 +45,8 @@ graph LR; a --> b
 
 test('a box with a height shares its room: pictures fit, text keeps its size, room passes down', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { m: PAGE } })
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/tall.svg`, TALL)
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/page.html`, '<!doctype html><p>A page.</p>')
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/tall.svg`, TALL)
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/page.html`, '<!doctype html><p>A page.</p>')
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
