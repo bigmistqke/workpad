@@ -13,6 +13,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   without an answer, and says to answer in the chat first or settle without replacing.
 - **A project closed while its folders were still being read** no longer adds file watchers
   afterwards.
+- **A server whose certificate Node rejects is no longer called stuck:** the message names the
+  certificate error and how to make Node trust it (`NODE_EXTRA_CA_CERTS`, or
+  `NODE_OPTIONS=--use-system-ca`).
 
 ### For readers
 
