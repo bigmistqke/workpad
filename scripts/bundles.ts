@@ -19,7 +19,10 @@ function bundles(): string[] {
   const clients = plugins
     .filter(e => ['client.ts', 'client.tsx'].some(f => fs.existsSync(path.join(root, 'plugins', e.name, f))))
     .map(e => `dist/plugins/${e.name}/public/client.js`)
-  return ['dist/client/runtime.js', 'dist/src/client/page/main.js', 'dist/solid/index.js', ...clients]
+  const blocks = plugins
+    .filter(e => fs.existsSync(path.join(root, 'plugins', e.name, 'block.ts')))
+    .map(e => `dist/plugins/${e.name}/public/block.js`)
+  return ['dist/client/runtime.js', 'dist/src/client/page/main.js', 'dist/solid/index.js', ...clients, ...blocks]
 }
 
 /** The newest modification time under `dir` (milliseconds), tests and node_modules left out. */
