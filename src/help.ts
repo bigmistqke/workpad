@@ -64,8 +64,10 @@ checked as \`workpad check\` checks a page, as it would render, before anything 
 problems they are printed as check prints them, it exits 1, no file is written and the name stays
 free. Without, the page is written, the server started if needed (as \`workpad show\`), and its URL
 printed. Without --file, an empty page, its path printed. Whoever runs it (--agent, WORKPAD_AGENT,
-a plugin's session) is subscribed to the page and follows it. The reader's open tabs on other pages
-show a toast for it, which opens it.`,
+a plugin's session) is subscribed to the page and follows it, and says so on standard error as
+\`show\` does (\`you follow <page>\`, with what brings its answers or the listen to run), with
+--file or without; run by no one it names, it says nobody follows the page, and the listen that
+brings its answers. The reader's open tabs on other pages show a toast for it, which opens it.`,
   },
 
   agent: {
@@ -203,7 +205,8 @@ With a selector matching several blocks, the page is written once, all or nothin
             and writes nothing. A match inside another match is part of it, and changes with it.
 
 Everything else on the page stays as it was, byte for byte; a form in a code fence is never touched.
-A name the page doesn't have exits 1, listing the blocks it has. To settle a form and put what was
+On a page no agent follows, whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows it,
+as \`show\` does, and says so on standard error. A name the page doesn't have exits 1, listing the blocks it has. To settle a form and put what was
 decided in its place in one step: workpad settle <page> <form> --replace-with <file|->.
 ${ANSWERS}
 
