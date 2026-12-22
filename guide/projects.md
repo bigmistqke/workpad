@@ -61,7 +61,9 @@ has the remote and a colon first, as ssh and `-C` write a host's
 (`in:mini:rg/jobs`, `in:mini:` for all of it), so a local folder called
 `mini` is never taken for it. The bar above the overview says how it stands (connecting, up, can't
 reach, with ssh's error on hover); while it can't be reached, its pads stay
-as they last were, dimmed. ssh runs without prompts (BatchMode), so the
+as they last were, dimmed. A remote that runs a workpad older than 0.31.0
+(which renamed page to pad in the API) is shown the same way, with why, and
+nothing of it reaches an agent's channel until it is updated. ssh runs without prompts (BatchMode), so the
 machine needs a key ssh can use on its own, and a sandbox around the server
 must let it read `~/.ssh`.
 

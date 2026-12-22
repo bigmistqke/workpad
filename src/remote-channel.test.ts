@@ -1,7 +1,7 @@
 // An ssh remote's pages on a session's channel, relayed by the shared server (src/remote-relay.ts):
 // a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the tunnels; `mini` is a real shared
-// server of this workpad, in this process, for another machine folder; `old` stands for an older
-// workpad's one-project server, with no token and no POST /api/wp/append. The laptop's shared server
+// server of this workpad, in this process, for another machine folder; `old` stands for a workpad
+// older than the relay takes (OLDEST_REMOTE), a one-project server with no token. The laptop's shared server
 // runs in this process too, recorded where the commands find it; the commands and the Claude
 // channel run as processes.
 import { after, test } from 'node:test'
@@ -16,7 +16,7 @@ import type { AddressInfo } from 'node:net'
 import type { IndexProject, WpEvent } from './define.ts'
 import { createHub } from './hub.ts'
 import { followRemote } from './remote-board.ts'
-import { remotePage } from './remote-relay.ts'
+import { OLDEST_REMOTE, remotePage } from './remote-relay.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
 import { stopChildren } from '../test/servers.ts'
 
@@ -32,13 +32,6 @@ after(async () => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-// the remote's own `workpad`, for what the relay runs there over ssh (an older remote's reply): an
-// older workpad takes `--page` where this one takes `--pad`, so the stand-in reads it as that
-fs.writeFileSync(
-  path.join(ssh.dir, 'bin', 'workpad'),
-  `#!/bin/sh\nfor a; do shift; [ "$a" = --page ] && a=--pad; set -- "$@" "$a"; done\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)} "$@"\n`,
-)
-fs.chmodSync(path.join(ssh.dir, 'bin', 'workpad'), 0o755)
 const sshEnv: NodeJS.ProcessEnv = { ...ssh.env, SHELL: '/bin/sh', WORKPAD_TIMERS: 'tunnelRetry=50' }
 delete sshEnv.CLAUDE_CODE_SESSION_ID
 delete sshEnv.WORKPAD_AGENT
@@ -83,7 +76,8 @@ const miniDir = project(path.join(root, 'mini', 'develop'), {
 const miniMachine = path.join(root, 'mini-machine')
 fs.mkdirSync(miniMachine)
 fs.writeFileSync(path.join(miniMachine, 'config.json'), JSON.stringify({ root: { include: [`${root}/mini/*`] } }))
-const miniHub = createHub({ dir: miniMachine, state: path.join(miniMachine, 'state'), interval: 60_000 })
+// as new as the relay takes, whatever this checkout's version is
+const miniHub = createHub({ dir: miniMachine, state: path.join(miniMachine, 'state'), interval: 60_000, version: OLDEST_REMOTE })
 closing.push(() => miniHub.close())
 // what reached it: each stream request's path and token, and the streams open now, by path
 const miniStreams: { path: string; token: string | undefined }[] = []
@@ -115,7 +109,7 @@ const onMini = async (type: string, data: Record<string, unknown>, action: strin
     })
   ).json()) as WpEvent
 
-// ---- old: an older workpad's one project server, without a token or POST /api/wp/append ----
+// ---- old: an older workpad's one project server, without a token ----
 const oldDir = project(path.join(root, 'old'), { plan: '# Plan\n' })
 const oldStreams: { token: string | undefined; res: http.ServerResponse }[] = []
 const oldPort = await listenOn(
@@ -134,7 +128,7 @@ const oldPort = await listenOn(
     ]
     const body =
       p === '/api/wp/health'
-        ? { ok: true, dir: oldDir, base: '' }
+        ? { ok: true, hub: true, version: '0.30.0', dir: oldDir, base: '' }
         : p === '/api/wp/index'
           ? index
           : { error: `plugin wp has no route ${req.method} ${p}` }
@@ -348,31 +342,34 @@ test('the relay: one stream per remote project with its token, events of followe
     if (file.isFile()) assert.ok(!fs.readFileSync(path.join(file.parentPath, file.name), 'utf8').includes(miniToken), file.name)
 })
 
-test('a remote without a token: its stream followed without one, and a reply goes over ssh as the agent', async () => {
-  // (the overview follows its stream as well, once its tunnel is up)
-  await until('its tunnel up', async () => {
+test('a remote older than the relay takes is refused: the overview says why, and nothing is relayed to it', async () => {
+  const why = /^old runs workpad 0\.30\.0, older than 0\.31\.0, which renamed page to pad in the API: update workpad there$/
+  // once its version is read
+  const refused = await until('refused for its version', async () => {
     const res = await fetch(`${hubAt}/api/wp/remote/pad?pad=old:plan`, { headers: { 'x-workpad-token': hereToken() } })
-    return res.ok
+    const body = (await res.json()) as { error?: string }
+    return res.status === 404 && /older than/.test(body.error ?? '') ? body.error : null
   })
+  assert.match(refused, why)
+  // its group on the overview: each project marked, with why
+  const listed = await until('its projects marked', async () => {
+    const all = (await (await fetch(`${hubAt}/api/wp/index?entry=old`)).json()) as IndexProject[]
+    return all.length && all.every(p => why.test(p.unreachable ?? '')) ? all : null
+  })
+  assert.equal(listed.length, 1)
+  // a channel's line is told why, and no stream of it is followed for the line
   const before = oldStreams.length
   const l = line('s-old', ['old:plan'])
-  await until('its stream open', () => oldStreams.length === before + 1)
-  assert.equal(oldStreams.at(-1)!.token, undefined)
-  const e = { id: 'o1', ts: new Date().toISOString(), page: 'plan', type: 'chat:message', action: null, data: { chat: 'page', text: 'old answer' } }
-  for (const s of oldStreams) s.res.write(`event: event\nid: o1\ndata: ${JSON.stringify(e)}\n\n`)
-  const got = await until('relayed', () => l.got.find(g => g.data.id === 'o1'))
-  assert.equal(got.data.page, 'old:plan')
+  const problem = await until('the problem', () => l.got.find(g => g.event === 'problem'))
+  assert.match(problem.data.error, why)
+  await new Promise(r => setTimeout(r, 200))
+  assert.equal(oldStreams.length, before)
   await l.close()
-  await until('its stream closed', () => oldStreams.length === before)
-
-  const r = await cli('s-old', 'append', '--pad', 'old:plan', '--type', 'note', '--data', '{"text":"over ssh"}')
-  assert.equal(r.status, 0, r.stderr)
-  const id = /^appended (\S+)$/m.exec(r.stdout)![1]
-  const written = logOf(oldDir).find(x => x.id === id)!
-  assert.equal(written.by, 's-old')
-  assert.equal(written.from, 'cli')
-  assert.equal(written.page, 'plan')
-  assert.deepEqual(written.data, { text: 'over ssh' })
+  // a reply isn't written there
+  const r = await cli('s-old', 'append', '--pad', 'old:plan', '--type', 'note', '--data', '{"text":"refused"}')
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /old runs workpad 0\.30\.0/)
+  assert.ok(!fs.existsSync(path.join(oldDir, '.workpad', 'events.ndjson')) || !logOf(oldDir).some(e => e.data.text === 'refused'))
 })
 
 test("a session follows a remote's page on its channel, and replies, handles and reads a thread there as itself", { timeout: 60000 }, async () => {

@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
+import { OLDEST_REMOTE } from '../../src/remote-relay.ts'
 import type { IndexProject } from '../../src/define.ts'
 import { freePort, sshStandIn } from '../ssh-stand-in.ts'
 import { becomes, browser } from './project.ts'
@@ -71,7 +72,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
       req.on('close', () => streams.delete(res))
       return
     }
-    const body = p === '/api/wp/health' ? { ok: true, hub: true } : p === '/api/wp/index' ? [remoteProject()] : null
+    const body = p === '/api/wp/health' ? { ok: true, hub: true, version: OLDEST_REMOTE } : p === '/api/wp/index' ? [remoteProject()] : null
     res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body))
   })

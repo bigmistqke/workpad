@@ -13,6 +13,7 @@ import type { IndexProject } from './define.ts'
 import { createHub } from './hub.ts'
 import { labelHue } from './pages/board.ts'
 import { alive } from './running.ts'
+import { OLDEST_REMOTE } from './remote-relay.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
 
 const ssh = sshStandIn()
@@ -51,8 +52,9 @@ const plan = (title: string): IndexProject => ({
   chats: [],
 })
 
-// the other machine's server: its index as the test sets it, and its stream, told when it changes
+// the other machine's server: its index and version as the test sets them, and its stream, told when it changes
 let remoteIndex = [plan('Plan')]
+let remoteVersion = OLDEST_REMOTE
 const streams = new Set<http.ServerResponse>()
 const remote = http.createServer((req, res) => {
   const p = new URL(req.url ?? '/', 'http://x').pathname
@@ -63,7 +65,7 @@ const remote = http.createServer((req, res) => {
     req.on('close', () => streams.delete(res))
     return
   }
-  const body = p === '/api/wp/health' ? { ok: true, hub: true } : p === '/api/wp/index' ? remoteIndex : null
+  const body = p === '/api/wp/health' ? { ok: true, hub: true, version: remoteVersion } : p === '/api/wp/index' ? remoteIndex : null
   res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
   res.end(JSON.stringify(body))
 })
@@ -173,6 +175,21 @@ test('its index is read again when its stream tells of an event', async () => {
   remoteIndex = [plan('Plan, again')]
   for (const res of streams) res.write(`event: event\nid: 1\ndata: {}\n\n`)
   await until(index, x => x[0]?.pages[0]?.title === 'Plan, again')
+})
+
+test('a remote older than the relay takes: marked on the overview with why, until it runs a newer one', async () => {
+  // its server restarted as an older workpad: its stream connects again, and its version is read
+  remoteVersion = '0.30.0'
+  for (const res of streams) res.destroy()
+  const why = 'mini runs workpad 0.30.0, older than 0.31.0, which renamed page to pad in the API: update workpad there'
+  const [p] = await until(index, x => x[0]?.unreachable === why)
+  assert.equal(p!.pages[0]!.title, 'Plan, again')
+  const page = await overview()
+  assert.ok(page.includes(`mini: can’t reach (${why})`), 'the remote says why')
+  assert.ok(page.includes(`data-wp-unreachable title="can&#39;t reach it now: ${why}"`) || page.includes(`data-wp-unreachable title="can't reach it now: ${why}"`))
+  remoteVersion = OLDEST_REMOTE
+  for (const res of streams) res.destroy()
+  await until(index, x => x.length === 1 && x[0]!.unreachable === undefined)
 })
 
 test("while it can't be reached, the overview keeps its last index, marked, and ssh's error", async () => {
