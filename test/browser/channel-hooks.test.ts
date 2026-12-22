@@ -31,6 +31,10 @@ test('the SessionStart hook pings the channel; a Stop hook confirms the pong onc
   await until('our pong pushed', () => pushed(early).find(m => m.meta.type === 'pong'))
   assert.equal(pushed(early).filter(m => m.meta.type === 'pong').length, 1, 'ours alone')
   early.child.kill()
+  // gone from the server before the session starts: a ping finds a channel still there at once
+  await until('the first channel gone', async () =>
+    ((await (await fetch(proj.url('api/wp/channels'))).json()) as { session: string }[]).every(c => c.session !== 'auto') || null,
+  )
 
   // set up: the session starts before its channel comes, and the channel is pinged once it does
   fs.writeFileSync(path.join(proj.dir, '.mcp.json'), JSON.stringify({ mcpServers: { workpad: { command: 'workpad', args: ['claude', 'channel'] } } }))
