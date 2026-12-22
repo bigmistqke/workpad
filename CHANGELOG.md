@@ -26,6 +26,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   `.workpad/.gitignore` and remove the leading spaces.
 - **`workpad show` says why the server it started refused,** instead of waiting 15 s and pointing at
   `server.log`.
+- **The Claude Code Stop hook no longer holds a turn:** a recorded turn end doesn't reload the
+  server's config any more, and the hook starts one `ps` instead of four and asks the server only
+  what its reminder needs (about 2 s → 0.3 s per turn with every core busy).
 - **A server whose certificate Node rejects is no longer called stuck:** the message names the
   certificate error and how to make Node trust it (`NODE_EXTRA_CA_CERTS`, or
   `NODE_OPTIONS=--use-system-ca`).
