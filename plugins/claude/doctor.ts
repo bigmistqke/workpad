@@ -186,7 +186,7 @@ export async function channelChecks(
   if (apart)
     lines.push({
       mark: 'skip',
-      text: `pages: ${pages}; Claude's project: ${dir} (${claude.from ?? 'no Claude Code session found'}). The channel and its approval are read from Claude's`,
+      text: `pads: ${pages}; Claude's project: ${dir} (${claude.from ?? 'no Claude Code session found'}). The channel and its approval are read from Claude's`,
     })
   else if (claude.from)
     lines.push({ mark: 'ok', text: `Claude Code runs in the project's folder (${dir})` })
@@ -261,7 +261,7 @@ export async function doctor(ctx: CommandContext) {
   const server = await ctx.running().catch(err => ((stuckWhy = (err as Error).message), null))
   const { pin, installed } = pinned(dir)
   if (stuckWhy) lines.push({ mark: 'fail', text: stuckWhy, fix: 'restart the server' })
-  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'workpad show <page> starts it; a shared server is started outside the sandboxes (workpad serve)' })
+  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'workpad show <pad> starts it; a shared server is started outside the sandboxes (workpad serve)' })
   else {
     const expected = installed ?? ctx.version
     lines.push(
@@ -296,15 +296,15 @@ export async function doctor(ctx: CommandContext) {
         lines.push(
           mine.some(c => c.confirmed)
             ? { mark: 'ok', text: 'its ping was confirmed: what it pushes reaches the session' }
-            : { mark: 'fail', text: 'its ping was never confirmed: it listens on no page yet', fix: 'workpad agent ping, and confirm the pong it pushes' },
+            : { mark: 'fail', text: 'its ping was never confirmed: it listens on no pad yet', fix: 'workpad agent ping, and confirm the pong it pushes' },
         )
         // it follows the pages the session is subscribed to, and no other: say which, so none isn't taken for all
         const pages = (await ctx.status().catch(() => [])).filter(p => p.subscribers.includes(session)).map(p => p.page)
         lines.push({
           mark: 'skip',
           text: pages.length
-            ? `it follows ${pages.length} page${pages.length > 1 ? 's' : ''}, those this session is subscribed to: ${pages.join(', ')}`
-            : 'it follows no page: only those this session made (workpad new) or listened on by name (listen --page) are its own',
+            ? `it follows ${pages.length} pad${pages.length > 1 ? 's' : ''}, those this session is subscribed to: ${pages.join(', ')}`
+            : 'it follows no pad: only those this session made (workpad new) or listened on by name (listen --page) are its own',
         })
       }
     }

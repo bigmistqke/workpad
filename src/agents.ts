@@ -138,7 +138,7 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     const comments = before.filter(e => e.type !== CHAT_MESSAGE && repliedInChat(e.type))
     const answers = before.filter(e => !repliedInChat(e.type))
     const what = [
-      ...(waiting.length ? [`${counted(waiting.length, 'unanswered form')}`] : []),
+      ...(waiting.length ? [`${counted(waiting.length, 'open form')}`] : []),
       ...of(chats, 'chat message'),
       ...of(comments, 'comment'),
       ...of(answers, 'answer'),
@@ -150,7 +150,7 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
   }
   if (!lines.length) return ''
   return [
-    `Waiting on the board from before you confirmed: not brought to you, and not yours to see to unless you take a page up (its command; your channel then brings what waits there). It stays on its page and in \`workpad status\`; ages are the oldest's. \`workpad thread <id>\` reads one.`,
+    `Waiting from before you confirmed: not brought to you, and not yours to see to unless you take a pad up (its command; your channel then brings what waits there). It stays on its pad and in \`workpad status\`; ages are the oldest's. \`workpad thread <id>\` reads one.`,
     ...lines,
   ].join('\n')
 }
@@ -218,7 +218,7 @@ export async function stopReminder(
         todo.push(waitAdvice(
             channel,
             `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`,
-            `its channel doesn't bring this page's answers yet: run \`workpad listen --channel --page ${relFile(p.file)}\` (it exits at once)`,
+            `its channel doesn't bring this pad's answers yet: run \`workpad listen --channel --page ${relFile(p.file)}\` (it exits at once)`,
           ))
       const { answers, comments } = toHandle(p)
       if (answers.length)
@@ -229,21 +229,21 @@ export async function stopReminder(
         todo.push(`reply in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
       const chats = chatsToReply(p)
       if (chats.length) todo.push(`reply in the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
-      return `On your workpad page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
+      return `On your pad ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
     })
     .concat(
       toWait.length > 1
         ? [`Before ending your turn, ${waitAdvice(
             channel,
-            `run one listen for these pages in the background: \`${waitOn(toWait)}\``,
-            `its channel doesn't bring these pages' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
+            `run one listen for these pads in the background: \`${waitOn(toWait)}\``,
+            `its channel doesn't bring these pads' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
           )}.`]
         : [],
     )
     .concat(
       stale.map(
         p =>
-          `Your task list ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} "<line>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
+          `Your task list ${p.id} on pad ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} "<line>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
       ),
     )
     .join('\n')
@@ -308,7 +308,7 @@ const NPX = ['npx', '@bigmistqke/workpad']
 
 /** The pong a channel pushes into its session for `workpad agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `workpad: pong. Answers on your workpad pages will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <page>\` makes a page yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
+  `workpad: pong. Answers on your workpad pads will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <pad>\` makes a pad yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] | (() => readonly WpEvent[])) =>
@@ -320,7 +320,7 @@ export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] |
  * `--page`, since the event is in that remote's log, not this project's.
  */
 export const remoteLine = (e: WpEvent) =>
-  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's page: \`workpad thread ${e.id} --page ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --page ${e.page} …\`, or \`workpad handled ${e.id} --page ${e.page}\`)`
+  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --page ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --page ${e.page} …\`, or \`workpad handled ${e.id} --page ${e.page}\`)`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
@@ -332,7 +332,7 @@ export const unfollowedLine = (
   from: { project: string; url: string } | null,
   log?: readonly WpEvent[] | (() => readonly WpEvent[]),
 ) =>
-  `${answerLine(e, again, log)}, on a page no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
+  `${answerLine(e, again, log)}, on a pad no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
 
 /**
  * The log of `file` as answerLine reads it for a chat message's context: read when asked, and again
@@ -359,4 +359,4 @@ export function logReader(file: string): () => readonly WpEvent[] {
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
-  'Act on each as on an answer from `workpad listen`, then handle it. A chat message or a comment: answer it in its chat or thread, whole (`workpad append`): the answer goes in the reply, not on the page; change the page only for what the talk settled, and end the reply with a link to the section you changed. A form\'s answer: a reply in its chat when you have something to say, else `workpad handled <id>`. Nothing more is needed.'
+  'Act on each as on an answer from `workpad listen`, then handle it. A chat message or a comment: answer it in its chat or thread, whole (`workpad append`): the answer goes in the reply, not on the pad; change the pad only for what the talk settled, and end the reply with a link to the section you changed. A form\'s answer: a reply in its chat when you have something to say, else `workpad handled <id>`. Nothing more is needed.'

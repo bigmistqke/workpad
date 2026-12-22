@@ -36,7 +36,7 @@ export default function opencode(): Plugin {
     commands: {
       hook: {
         description:
-          "what the opencode plugin runs when a turn ends: what is left on the session's pages (JSON, nothing when nothing is)",
+          "what the opencode plugin runs when a turn ends: what is left on the session's pads (JSON, nothing when nothing is)",
         args: 'stop',
         async run(ctx) {
           if (ctx.positionals[0] !== 'stop') throw new Error('usage: workpad opencode hook stop')
@@ -55,7 +55,7 @@ export default function opencode(): Plugin {
       },
       channel: {
         description:
-          "what the opencode plugin starts once per opencode process: says each answer on the pages of the sessions it is told to follow, marks those brought in received",
+          "what the opencode plugin starts once per opencode process: says each answer on the pads of the sessions it is told to follow, marks those brought in received",
         run: channel,
       },
       install: {

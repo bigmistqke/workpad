@@ -85,7 +85,7 @@ test('a session whose pages are another folder’s: .mcp.json and the approval a
   assert.equal(folder.dir, claude)
   const lines = await channelChecks(pages, folder, home)
   assert.deepEqual(marks(lines), ['skip', 'ok', 'ok'], JSON.stringify(lines, null, 2))
-  assert.equal(lines[0].text.startsWith(`pages: ${pages}; Claude's project: ${claude}`), true, lines[0].text)
+  assert.equal(lines[0].text.startsWith(`pads: ${pages}; Claude's project: ${claude}`), true, lines[0].text)
   assert.ok(lines[1].text.includes(path.join(claude, '.mcp.json')))
   assert.ok(lines[2].text.includes(path.join(claude, '.claude', 'settings.json')))
 

@@ -106,12 +106,12 @@ test('the confirm says what waits from before, by page, with the command that ta
   const now = Date.now() + 3 * 3_600_000
   const text = backlogText(status(), readEvents(log), hearing(readEvents(log)), 'B', now)
   const lines = text.split('\n')
-  assert.match(lines[0]!, /^Waiting on the board from before you confirmed: not brought to you/)
+  assert.match(lines[0]!, /^Waiting from before you confirmed: not brought to you/)
   assert.match(lines[0]!, /`workpad thread <id>` reads one/)
   assert.equal(lines.length, 2, 'only x: y has nothing waiting')
   assert.equal(
     lines[1],
-    `- x "Plan X": 1 unanswered form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --page x\`; latest: \`workpad thread ${comment.id}\``,
+    `- x "Plan X": 1 open form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --page x\`; latest: \`workpad thread ${comment.id}\``,
   )
   // nothing waiting: nothing said
   const empty = board()
@@ -205,11 +205,11 @@ test("the new session's turn-end check names only what it was handed, not what t
   assert.equal(await stopReminder(ctx, 'B'), null, 'nothing of x is B’s')
   // A's turn-end check still names it: x is A's page
   const forA = await stopReminder(ctx, 'A')
-  assert.match(forA!.reason, /On your workpad page x/)
+  assert.match(forA!.reason, /On your pad x/)
   // an answer after the confirm is B's to see to
   appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'pick', text: 'now?' } })
   const forB = await stopReminder(ctx, 'B')
-  assert.match(forB!.reason, /On your workpad page x: 1 answer no agent received/)
+  assert.match(forB!.reason, /On your pad x: 1 answer no agent received/)
   assert.doesNotMatch(forB!.reason, /comment/, 'the old comment is not B’s')
 })
 

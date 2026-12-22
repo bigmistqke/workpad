@@ -62,7 +62,7 @@ export default function claude(): Plugin {
     commands: {
       hook: {
         description:
-          "what Claude Code runs on an event: record the session for the channel; then session pings the channel (when set up and not confirmed), and stop confirms the pong it finds in the conversation, then, when the session's pages have something left for the agent, continues the turn once",
+          "what Claude Code runs on an event: record the session for the channel; then session pings the channel (when set up and not confirmed), and stop confirms the pong it finds in the conversation, then, when the session's pads have something left for the agent, continues the turn once",
         args: '<session|stop>',
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
@@ -78,12 +78,12 @@ export default function claude(): Plugin {
       },
       channel: {
         description:
-          "the MCP channel Claude Code starts with each session (with the development-channels flag): pushes the reader's answers on the session's pages into it",
+          "the MCP channel Claude Code starts with each session (with the development-channels flag): pushes the reader's answers on the session's pads into it",
         run: channel,
       },
       doctor: {
         description:
-          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file (both where Claude Code runs, named beside the pages' project when it is another folder), the session started with the channels flag, the server up at the project's version, a channel for this session, its ping confirmed",
+          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file (both where Claude Code runs, named beside the pads' project when it is another folder), the session started with the channels flag, the server up at the project's version, a channel for this session, its ping confirmed",
         run: doctor,
       },
       install: {
@@ -302,7 +302,7 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
       if (mine.every(p => held.has(p))) break
       await new Promise(r => setTimeout(r, 200))
     }
-    return `workpad: confirmed this session's channel by its pong in the conversation (${code}): answers on your pages come to you now`
+    return `workpad: confirmed this session's channel by its pong in the conversation (${code}): answers on your pads come to you now`
   }
   return null
 }

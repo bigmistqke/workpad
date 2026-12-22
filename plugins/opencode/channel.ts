@@ -85,7 +85,7 @@ export async function channel(ctx: CommandContext) {
         },
         { agent, mark: false, signal: stop.signal },
       )
-      .catch(err => problem('taking the unfollowed pages failed', String(err)))
+      .catch(err => problem('taking the unfollowed pads failed', String(err)))
   }
   const follow = async () => {
     // who each confirmed session is on the boards, and the session to bring its pages' answers to
@@ -170,7 +170,7 @@ export async function channel(ctx: CommandContext) {
 
   // one round at a time: two at once would both take a page on that neither had yet, and say its
   // answers twice. One asked for meanwhile runs after it
-  const round = serially(() => follow().catch(err => problem('finding the sessions’ pages failed', String(err))))
+  const round = serially(() => follow().catch(err => problem('finding the sessions’ pads failed', String(err))))
   const rl = readline.createInterface({ input: process.stdin })
   rl.on('line', line => {
     let msg: { follow?: unknown; received?: unknown; session?: unknown }

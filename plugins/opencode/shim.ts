@@ -23,7 +23,7 @@ import { ANSWERS_NOTE } from '../../src/agents.ts'
 
 /** The plugin's source, running workpad as `command` (`['npx', '@bigmistqke/workpad']`). */
 export const shimSource = (command: string[]) => `// Installed by \`workpad opencode install\`, which writes it again; \`workpad opencode uninstall\` removes it.
-// It brings the reader's answers on this opencode session's workpad pages into it, and sends a
+// It brings the reader's answers on this opencode session's workpad pads into it, and sends a
 // turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/workpad.
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
@@ -110,7 +110,7 @@ export const Workpad = async ({ client, directory }) => {
     const text = [
       ...pongs.map(a => a.text),
       ...(real.length
-        ? ['The reader answered on your workpad pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
+        ? ['The reader answered on your workpad pads (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
         : []),
     ].join('\\n')
     if (await send(session, text)) {
@@ -149,7 +149,7 @@ export const Workpad = async ({ client, directory }) => {
       if (!idle || !busy.has(session)) return
       busy.delete(session)
       if (!known.has(session)) return
-      // pages it made this turn: the channel looks for them now, not at its next round
+      // pads it made this turn: the channel looks for them now, not at its next round
       tell({ follow: session })
       if (await bring(session)) return
       const left = await run(['hook', 'stop'], session)
