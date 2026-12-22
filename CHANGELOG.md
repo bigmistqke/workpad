@@ -18,6 +18,21 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- **The agent that writes a page follows it, and is told what brings its answers.** `workpad new`
+  (with or without `--file`) and `workpad set` on a page nobody follows make the agent its follower
+  and say on standard error whether its channel or a listen brings the reader's answers, or the
+  `workpad listen` to run. Without an agent identity, `new` says nobody follows the page.
+- **Joining a page another agent follows hears it from then on.** `workpad check` and `show` on such
+  a page no longer replay what the other agent already received; `workpad listen --page` still
+  takes up the backlog.
+- **A form in a served file reaches agents.** Once a served markdown file (`/-/<path>.md`) has been
+  opened or answered, `workpad status`, `thread` and `listen --unfollowed` count it as a page.
+  Write it as `--page=-/<path>.md` or `--page <path>.md`.
+- **`::task{id=… page=…}` shows a task list's window anywhere on a page,** live, with its chat when
+  it is the page's own; `page` defaults to the block's page. A plugin's block places one with
+  `ctx.markdown`. Use it on a job's page in place of a `::::timeline` copy of the steps.
+- New route `GET /api/wp/followers?page=`, and `api.followers` for plugins.
+
 - A page on another machine's board (an ssh remote of the machine config) comes to a session's
   channel like a local one: `workpad listen --channel --page mini:rg/develop/workpad-dev` (the
   remote's name, a colon, the page's path on that server). The shared server reads the remote
@@ -51,6 +66,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   `workpad settle` still names it.
 
 ### For readers
+
+- **The page's dot says whether answers reach its agent.** It is green only when an agent that
+  follows the page listens there; when its agents don't, it turns the warning colour and says
+  "<agent> isn't listening; answers wait unreceived". An answer or comment nobody received says
+  "not received:" and why.
+- **A card's running task lists fold past the first two** under "+N more…", the latest to move shown.
 
 - **Remove a page from the overview:** right-click a page's card for a menu, Archive or Delete…; a dialog
   confirms it, listing what still waits on the page (questions, unread messages, running task
@@ -101,6 +122,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   cookie with the old name is still accepted, so nobody has to sign in again for this change.
 
 ### For contributors
+
+- A plugin can ship a `block.ts` beside its `client.ts`, built as its own browser module, `block.js`.
 
 - `createHub` has a `solo` option, a project served as the whole root at `/`, and `workpad serve` makes
   that instead of `createServer`: a server of one project is no second shape, and the router's
