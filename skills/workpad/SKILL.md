@@ -323,7 +323,10 @@ docks its steps in a window, with the task list's chat under them.
    enough to finish within about ten minutes, and keep the last one,
    "Reviewed and merged", for yourself when an agent does the rest.
 2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
-   A planned task list shows nowhere until its first log or tick.
+   A planned task list shows nowhere until its first log or tick. To show
+   it in a page's text as well (a job's Tasks section), write
+   `::task{id=<id> page=<page>}`: its window, live; never a `::::timeline`
+   copy of its steps.
 3. **Move it as you go, never at the end.** A `task log` line the moment
    you start each step, and every few minutes in a long one; one tick per
    command, the moment that step is done, before you start the next (never
@@ -571,13 +574,20 @@ workpad agent name "logger fix"
 
 You are **subscribed** to (you follow) a page you make with `workpad new`,
 one you show or check by name (`workpad show <file>`, `workpad check
-<file>`), and one you listen on with `workpad listen --page`: a page you
-write is a page you follow. The page is yours to see to (a plugin reminds
+<file>`), one you `workpad set` a block on when nobody follows it, and one
+you listen on with `workpad listen --page`: a page you write is a page you
+follow. On a page another agent already follows, `show` and `check` make
+you hear it from then on, not what that agent received before;
+`workpad listen --page` takes up the backlog. A served markdown file with
+a form counts as a page once opened or answered: its id is
+`-/<path>.md` (write `--page=-/<path>.md`). The page is yours to see to (a plugin reminds
 you of what is left on it), and a plugin's channel brings you its answers,
 also those the reader gave before you followed it. `show` and `check` say
 `you follow <page>` and what brings its answers; when they say nothing of
 yours listens there (no channel, or your session's channel is on another
-project's server), run the `listen` they name. When the user hands you a page that already exists,
+project's server), run the `listen` they name: the page's dot is green
+only when an agent that follows it listens, and otherwise tells the reader
+you aren't listening. When the user hands you a page that already exists,
 listen on it once and it is yours too (with a confirmed channel, `workpad
 listen --channel --page <file>`, which exits at once); never copy it with
 `workpad new`. A page someone else writes for you needs a follower before
