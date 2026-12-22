@@ -18,7 +18,7 @@ const readerSays = (dir: string, page: string, chat: string, id: string) =>
   )
 
 test(
-  'wait: with the answer, what is still unanswered on the page and the command to wait again',
+  'wait: with the answer, what is still open on the page and the command to wait again',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { p: `# Two\n\n${FORM('first')}\n${FORM('second')}` } })
@@ -39,7 +39,7 @@ test(
     assert.equal(JSON.parse(out).type, 'first')
     // it may have exited already by the time the answer is read
     if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-    assert.match(stderr, /still unanswered on p: second → run `workpad listen --wait --page \S*p\.md` again/)
+    assert.match(stderr, /still open on p: second → run `workpad listen --wait --page \S*p\.md` again/)
     assert.deepEqual(errors, [])
   },
 )
@@ -56,7 +56,7 @@ test('wait: an open form whose chat talked within it is marked, to --settles it'
   readerSays(proj.dir, 'p', 'first', 'c1')
   await until('the message', () => wait.output())
   if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-  assert.match(stderr, /still unanswered on p: first \(its chat talked: --settles if it decided it\), second → run/)
+  assert.match(stderr, /still open on p: first \(its chat talked: --settles if it decided it\), second → run/)
 })
 
 test(

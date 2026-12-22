@@ -56,7 +56,7 @@ test(
       const s = await status(page)
       return s?.state === 'unfollowed' ? s : null
     })
-    assert.equal(nobody.text, 'not received: no one follows this page — it waits until an agent listens')
+    assert.equal(nobody.text, 'not received: no one follows this pad — it waits until an agent listens')
     assert.equal(nobody.kind, null, 'quiet: muted, not a warning')
     await becomes(() => page.locator('[data-toast=sent]').count(), 0, 'no toast besides')
     await shoot(page, 'unfollowed-form', 'form[name=pick]')
@@ -157,11 +157,11 @@ test(
         unheard: d.hasAttribute('data-wp-unheard'),
         title: d.getAttribute('title'),
       }))
-    await becomes(dot, { agent: false, unheard: true, title: "Live · Job isn't listening; answers wait unreceived" })
+    await becomes(dot, { agent: false, unheard: true, title: "Live · Job isn't listening; answers are not received" })
     await page.click('.wp-live')
     await becomes(
       () => page.locator('.wp-listeners:popover-open p').first().textContent(),
-      "Job isn't listening on this page: what you send waits unreceived until it listens.",
+      "Job isn't listening on this pad: what you send is not received until it listens.",
     )
     await page.keyboard.press('Escape')
     await shoot(page, 'unheard-dot', 'header')
@@ -175,7 +175,7 @@ test(
     const listen = proj.spawnWith(job, 'listen', '--page', 'q')
     t.after(() => void listen.kill())
     await until('the job got it', () => listen.output(), START)
-    await becomes(dot, { agent: true, unheard: false, title: 'Live · 2 listen on this page' })
+    await becomes(dot, { agent: true, unheard: false, title: 'Live · 2 listen on this pad' })
     await until('received', async () => (await page.$('form[name=pick][data-wp-received]')) || null)
     assert.deepEqual(errors, [])
   },
@@ -211,7 +211,7 @@ test(
       const s = await status(page)
       return s?.state === 'late' ? s : null
     })
-    assert.equal(late.text, 'not received after 10 min, and no one follows this page')
+    assert.equal(late.text, 'not received after 10 min, and no one follows this pad')
     assert.equal(late.kind, 'warn')
     const colours = await page.evaluate(() => {
       const probe = document.body.appendChild(document.createElement('i'))

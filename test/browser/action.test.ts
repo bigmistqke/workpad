@@ -118,8 +118,8 @@ test(
         ['c-5', 'Call 5'],
       ],
     )
-    assert.doesNotMatch(listened.stderr, /still unanswered on dash: .*investigate/)
-    assert.doesNotMatch(listened.stderr, /still unanswered on dash: .*redeploy/)
+    assert.doesNotMatch(listened.stderr, /still open on dash: .*investigate/)
+    assert.doesNotMatch(listened.stderr, /still open on dash: .*redeploy/)
 
     // the button says where its press went: received, then handled
     const line = page.locator('button[data-wp-action=investigate] + .wp-action-status').first()

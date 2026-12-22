@@ -28,7 +28,7 @@ export function bottomBar(): Bar {
   const el = document.createElement('nav')
   el.id = 'wp-bar'
   el.dataset.wpFrame = 'bar'
-  el.setAttribute('aria-label', 'what waits on this page')
+  el.setAttribute('aria-label', 'what waits on this pad')
   const pills = document.createElement('div')
   pills.className = 'wp-bar-pills'
   const rule = document.createElement('span')
@@ -37,8 +37,8 @@ export function bottomBar(): Bar {
   const menu = document.createElement('button')
   menu.type = 'button'
   menu.className = 'wp-bar-menu'
-  menu.title = "The page's sections, questions and chats"
-  menu.setAttribute('aria-label', "the page's contents")
+  menu.title = "The pad's sections, questions and chats"
+  menu.setAttribute('aria-label', "the pad's contents")
   menu.innerHTML = STRUCTURE_ICON
   el.append(pills, rule, menu)
   // in the page's root, after its content: #wp-main alone is drawn anew on an update

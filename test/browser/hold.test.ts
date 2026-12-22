@@ -25,7 +25,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   // what the command refuses: no reason, a form the page doesn't have, a release of one not held
   const bare = proj.run(['hold', 'p', 'merge'])
   assert.equal(bare.status, 1)
-  assert.match(bare.stderr, /usage: workpad hold <page\|file> <form>… "<reason>"/)
+  assert.match(bare.stderr, /usage: workpad hold <pad\|file> <form>… "<reason>"/)
   const wrong = proj.run(['hold', 'p', 'nope', 'waits'])
   assert.equal(wrong.status, 1)
   assert.match(wrong.stderr, /no form nope on p: its questions are merge, other/)

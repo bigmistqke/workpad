@@ -38,7 +38,7 @@ function apply() {
     win.toggleAttribute('data-wp-maximized', on)
     const button = win.querySelector<HTMLButtonElement>(':scope > .wp-window-bar [data-wp-maximize]')
     if (button) {
-      const title = on ? 'Back into the page (Esc)' : 'Fill the window'
+      const title = on ? 'Back into the pad (Esc)' : 'Fill the window'
       setAttr(button, 'title', title)
       setAttr(button, 'aria-label', title)
       setAttr(button, 'aria-pressed', String(on))

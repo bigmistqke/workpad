@@ -317,7 +317,7 @@ function listGone(list: Thread[]) {
   title.textContent = `${list.length} comment thread${list.length === 1 ? '' : 's'}`
   const note = document.createElement('p')
   note.className = 'wp-orphan-comments-note'
-  note.textContent = `The text ${list.length === 1 ? 'it was' : 'they were'} on is no longer on this page.`
+  note.textContent = `The text ${list.length === 1 ? 'it was' : 'they were'} on is no longer on this pad.`
   const quotes = list.map(t => {
     const quote = document.createElement('blockquote')
     quote.className = 'wp-thread-quote'
@@ -377,7 +377,7 @@ function drawParts() {
         html`<div class="wp-thread-head">
             <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
             ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
-            <p class="wp-thread-detached" hidden>This passage is no longer on the page.</p>
+            <p class="wp-thread-detached" hidden>This passage is no longer on the pad.</p>
           </div>
           <div class="wp-thread-chat"></div>
           <div class="wp-thread-actions">

@@ -51,7 +51,7 @@ test(
 )
 
 test(
-  'new: an open tab says "New page: <title>", and a click opens it; the new page\'s own tab is not told',
+  'new: an open tab says "New pad: <title>", and a click opens it; the new page\'s own tab is not told',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { home: '# Home\n\nText.\n' } })
@@ -69,7 +69,7 @@ test(
     assert.equal(made.status, 0, made.stderr)
     const toast = page.locator('.wp-toast[data-toast=created]')
     await toast.waitFor({ state: 'visible' })
-    await becomes(async () => (await toast.textContent())?.trim(), 'New page: A fresh page')
+    await becomes(async () => (await toast.textContent())?.trim(), 'New pad: A fresh page')
 
     await toast.click()
     await page.waitForURL(proj.url('fresh'))
@@ -92,13 +92,13 @@ test(
     const later = proj.run(['new', 'later', '--file', '-'], { input: '# Later\n' })
     assert.equal(later.status, 0, later.stderr)
     assert.equal(later.stdout.trim(), proj.url('later'), 'made under the name its tab waits at')
-    await page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' }).waitFor({ state: 'visible' })
+    await page.locator('.wp-toast[data-toast=created]', { hasText: 'New pad: Later' }).waitFor({ state: 'visible' })
     await until('the page in its tab', () =>
       waiting.evaluate(() => document.querySelector('h1')?.textContent === 'Later' || null),
     )
     await becomes(() => waiting.locator('.wp-toast[data-toast=created]').count(), 0)
     // the cursor on the toast keeps it past its time; a second after the cursor leaves, it goes
-    const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' })
+    const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New pad: Later' })
     await laterToast.hover()
     await page.clock.fastForward(8000)
     await becomes(() => laterToast.isVisible(), true, 'held while the cursor is on it')

@@ -92,11 +92,11 @@ test(
     let state = await columns('state')
     assert.deepEqual(
       state.map(c => c.title),
-      ['Waiting for you', 'Active', 'Quiet', 'Without pages'],
+      ['Waiting for you', 'Active', 'Quiet', 'Without pads'],
     )
     assert.deepEqual(
       state.map(c => c.state),
-      ['1 page', '2 pages', '7 pages', '3 projects'],
+      ['1 pad', '2 pads', '7 pads', '3 projects'],
     )
     assert.ok(
       state.every(c => c.window),
@@ -196,7 +196,7 @@ test(
         'old',
         ...[1, 2, 3, 4, 5, 6].map(n => `more-${n}`),
         'docs-only',
-        'Without pages',
+        'Without pads',
       ],
     )
     // the column of a project with only documents: its files aren't in the overview (a checkout can

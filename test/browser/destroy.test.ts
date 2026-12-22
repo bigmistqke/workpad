@@ -92,7 +92,7 @@ test(
           return String((err as { stderr?: string }).stderr)
         }
       })(),
-      /there is no page temp/,
+      /there is no pad temp/,
     )
     watch.kill()
     assert.deepEqual(

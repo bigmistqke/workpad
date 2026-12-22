@@ -73,7 +73,7 @@ test('no role: once its channel is confirmed, an agent hears every page, also on
   const ch = await channel(proj, 's1')
   assert.deepEqual(await subscribers(proj, 'before'), [], 'unconfirmed: it hears nothing')
   const said = await pingpong(proj, ch, 's1')
-  assert.match(said, /You hear every page, also those made later: 1 page now: before\./)
+  assert.match(said, /You hear every pad, also those made later: 1 pad now: before\./)
   // a page another agent makes later, and one written straight to disk
   proj.run(['new', 'later'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
   fs.writeFileSync(path.join(proj.dir, '.workpad', 'pages', 'later.md'), FORM)
@@ -84,7 +84,7 @@ test('no role: once its channel is confirmed, an agent hears every page, also on
   assert.deepEqual(await subscribers(proj, 'deep/later'), ['s1'])
   assert.deepEqual(await subscribers(proj, 'later'), ['s1', 's2'], 'in the order they came: s1 by its ping')
   // the agent list says it
-  assert.match(proj.run(['agent', 'list']).stdout, /^s1\n {2}no role: hears every page, also those made later$/m)
+  assert.match(proj.run(['agent', 'list']).stdout, /^s1\n {2}no role: hears every pad, also those made later$/m)
 })
 
 test(
@@ -99,11 +99,11 @@ test(
     const w43 = await channel(proj, 'w43')
     // the coordinator's role by flag; the workers' by the environment a spawner sets
     const leadSaid = await pingpong(proj, lead, 'lead', {})
-    assert.match(leadSaid, /every page/)
+    assert.match(leadSaid, /every pad/)
     const again = proj.run(['agent', 'ping', '--role', 'coordinator'], { env: { CLAUDE_CODE_SESSION_ID: 'lead' } })
-    assert.match(again.stdout, /your role coordinator hears: every page, also those made later/)
+    assert.match(again.stdout, /your role coordinator hears: every pad, also those made later/)
     const said = await pingpong(proj, w42, 'w42', { WORKPAD_ROLE: 'worker', WORKPAD_SET: 'job=42' })
-    assert.match(said, /your role worker \(job=42\) hears: jobs\/42\/, own: 1 page now: jobs\/42\/plan\./)
+    assert.match(said, /your role worker \(job=42\) hears: jobs\/42\/, own: 1 pad now: jobs\/42\/plan\./)
     await pingpong(proj, w43, 'w43', { WORKPAD_ROLE: 'worker', WORKPAD_SET: 'job=43' })
 
     // a worker shows the page it wrote outside its job's folder: its own
@@ -133,7 +133,7 @@ test(
     assert.deepEqual(ids(w43), ['p43'])
     const list = proj.run(['agent', 'list']).stdout
     assert.match(list, /^w42\n {2}role worker \(job=42\): hears jobs\/42\/, own$/m)
-    assert.match(list, /^lead\n {2}role coordinator: hears every page, also those made later$/m)
+    assert.match(list, /^lead\n {2}role coordinator: hears every pad, also those made later$/m)
   },
 )
 
@@ -225,7 +225,7 @@ test('a git worktree of the project uses its board: its commands and its channel
 
   // `workpad init` there gives it a board of its own
   const init = run(wt, 'init')
-  assert.match(init.stdout, /a board of its own now/)
+  assert.match(init.stdout, /a project of its own now/)
   assert.equal(fs.realpathSync(run(wt, 'root').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
 })
 

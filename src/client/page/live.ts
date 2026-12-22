@@ -56,13 +56,13 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
     // followed, and none of its followers listens: what the reader sends reaches no agent of the page
     dot.toggleAttribute('data-wp-unheard', live && hasAnswers && !reached && followers.length > 0)
     dot.title = !live
-      ? 'Reconnecting… the page may be out of date'
+      ? 'Reconnecting… the pad may be out of date'
       : !hasAnswers
         ? 'Live'
         : reached
-          ? `Live · ${listeners.length === 1 ? 'one listens' : `${listeners.length} listen`} on this page`
+          ? `Live · ${listeners.length === 1 ? 'one listens' : `${listeners.length} listen`} on this pad`
           : followers.length
-            ? `Live · ${notListening(followers)}; answers wait unreceived`
+            ? `Live · ${notListening(followers)}; answers are not received`
             : 'Live · nobody is listening right now; answers wait in the log'
     dot.setAttribute('aria-label', dot.title)
   }
@@ -104,12 +104,12 @@ function listenersPopup(dot: HTMLElement, api: Api) {
     box.replaceChildren()
     const title = document.createElement('div')
     title.className = 'wp-listeners-title'
-    title.textContent = listeners.length ? 'Listening on this page' : 'Nobody is listening'
+    title.textContent = listeners.length ? 'Listening on this pad' : 'Nobody is listening'
     box.append(title)
     // the page's agent isn't listening: said first, whoever else listens
     if (!reached && followers.length) {
       const p = document.createElement('p')
-      p.textContent = `${notListening(followers)} on this page: what you send waits unreceived until ${followers.length === 1 ? 'it listens' : 'one of them listens'}.`
+      p.textContent = `${notListening(followers)} on this pad: what you send is not received until ${followers.length === 1 ? 'it listens' : 'one of them listens'}.`
       box.append(p)
     }
     if (!listeners.length) {

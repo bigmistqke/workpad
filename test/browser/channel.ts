@@ -63,7 +63,7 @@ export async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof chan
   const p = await until('the pong pushed', () => pushed(ch).find(m => m.meta.type === 'pong'))
   const code = p.content.match(/`workpad agent ping (\w+)`/)![1]!
   assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed/)
-  assert.match(proj.run(['agent', 'ping'], { env }).stdout, /^answers on your pages come to you already/)
+  assert.match(proj.run(['agent', 'ping'], { env }).stdout, /^answers on your pads come to you already/)
 }
 
 

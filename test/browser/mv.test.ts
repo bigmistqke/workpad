@@ -139,10 +139,10 @@ test('mv: refused onto a page that is there, and for a repository file', { timeo
   t.after(() => proj.close())
   const taken = proj.run(['mv', 'a', 'b'])
   assert.equal(taken.status, 1)
-  assert.match(taken.stderr, /there is a page b already: nothing was moved/)
+  assert.match(taken.stderr, /there is a pad b already: nothing was moved/)
   const repo = proj.run(['mv', 'README.md', 'readme'])
   assert.equal(repo.status, 1)
-  assert.match(repo.stderr, /-\/README\.md is a file of the repository, not a page/)
+  assert.match(repo.stderr, /-\/README\.md is a file of the repository, not a pad/)
   assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/a.md')))
 })
 

@@ -160,7 +160,7 @@ test(
       '  form Which strategy? 💬* * ☐',
       '2 Chat bars',
       '  form Name or icon? * ☐',
-      '  chat Questions or remarks about this page *',
+      '  chat Questions or remarks about this pad *',
     ])
     await becomes(panel.locator('.wp-outline-filter [aria-pressed=true]'), 'Needs You')
     // the filter across the foot, one padded row
@@ -180,7 +180,7 @@ test(
       '2 Chat bars',
       '  form Name or icon? * ☐',
       '3 Small fixes',
-      '  chat Questions or remarks about this page *',
+      '  chat Questions or remarks about this pad *',
     ])
     await shoot(page, 'outline-all')
     // remembered

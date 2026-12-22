@@ -127,6 +127,6 @@ test(
     // a ping from A's folder moves the session's channel to A's board, from B's
     const atA = spawnSync(process.execPath, [CLI, 'agent', 'ping'], { cwd: a.dir, env: pingEnv, encoding: 'utf8' })
     assert.equal(atA.status, 0, atA.stderr)
-    assert.match(atA.stdout, new RegExp(`moves to this board from the one of ${fs.realpathSync(b.dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    assert.match(atA.stdout, new RegExp(`moves to this project from the one of ${fs.realpathSync(b.dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   },
 )

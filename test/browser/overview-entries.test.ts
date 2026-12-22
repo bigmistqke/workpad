@@ -132,7 +132,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   // the menu: a row for the root and one a remote, the ssh remote's dot at the end, the root's empty slot as wide
   await tab.click('.wp-filter-button[data-wp-filter=servers]')
   await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row .wp-label').allTextContents(), ['root', 'mini'])
-  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-count').allTextContents(), ['2 pages', '1 page'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-count').allTextContents(), ['2 pads', '1 pad'])
   await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row').nth(1).getAttribute('data-state'), 'up')
   const ends = await tab.$$eval('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
   assert.equal(new Set(ends).size, 1, `the dots line up: ${ends}`)

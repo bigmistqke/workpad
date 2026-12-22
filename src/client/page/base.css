@@ -1326,7 +1326,7 @@ form.wp-form {
   position: relative;
 }
 form.wp-form[data-wp-open] {
-  --wp-state-text: '● unanswered';
+  --wp-state-text: '● open';
   --wp-window-state-color: var(--accent);
 }
 form.wp-form[data-wp-received] {
@@ -1334,7 +1334,7 @@ form.wp-form[data-wp-received] {
   --wp-window-state-color: color-mix(in srgb, var(--ok) 70%, var(--muted));
 }
 form.wp-form[data-wp-pending] {
-  --wp-state-text: '● waiting for an agent';
+  --wp-state-text: '● not received';
   --wp-window-state-color: var(--wp-sending);
 }
 form.wp-form[data-wp-state='sending'] {

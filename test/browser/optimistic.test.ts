@@ -91,13 +91,13 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // where it went: nobody listens on this page
   await becomes(
     async () => (await form()).label,
-    'not received: no one follows this page — it waits until an agent listens',
+    'not received: no one follows this pad — it waits until an agent listens',
     'not "sent" again',
   )
   await becomes(async () => (await form()).beside, true, 'beside the send button, where the eye is')
-  // confirmed, waiting for an agent to receive it: still grey
+  // confirmed, not received yet: still grey
   await becomes(async () => (await form()).outline, () => color('--wp-sending'), 'pending: grey')
-  await becomes(async () => (await form()).word, '"● waiting for an agent"')
+  await becomes(async () => (await form()).word, '"● not received"')
   // then the button is itself again
   await onTheClock(page, 'its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')

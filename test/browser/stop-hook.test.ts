@@ -40,7 +40,7 @@ test(
     // no channel written for the project: how to get one, then the listen for a session that stays without
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session has no channel: run `workpad claude install`, then start a session with the channel; a session that stays without one: run `workpad listen --wait --page \S*mine\.md` in the background\./,
+      /On your pad mine: nobody listens for ask\. Before ending your turn: this session has no channel: run `workpad claude install`, then start a session with the channel; a session that stays without one: run `workpad listen --wait --page \S*mine\.md` in the background\./,
     )
     // the channel written (the flag can't be read here: no claude process above the hook, and it isn't guessed):
     // confirm it, and nothing else yet
@@ -48,7 +48,7 @@ test(
     const possible = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
     assert.match(
       possible,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it/,
+      /On your pad mine: nobody listens for ask\. Before ending your turn: this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it/,
     )
     assert.doesNotMatch(possible, /listen --wait/)
     fs.rmSync(path.join(proj.dir, '.mcp.json'))
@@ -150,7 +150,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const reason: string = JSON.parse(stop.stdout).hookSpecificOutput.additionalContext
-  const one = reason.match(/run one listen for these pages in the background: `workpad listen --wait ((?:--page \S+ ?)+)`/)
+  const one = reason.match(/run one listen for these pads in the background: `workpad listen --wait ((?:--page \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
     one[1]

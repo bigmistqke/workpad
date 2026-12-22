@@ -446,7 +446,7 @@ test(
       }
     })
     assert.deepEqual(summary.headings, ['1 comment thread'], 'one heading: no chat is gone')
-    assert.match(summary.summary, /^No longer on this page\s*1 comment thread$/)
+    assert.match(summary.summary, /^No longer on this pad\s*1 comment thread$/)
 
     // ☰'s line goes to it: the place shows, unfolded, the thread open, the badge beside its quote
     await page.click('#wp-bar .wp-bar-menu')
@@ -471,7 +471,7 @@ test(
           row.getBoundingClientRect().top > document.querySelector('#wp-main')!.getBoundingClientRect().bottom - 1,
       }
     })
-    assert.equal(got.note, 'The text it was on is no longer on this page.')
+    assert.equal(got.note, 'The text it was on is no longer on this pad.')
     assert.equal(got.quote, 'with all of its section')
     assert.ok(got.afterContent, 'after the page’s content')
     // its quote closes the thread and opens it again, as its badge does

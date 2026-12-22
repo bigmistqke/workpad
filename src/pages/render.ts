@@ -72,7 +72,7 @@ const THEME_SCRIPT = raw(
  * place while a section in it shows, and its summary names their headings (src/client/page/gone.ts).
  */
 const GONE = html`<details class="wp-frame-gone" data-wp-frame="gone" hidden>
-  <summary>No longer on this page<span class="wp-frame-gone-counts"></span></summary>
+  <summary>No longer on this pad<span class="wp-frame-gone-counts"></span></summary>
 </details>`
 
 const CODE_LANG: Record<string, string> = {
@@ -634,14 +634,14 @@ function columnBar(title: Html | string, state: string | null, opts: { note?: st
   </header>`
 }
 
-const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
+const pagesCount = (n: number) => (n === 1 ? '1 pad' : `${n} pads`)
 
 /** The projects without pages, folded into one column at the end: a window, its bar the fold's summary. */
 function emptyColumn(projects: BoardProject[]) {
   if (!projects.length) return ''
   return html`<details class="wp-board-column wp-board-empty wp-window">
     <summary class="wp-board-head wp-window-bar">
-      <span class="wp-window-name"><h2 class="wp-window-title">Without pages</h2></span>
+      <span class="wp-window-name"><h2 class="wp-window-title">Without pads</h2></span>
       <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
     </summary>
     <ul class="wp-board-cards">
@@ -717,7 +717,7 @@ function labelsMenu(columns: LabelColumn[]) {
   const rows = columns.flatMap(c =>
     c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
   )
-  return filterMenu('labels', 'Labels', 'Show only the pages with the labels picked', rows)
+  return filterMenu('labels', 'Labels', 'Show only the pads with the labels picked', rows)
 }
 
 /**
@@ -727,7 +727,7 @@ function labelsMenu(columns: LabelColumn[]) {
  */
 function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
   const count = (s: BoardServer) =>
-    s.remote?.state === 'down' && s.pages === 0 ? (s.remote.local ? 'not running' : 'can’t reach') : s.pages === 1 ? '1 page' : `${s.pages} pages`
+    s.remote?.state === 'down' && s.pages === 0 ? (s.remote.local ? 'not running' : 'can’t reach') : s.pages === 1 ? '1 pad' : `${s.pages} pads`
   const rows = servers.map(s => ({
     value: s.name,
     hue: hues.get(s.name) ?? labelHue(s.name),
@@ -737,7 +737,7 @@ function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
       ? html`<span class="wp-board-remote-dot" title="${s.remote.error ? `${s.name}: ${s.remote.error}` : `${s.name}: ${REMOTE_SAID[s.remote.state]}`}"></span>`
       : html`<span class="wp-filter-nodot"></span>`,
   }))
-  return filterMenu('servers', 'Servers', 'Show only the pages of the servers picked', rows)
+  return filterMenu('servers', 'Servers', 'Show only the pads of the servers picked', rows)
 }
 
 function board(
@@ -779,7 +779,7 @@ function board(
   const labelColumn = (col: LabelColumn<BoardProject>) =>
     html`<section class="wp-board-column wp-window wp-board-label">
       ${columnBar(col.label ?? 'Without a label', pagesCount(col.cards.length), {
-        note: col.label == null ? 'Pages with no labels in their frontmatter' : `Pages labelled ${col.label}`,
+        note: col.label == null ? 'Pads with no labels in their frontmatter' : `Pads labelled ${col.label}`,
       })}
       ${cards(col.cards, projects.length > 1)}
     </section>`
@@ -787,7 +787,7 @@ function board(
   // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
     html`<section class="wp-board-column wp-window wp-board-docs" data-wp-base="${p.base}">
-      ${columnBar(html`<a href="${p.url ?? `${p.base}/`}">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
+      ${columnBar(html`<a href="${p.url ?? `${p.base}/`}">${p.label}</a>`, 'no pads', { note: p.dir.replace(os.homedir(), '~') })}
       <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
@@ -804,7 +804,7 @@ function board(
         ${raw(SEARCH_ICON)}<span class="wp-board-tokens"></span><input
           type="search"
           class="wp-board-search"
-          placeholder="Search pages, projects, files"
+          placeholder="Search pads, projects, files"
           aria-label="Search the overview"
           aria-keyshortcuts="/"
           autocomplete="off"
@@ -822,9 +822,9 @@ function board(
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>
-      ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
-      ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
-      ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)}
+      ${stateColumn('waiting', 'Waiting for you', 'Pads with a question for you, a message you haven’t read or an answer no agent received')}
+      ${stateColumn('active', 'Active', `Pads changed in the last ${hours} hours or with work running, nothing waiting on them`)}
+      ${stateColumn('quiet', 'Quiet', `Pads not changed in the last ${hours} hours, nothing waiting on them`)}
       ${chats} ${documents} ${emptyColumn(empty)}
     </div>
     ${many &&
@@ -1066,7 +1066,7 @@ export function createRender(
           [
             { value: html`<code>${project.dir}</code>`, shrinks: true },
             project.files && { value: html`<a href="${ctx.base ?? ''}/-/">files</a>` },
-            { value: html`<a href="${ctx.base ?? ''}/_/docs">how to write pages</a>` },
+            { value: html`<a href="${ctx.base ?? ''}/_/docs">how to write pads</a>` },
           ],
           { line: true },
         )}</div>`
@@ -1107,7 +1107,7 @@ export function createRender(
         }
         const list = page.pages.length
           ? pageList(page.pages, ctx.base ?? '')
-          : html`<p class="wp-meta">No pages yet.</p>`
+          : html`<p class="wp-meta">No pads yet.</p>`
         const view = page.id
           ? html`<h1>${page.id}</h1>
               ${conversations(page.chats ?? [])}${list}
@@ -1187,7 +1187,7 @@ export function createRender(
     let ownStyle: string | undefined
     if (own !== undefined) {
       const file = typeof own === 'string' && own.trim() ? path.resolve(path.dirname(page.file), own.trim()) : null
-      if (!file) (out.problems ??= []).push(`frontmatter: \`style\` takes the path of a stylesheet beside the page, not \`${String(own)}\``)
+      if (!file) (out.problems ??= []).push(`frontmatter: \`style\` takes the path of a stylesheet beside the pad, not \`${String(own)}\``)
       else if (!within(file, ctx.project.dir) || !file.endsWith('.css'))
         (out.problems ??= []).push(`frontmatter: \`style: ${own}\` is not a .css file in the project`)
       else if (!fs.existsSync(file)) (out.problems ??= []).push(`frontmatter: \`style: ${own}\`: no such file`)
@@ -1263,15 +1263,15 @@ export function createDocs(blocks: () => ResolvedBlocks) {
       const lines = all.filter(t => t.menu!.group === group).map(t => `  ${t.name.padEnd(width)}${t.menu!.summary}`)
       return lines.length ? `${title}\n${lines.join('\n')}` : ''
     }).filter(Boolean)
-    return `# Pages
+    return `# Pads
 
-A page is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
+A pad is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a pad.
 
 \`\`\`\`text
 ${groups.join('\n\n')}
 \`\`\`\`
 
-Examples: a page per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a page: \`examples/.workpad/pages/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
+Examples: a pad per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a pad: \`examples/.workpad/pages/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
 `
   }
 }

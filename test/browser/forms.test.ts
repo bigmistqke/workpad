@@ -86,7 +86,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     return m.color ? m : null
   })
   assert.equal(mark.frame, 'solid', 'framed all round: a window')
-  assert.equal(mark.word, '"● unanswered"')
+  assert.equal(mark.word, '"● open"')
   assert.equal(mark.color, true, 'in the accent')
   assert.ok(mark.after, 'after the title')
 
@@ -108,7 +108,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   )
   await until('the dot says an agent listens', async () => {
     const [agent, title] = await dot()
-    return (agent && title === 'Live · one listens on this page') || null
+    return (agent && title === 'Live · one listens on this pad') || null
   })
   // a click on the dot lists who listens
   await page.click('.wp-live')
@@ -327,7 +327,7 @@ test(
     await becomes(() => page.textContent('.wp-elsewhere-toggle'), '2')
     await becomes(
       () => page.getAttribute('.wp-elsewhere-toggle', 'aria-label'),
-      'Awaiting you: 2 questions and messages on another page',
+      'Awaiting you: 2 questions and messages on another pad',
     )
     await becomes(() => page.locator('.wp-elsewhere-list').isHidden(), true, 'closed until clicked')
     await page.click('.wp-elsewhere-toggle')
@@ -403,7 +403,7 @@ test(
     await page.click('form[name=ask] button')
     await until(
       'says nobody follows',
-      async () => (await line()) === 'not received: no one follows this page — it waits until an agent listens' || null,
+      async () => (await line()) === 'not received: no one follows this pad — it waits until an agent listens' || null,
     )
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
@@ -420,7 +420,7 @@ test(
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
-    await becomes(async () => await line() !== 'not received: no one follows this page — it waits until an agent listens', true)
+    await becomes(async () => await line() !== 'not received: no one follows this pad — it waits until an agent listens', true)
     assert.deepEqual(errors, [])
   },
 )
@@ -468,7 +468,7 @@ Nothing to answer.
   // the form in it says so too
   await becomes(
     () => page.$eval('form[name=ask] .wp-form-state', el => getComputedStyle(el, '::before').content),
-    '"● unanswered"',
+    '"● open"',
   )
   // answered: the dot is plain again
   await page.check('input[value=Yes]')

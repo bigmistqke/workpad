@@ -1,5 +1,5 @@
 // A form is a window (base.css .wp-window): a bar with its question's title and where it stands
-// ("● unanswered", "● waiting for an agent", …), and its body. A chat in it is no window of its own:
+// ("● open", "● not received", …), and its body. A chat in it is no window of its own:
 // a band across the form, edge to edge, its bar (its title, the unread badge, ↘) and every message
 // and its box under it; a form can hold several, prose between them, each named in the form
 // (`<form>/<name>`; a bare `::chat` is the form's own, put there). Folded (finished), the window
@@ -96,7 +96,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   )
   assert.equal(new Set(faces).size, 1, `one face: ${[...new Set(faces)].join(' | ')}`)
   const state = () => bar.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
-  await becomes(state, '"● unanswered"')
+  await becomes(state, '"● open"')
   // framed: its border, or in the page an inset line (base.css: what sticks draws its own)
   const frame = await form.evaluate(el => {
     const s = getComputedStyle(el)
@@ -165,7 +165,7 @@ test('form window: its bar holds the title and the state; chats are bands across
 
   // the page's chat: its label is its title, no line of prose above it
   const pageChat = page.locator('.wp-chat-window[data-chat=page]')
-  await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this page')
+  await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this pad')
   await becomes(() => page.locator('.wp-chat-block > p').count(), 0)
   await shoot(page, 'page-chat', '.wp-chat-block')
 
@@ -181,10 +181,10 @@ test('form window: its bar holds the title and the state; chats are bands across
   )
   await shoot(page, 'window-image', '.wp-window:has(img)')
 
-  // answering: "● waiting for an agent" in the bar
+  // answering: "● not received" in the bar
   await page.check('form[name=logger] input[value=pino]')
   await page.click('form[name=logger] button.wp-primary')
-  await until('pending', async () => ((await state()) === '"● waiting for an agent"' || null))
+  await until('pending', async () => ((await state()) === '"● not received"' || null))
 
   // an agent takes it: folded, its bar, the answer, a bar for each chat
   const wait = proj.spawn('listen', '--page', 'w')

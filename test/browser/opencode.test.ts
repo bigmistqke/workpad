@@ -111,7 +111,7 @@ test(
     await oc.message('s1', text)
     await oc.idle('s1')
     const sent = await until('sent on', () => oc.prompts[2])
-    assert.match(sent.body.parts[0].text, /^\[workpad\] On your workpad page mine: .*workpad handled a1/)
+    assert.match(sent.body.parts[0].text, /^\[workpad\] On your pad mine: .*workpad handled a1/)
     assert.equal(sent.body.agent, 'build')
     assert.deepEqual(sent.body.model, { providerID: 'p', modelID: 'm' })
     await oc.idle('s1')

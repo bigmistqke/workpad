@@ -68,7 +68,7 @@ test('numbered headings in the serif; questions and chats under them; the filter
   ])
 
   await show(page, 'all')
-  const page_chat = 'chat Questions or remarks about this page'
+  const page_chat = 'chat Questions or remarks about this pad'
   await becomes(() => lines(page), [
     '1 Plan',
     '  form Which one? *',

@@ -250,7 +250,7 @@ function dockButton(chat: Chat | undefined) {
     command="--dock"
     commandfor="${windowId(chat.win)}"
     aria-pressed="${String(docked)}"
-    title="${docked ? 'Put it back on the page' : 'Dock it: keep it at the bottom right while you scroll'}"
+    title="${docked ? 'Put it back on the pad' : 'Dock it: keep it at the bottom right while you scroll'}"
     aria-label="${docked ? 'put back' : 'dock'}"
   >
     ↘
@@ -288,7 +288,7 @@ function drawLine(line: Line, i: number) {
         open
           ? html`<span class="wp-outline-open" title="waiting for your answer">${raw(BOX_ICON)}</span>`
           : done
-            ? html`<span class="wp-outline-done" title="decided">${raw(QUESTION_ICON)}</span>`
+            ? html`<span class="wp-outline-done" title="handled">${raw(QUESTION_ICON)}</span>`
             : ''
       }<button type="button" class="wp-outline-title" title="${title}">${title}</button>${dockButton(own)}<span
         class="wp-outline-end"
@@ -364,11 +364,11 @@ function light() {
 
 /** What a filter says when it keeps nothing. */
 const EMPTY: Record<Filter, string> = {
-  all: 'No questions or chats on this page.',
-  forms: 'No questions on this page.',
-  chats: 'No chats on this page.',
+  all: 'No questions or chats on this pad.',
+  forms: 'No questions on this pad.',
+  chats: 'No chats on this pad.',
   needs: 'Nothing waits for you here.',
-  dangling: 'Nothing is gone from this page.',
+  dangling: 'Nothing is gone from this pad.',
 }
 
 /** Drawn while it is open, and as it opens (`opening`: not open yet). */
@@ -426,7 +426,7 @@ export function trackOutline(root: HTMLElement, core: Api) {
   panel.dataset.wpFrame = 'outline'
   panel.className = 'wp-outline'
   panel.popover = 'auto'
-  panel.setAttribute('aria-label', "the page's contents")
+  panel.setAttribute('aria-label', "the pad's contents")
   panel.innerHTML = String(
     html`<div class="wp-outline-kinds" role="group" aria-label="Show in Chats" hidden>
         <button type="button" data-kind="chats" title="Chats" aria-label="chats">${raw(CHAT_ICON)}</button

@@ -138,7 +138,7 @@ function scrollFromLog() {
   if (!last || last.id === scrolledTo) return
   scrolledTo = last.id
   const to = String(last.data?.to ?? '')
-  if (!scrollToTarget(root, to)) console.warn(`workpad scroll: nothing on the page matches ${JSON.stringify(to)}`)
+  if (!scrollToTarget(root, to)) console.warn(`workpad scroll: nothing on the pad matches ${JSON.stringify(to)}`)
 }
 
 // Appending is optimistic: the event is in the page's events at once, marked `sending`, so the page
@@ -164,7 +164,7 @@ async function append(
   action: string | null = null,
   at?: ActionPlace,
 ): Promise<WpEvent> {
-  if (!live) throw new Error('a built page is a file: there is no log to append to')
+  if (!live) throw new Error('a built pad is a file: there is no log to append to')
   const id = newId()
   const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, ...(at && { at }), sending: true }
   sending.set(id, shown)
@@ -529,7 +529,7 @@ const onLive: Record<string, (data: unknown) => void> = {
   // quiet toast, as a task list's: the page's surface and its line, not the accent
   created: data => {
     const { page: made, title } = data as { page: string; title: string }
-    api.toast(`New page: ${title}`, {
+    api.toast(`New pad: ${title}`, {
       name: 'created',
       kind: 'quiet',
       onClick: () => location.assign(url(`/${made.split('/').map(encodeURIComponent).join('/')}`)),
@@ -642,7 +642,7 @@ if (handoff.client) {
     console.error('page:', err)
     root.insertAdjacentHTML(
       'afterbegin',
-      String(html`<pre class="wp-error" role="alert">the page failed to start: ${(err as Error).message}</pre>`),
+      String(html`<pre class="wp-error" role="alert">the pad failed to start: ${(err as Error).message}</pre>`),
     )
   }
 }

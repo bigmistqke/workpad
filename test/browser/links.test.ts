@@ -48,7 +48,7 @@ test(
       wrong.stdout,
       /a link to `decisions#form:whiteboard-docker-mr`, which decisions doesn't have; nearest: #form:docker-mr/,
     )
-    assert.match(wrong.stdout, /a link to `nowhere#form:x`: there is no page nowhere/)
+    assert.match(wrong.stdout, /a link to `nowhere#form:x`: there is no pad nowhere/)
     assert.doesNotMatch(wrong.stdout, /example\.com/, 'a link to another site is not checked')
 
     // every page at once: only the broken one is listed
@@ -93,7 +93,7 @@ test(
     const before = fs.readFileSync(file, 'utf8')
     const missing = proj.run(['settle', 'decisions', 'nope', '--replace-with', '-'], { input: 'x' })
     assert.equal(missing.status, 1)
-    assert.match(missing.stderr, /no block #form:nope on the page/)
+    assert.match(missing.stderr, /no block #form:nope on the pad/)
     assert.equal(fs.readFileSync(file, 'utf8'), before)
   },
 )

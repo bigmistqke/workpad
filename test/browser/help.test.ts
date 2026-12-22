@@ -32,7 +32,7 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
   assert.ok(!proj.events().some(e => e.type === 'workpad:handled'), 'nothing received: the answer still waits')
 
   // a plugin's command, and all of a plugin's commands
-  assert.match(await help('chat', 'prune', '--help'), /^usage: workpad chat prune <page\|file> <chat>/)
+  assert.match(await help('chat', 'prune', '--help'), /^usage: workpad chat prune <pad\|file> <chat>/)
   assert.match(await help('chat', '--help'), /workpad chat prune/)
   // as `help <command>`
   assert.match(await help('help', 'prune'), /^usage: workpad prune/)

@@ -1,5 +1,5 @@
 // A chat whose block is gone from the page (its form rewritten away) is listed under ☰'s Dangling,
-// and kept after the page's content, in "No longer on this page" (data-wp-frame="gone") with the
+// and kept after the page's content, in "No longer on this pad" (data-wp-frame="gone") with the
 // comment threads whose text is gone, each kind under its own heading, which shows only once
 // something in it is gone to; drawn as a chat: what the agent writes in it is unread like any message, and is read
 // there. Its button removes it from the log, as `workpad chat prune` does. The form back, its chat is
@@ -37,7 +37,7 @@ test('a chat whose form is gone is listed after the page, never unread; the form
   await becomes(() => listed.isVisible(), false)
   await becomes(async () => (await page.locator('.wp-chats-gone-title').textContent())?.trim(), '1 chat')
   await becomes(
-    async () => /^No longer on this page\s*1 chat$/.test((await place.locator(':scope > summary').textContent()) ?? ''),
+    async () => /^No longer on this pad\s*1 chat$/.test((await place.locator(':scope > summary').textContent()) ?? ''),
     true,
   )
   // ☰'s Dangling goes to it: the place shows, unfolded
@@ -162,7 +162,7 @@ test('a gone chat and a gone comment thread share one details: two headings, cha
   )
   assert.deepEqual(headings, ['2 chats', '1 comment thread'], 'chats, then comment threads')
   await becomes(
-    async () => /^No longer on this page\s*2 chats, 1 comment thread$/.test((await place.locator(':scope > summary').textContent()) ?? ''),
+    async () => /^No longer on this pad\s*2 chats, 1 comment thread$/.test((await place.locator(':scope > summary').textContent()) ?? ''),
     true,
   )
   assert.deepEqual(errors, [])

@@ -21,7 +21,7 @@ test('agent unsubscribe: off one page, then off all; agent list says who is subs
   // a page it isn't on is refused, saying which it is on
   const wrong = proj.run(['agent', 'unsubscribe', 'relay-1', '--page', 'a'], { env: { WORKPAD_AGENT: 'lead' } })
   assert.equal(wrong.status, 1)
-  assert.match(wrong.stderr, /isn't subscribed to a: its pages are b/)
+  assert.match(wrong.stderr, /isn't subscribed to a: its pads are b/)
   // by its id, off all that are left
   assert.equal(proj.cliWith({ WORKPAD_AGENT: 'lead' }, 'agent', 'unsubscribe', 'relay-1').trim(), 'relay-1 is off b')
   assert.doesNotMatch(listed(), /subscribed: .*\n {2}not listening now \(gone\? `workpad agent unsubscribe relay-1`/)

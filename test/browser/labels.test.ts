@@ -83,7 +83,7 @@ test(
     const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-labels'))
     const box = (l: string) => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row', { hasText: l }).locator('input')
     await becomes(rows, ['design', 'chat', 'done'])
-    await becomes(counts, ['2 pages', '1 page', '1 page'])
+    await becomes(counts, ['2 pads', '1 pad', '1 pad'])
     await becomes(said, 'Labels: all ▾')
     // a label's chip in the menu its hue, as on the cards
     await becomes(

@@ -64,7 +64,7 @@ test('the SessionStart hook pings the channel; a Stop hook confirms the pong onc
   const after = JSON.parse(hook('stop').stdout)
   assert.match(after.systemMessage, new RegExp(`^workpad: confirmed this session's channel by its pong in the conversation \\(${code}\\)`))
   assert.equal(after.systemMessage.split('\n').length, 1)
-  assert.equal(after.hookSpecificOutput, undefined, 'its pages are heard now: nothing left to say')
+  assert.equal(after.hookSpecificOutput, undefined, 'its pads are heard now: nothing left to say')
   assert.equal(await confirmed(), true)
   // the agent confirming it by hand too is told it is already
   assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed already/)

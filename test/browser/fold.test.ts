@@ -78,7 +78,7 @@ test(
     )
     await becomes(() => form.locator(':scope > .wp-fold > .wp-form-bar').isVisible(), true)
     const state = await form.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
-    assert.equal(state, '"● unanswered"')
+    assert.equal(state, '"● open"')
     await becomes(async () => await form.getAttribute('data-wp-open') !== null, true, 'still open')
     await until('still waiting', async () => (await page.title()).startsWith('(!') || null)
 

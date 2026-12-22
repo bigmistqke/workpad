@@ -30,7 +30,7 @@ test('examples: every pad passes workpad check', { timeout: 120000 }, async t =>
   t.after(() => proj.close())
   assert.ok(pads.includes('index') && pads.length >= 8, `the home pad and a pad per job: ${pads.join(', ')}`)
   const checked = proj.run(['check'])
-  assert.equal(checked.stdout, `nothing wrong on ${pads.length} pages\n`)
+  assert.equal(checked.stdout, `nothing wrong on ${pads.length} pads\n`)
   assert.equal(checked.status, 0)
 })
 

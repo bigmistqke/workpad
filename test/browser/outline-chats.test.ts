@@ -93,7 +93,7 @@ test(
         '  chat notes',
         '  chat old',
         '3 End',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     await show(page, 'forms')
@@ -109,7 +109,7 @@ test(
         '  comment “passage that will go”',
         '  chat notes',
         '  chat old',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     // the toggles, centred above the lines, both on
@@ -126,7 +126,7 @@ test(
     await toggles.locator('[data-kind=comments]').click()
     await becomes(
       () => lines(page),
-      ['2 Talk', '  chat notes', '  chat old', '  chat Questions or remarks about this page'],
+      ['2 Talk', '  chat notes', '  chat old', '  chat Questions or remarks about this pad'],
     )
     await becomes(() => toggles.locator('[data-kind=comments]').getAttribute('aria-pressed'), 'false')
     await toggles.locator('[data-kind=chats]').click()
@@ -175,7 +175,7 @@ test(
         '  comment “passage to comment”',
         '  chat notes',
         '3 End',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     await show(page, 'dangling')

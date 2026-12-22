@@ -44,7 +44,7 @@ export function conversations(chats: Row[]) {
   if (!chats.length) return ''
   const sorted = chats.toSorted((a, b) => b.ts - a.ts)
   return html`<section class="wp-board-column wp-convos wp-window" aria-label="Chats">
-    <header class="wp-board-head wp-window-bar" title="The chats with messages on these pages, the latest first">
+    <header class="wp-board-head wp-window-bar" title="The chats with messages on these pads, the latest first">
       <span class="wp-window-name"><h2 class="wp-window-title">Chats</h2></span>
       <span class="wp-window-state" data-wp-quiet>${plural(chats.length, 'chat', 'chats')}</span>
     </header>

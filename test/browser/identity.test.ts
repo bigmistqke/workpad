@@ -126,6 +126,6 @@ test('an agent listening several ways is one row in the list of who listens; eac
   const rows = () => page.locator('.wp-listeners li').allTextContents()
   await until('three rows', async () => ((await rows()).length === 3 ? true : null))
   await becomes(async () => (await rows()).sort(), ['abc-123', 'unnamed', 'unnamed'])
-  await becomes(async () => /3 listen on this page/.test((await page.getAttribute('.wp-live', 'title'))!), true)
+  await becomes(async () => /3 listen on this pad/.test((await page.getAttribute('.wp-live', 'title'))!), true)
   assert.deepEqual(errors, [])
 })

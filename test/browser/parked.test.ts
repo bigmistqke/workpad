@@ -1,5 +1,5 @@
 // A parked form (`:::form{name=… parked}`): an idea set aside. Its window is folded to its bar, which
-// says "● parked" and not "● unanswered"; a click on the bar unfolds it, and that stays across an
+// says "● parked" and not "● open"; a click on the bar unfolds it, and that stays across an
 // update of the page. It counts nowhere as waiting (the tab title, `workpad status`); answered, it is
 // a form like any other.
 import { test } from 'node:test'

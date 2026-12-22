@@ -376,7 +376,7 @@ function decisionOf(
       by,
       kind: 'chat',
       data: null,
-      said: 'decided in the chat',
+      said: 'settled in the chat',
       who: whoWrote(message),
       ts: Date.parse(message.ts),
       message: { id: message.id, text: oneLine(String(message.data.text ?? '')) },
@@ -483,11 +483,11 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
     }
     // one word, as an open form's "● unanswered": what the answer was, who and when, are in the
     // question below it (the answer marked, the quote) and in the word's tooltip
-    const word = changing ? '● changing' : d.kind === 'settled' ? '✓ settled' : '✓ decided'
+    const word = changing ? '● changing' : d.kind === 'settled' ? '✓ settled' : '✓ handled'
     setText(line.querySelector('.wp-form-decision-text')!, word)
     const by = d.kind === 'answer' ? 'by you' : d.who ? `by ${d.who}` : ''
     const when = d.ts ? `${ago(d.ts)} (${new Date(d.ts).toLocaleString()})` : ''
-    const said = d.kind === 'answer' ? d.said : d.kind === 'chat' ? 'decided in the chat' : 'settled'
+    const said = d.kind === 'answer' ? d.said : d.kind === 'chat' ? 'settled in the chat' : 'settled'
     setAttr(line, 'title', [changing ? `changing: ${said} → ${next}` : said, by, when].filter(Boolean).join(', '))
   }
 

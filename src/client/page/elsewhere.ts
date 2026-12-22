@@ -115,7 +115,7 @@ async function load() {
   box.hidden = total === 0
   if (!total) open(false)
   count.textContent = String(total)
-  toggle.title = awaitingLabel(total, ` on ${all.length === 1 ? 'another page' : `${all.length} other pages`}`)
+  toggle.title = awaitingLabel(total, ` on ${all.length === 1 ? 'another pad' : `${all.length} other pads`}`)
   toggle.setAttribute('aria-label', toggle.title)
   const item = (w: Waiting) => {
     const li = document.createElement('li')
