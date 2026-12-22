@@ -31,6 +31,7 @@ import {
   isTaskId,
 } from './state.ts'
 import { isQuestionName } from '../../src/status.ts'
+import { renderMarkdown } from '../../src/pages/markdown.ts'
 
 const T0 = Date.parse('2026-12-01T12:00:00.000Z')
 const at = (min: number) => new Date(T0 + min * MINUTE).toISOString()
@@ -486,4 +487,36 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   assert.equal(fs.existsSync(p.file), false, 'nothing appended')
   assert.equal(progressAsTask(['goldens', 'probe', 'done']), 'workpad task done goldens probe')
   assert.match(progressAsTask([]), /^workpad task log <page> <id>/)
+})
+
+test('task block: an island with its id and page, by default the page it is on; a plugin block places one with ctx.markdown', async () => {
+  const block = task().blocks!.task!
+  const blocks: Record<string, any> = {
+    task: block,
+    // a plugin's own block, placing a task list of another page
+    jobtasks: { html: (ctx: any) => ctx.markdown('::task{id="faster" page="goldens"}') },
+  }
+  const resolve = (name: string) =>
+    blocks[name]
+      ? ({ name, code: false, fences: false, alerts: false, attrs: blocks[name].attrs ?? null, props: blocks[name].props ?? null, html: blocks[name].html, open: null, client: blocks[name].client ?? null, style: null, source: name } as any)
+      : null
+  const { islands, problems } = await renderMarkdown('::task{id=here}\n\n::task{id=x page=other}\n\n::jobtasks\n', {
+    page: 'job',
+    file: '',
+    resolve,
+  })
+  assert.deepEqual(problems, [])
+  assert.deepEqual(
+    Object.values(islands).map(i => [i.client, i.props]),
+    [
+      ['block.js', { id: 'here', page: 'job' }],
+      ['block.js', { id: 'x', page: 'other' }],
+      ['block.js', { id: 'faster', page: 'goldens' }],
+    ],
+  )
+  const bad = await renderMarkdown('::task\n\n::task{id="no spaces"}\n\n::task{id=a pages=b}\n', { page: 'job', file: '', resolve })
+  assert.equal(bad.problems.length, 3, bad.problems.join('\n'))
+  assert.match(bad.problems[0]!, /needs the task list's id/)
+  assert.match(bad.problems[1]!, /task list id "no spaces"/)
+  assert.match(bad.problems[2]!, /doesn't read `pages`/)
 })

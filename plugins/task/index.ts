@@ -18,8 +18,17 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { definePlugin, html, type Command, type CommandContext, type Plugin } from '@bigmistqke/workpad'
+import {
+  definePlugin,
+  html,
+  type Block,
+  type Command,
+  type CommandContext,
+  type DirectiveContext,
+  type Plugin,
+} from '@bigmistqke/workpad'
 import { appendEvent, chatNew, handle, handledIds, read } from '@bigmistqke/workpad/log'
+import type { TaskBlockProps } from './block.ts'
 import { builtinPublic } from '../../src/package.ts'
 import { route } from '../../src/routes.ts'
 import {
@@ -110,6 +119,25 @@ const end = (state: 'done' | 'failed'): Command => ({
   },
 })
 
+/**
+ * `::task{id=<id> page=<page>}`: task list `id`'s window in the page, the one its card docks, live
+ * (block.ts); `page` the page it was planned on, by default the block's own. An island: the server
+ * renders nothing of it, the browser draws it from the log.
+ */
+const taskBlock: Block<TaskBlockProps> = {
+  menu: { group: 'show', summary: "a task list's window, live" },
+  attrs: ['id', 'page'],
+  props: ctx => {
+    const c = ctx as DirectiveContext
+    const id = c.attrs.id ?? ''
+    if (!id) c.problem('`::task` needs the task list\'s id: `::task{id=<id>}`')
+    else if (!isTaskId(id)) c.problem(`\`::task\` reads ${ID_RULE(id)}`)
+    return { id, page: c.attrs.page || c.page }
+  },
+  html: () => '',
+  client: 'block.js',
+}
+
 export default function task(options: TaskOptions = {}): Plugin {
   const now = options.now ?? Date.now
   return definePlugin({
@@ -117,6 +145,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     public: builtinPublic('task'),
     // its window has no ↖ (window.ts)
     style: 'style.css',
+    blocks: { task: taskBlock },
     // its chat is drawn only in its window, which a page shows docked (`?dock=task:<id>`)
     chats: {
       view: chat => {

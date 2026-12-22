@@ -22,7 +22,7 @@
  * card never has it.
  */
 import { Idiomorph } from 'idiomorph'
-import type { Api, ToastBar } from '../../src/define.ts'
+import type { Api, ToastBar, WpEvent } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
 import { clock, noHtml, stamp, windowOf, type WindowStep } from './tasks.ts'
@@ -40,11 +40,21 @@ export function barOf(p: Pick<TaskList, 'n' | 'total' | 'state'>): ToastBar {
   return { value: fraction(p), tone: 'accent' }
 }
 
+/**
+ * Where a task list's window reads it from: the page it was planned on and that page's events. The
+ * page's own (`api.page`, `api.events`) for the docked one; another page's for a `::task` block
+ * naming it (block.ts), whose chat can't be written from here, so it has none.
+ */
+export interface TaskSource {
+  page: string
+  events: () => WpEvent[]
+}
+
 /** The events a task list's window is drawn from: its plan, its ticks and its updates. */
-const drawnFrom = (api: Api, id: string) =>
-  api
+const drawnFrom = (source: TaskSource, id: string) =>
+  source
     .events()
-    .filter(e => e.page === api.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
+    .filter(e => e.page === source.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
     .map(e => e.id)
     .join(' ')
 
@@ -121,9 +131,11 @@ function patch(content: HTMLElement, html: string) {
 
 /**
  * Task list `id` drawn as a window: its title in the bar, its description and steps in the body, and its progress line directly under its bar (`line`). `draw`
- * draws it again when its events changed since.
+ * draws it again when its events changed since. Of another page than the one it is on (`source`), it
+ * has no chat, and its title links to it docked on its own page, where its chat is.
  */
-export function taskListWindow(api: Api, id: string) {
+export function taskListWindow(api: Api, id: string, source: TaskSource = { page: api.page, events: api.events }) {
+  const own = source.page === api.page
   const win = document.createElement('section')
   win.className = 'wp-window wp-task-window'
   win.innerHTML =
@@ -140,12 +152,19 @@ export function taskListWindow(api: Api, id: string) {
   // reader's fold, until the card docks the window again: `toggle`)
   const chat = Object.assign(document.createElement('div'), { className: 'wp-task-chat' })
   chat.setAttribute('data-wp-start-folded', '')
-  win.append(chat)
+  if (own) win.append(chat)
+  else {
+    const link = Object.assign(document.createElement('a'), {
+      className: 'wp-window-title',
+      href: api.url(`/${source.page.split('/').map(encodeURIComponent).join('/')}?dock=task:${encodeURIComponent(id)}`),
+    })
+    win.querySelector('.wp-window-title')!.replaceWith(link)
+  }
   // its window drawn (plugins/chat says so): the steps have the room they keep, to centre in
   chat.addEventListener('wp-chat-window', () => requestAnimationFrame(() => centre()))
   let chatTitle: string | null = null
   async function drawChat(title: string) {
-    if (title === chatTitle) return
+    if (!own || title === chatTitle) return
     chatTitle = title
     const name = chatOf(id)
     const quote = (s: string) => s.replace(/[&"]/g, c => (c === '&' ? '&amp;' : '&quot;'))
@@ -165,10 +184,10 @@ export function taskListWindow(api: Api, id: string) {
   }
 
   async function draw() {
-    const now = drawnFrom(api, id)
+    const now = drawnFrom(source, id)
     if (now === from) return
     from = now
-    const list = windowOf(api.events(), api.page, id)
+    const list = windowOf(source.events(), source.page, id)
     win.querySelector('.wp-window-title')!.textContent = list?.title || id
     void drawChat(list?.title || id)
     const html = list
