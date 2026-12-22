@@ -38,24 +38,24 @@ export default async function (c: Ctx): Promise<number | void> {
         path.join(wp, 'config.ts'),
         `import { defineConfig } from '@bigmistqke/workpad'
 
-  export default defineConfig({
-  ${named ? `  name: '${name}',\n` : ''}${home ? '  // only .workpad/ is served: this folder is not a repository\n  files: false,\n' : ''}})
-  `,
+export default defineConfig({
+${named ? `  name: '${name}',\n` : ''}${home ? '  // only .workpad/ is served: this folder is not a repository\n  files: false,\n' : ''}})
+`,
       )
     fs.writeFileSync(
       path.join(wp, '.gitignore'),
       `# pads are working documents; remove this line to keep them in git
-  pages/
-  # pads that did their job, kept with their answers by \`workpad archive\`
-  archive/
-  # events from the pads (and which ones an agent received), and the running server's port and output
-  events.ndjson
-  server.json
-  server.log
-  server.lock
-  # the secret for anything that runs code (a plugin like the terminal)
-  token
-  `,
+pages/
+# pads that did their job, kept with their answers by \`workpad archive\`
+archive/
+# events from the pads (and which ones an agent received), and the running server's port and output
+events.ndjson
+server.json
+server.log
+server.lock
+# the secret for anything that runs code (a plugin like the terminal)
+token
+`,
     )
     console.log(`project: ${wp}
   pads:      ${path.join(wp, 'pages')} (gitignored); \`workpad show <pad>\` starts the server
