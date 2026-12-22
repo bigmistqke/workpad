@@ -12,7 +12,7 @@ the items, and so do ← and → when the block has the focus (a click in it)
 or fills the window.
 
 The pane is as tall as the item showing, so a short tab is not left in the
-room of a long one. Which item shows stays when the page updates, even
+room of a long one. Which item shows stays when the pad updates, even
 when an item is added before it.
 
 With `same-height` the items are laid over each other: the pane is as tall

@@ -1,15 +1,15 @@
 What a program printed, as its terminal showed it: an `ansi` fence holds the
-output with its escape codes, and the page draws it dark, in its colours, as a
+output with its escape codes, and the pad draws it dark, in its colours, as a
 terminal does. It goes through a terminal emulator on the server, so colours
 (16, 256 and true colour, foreground and background), bold, dim and underline
 show, and a progress line that a carriage return writes over shows as it
-ended. It is plain HTML: nothing runs on the page, and `workpad build` keeps
+ended. It is plain HTML: nothing runs on the pad, and `workpad build` keeps
 it. Wide output scrolls sideways (a line wraps at 240 columns, as a terminal
 that wide would).
 
 ````markdown
 ```ansi
-\e[32m✔\e[0m parses a page
+\e[32m✔\e[0m parses a pad
 \e[31m✖\e[0m renders a diff \e[2m(12ms)\e[0m
 ```
 ````

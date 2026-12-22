@@ -3,15 +3,15 @@ what it shows (the same button, or Esc, puts it back), and one that opens it on
 its own.
 
 **Any block goes in one with `compose=window`**: an image, a video, another
-page, a diagram, a grid. Its label is the window's title (or `title="A
+pad, a diagram, a grid. Its label is the window's title (or `title="A
 title"`, for a block without a label, such as a fence), and ↗ opens what it
-shows on its own, an image's file or a page's address. `wide` makes it wider
+shows on its own, an image's file or a pad's address. `wide` makes it wider
 than the text column.
 
 ````markdown
 ::image[The new onboarding]{src="onboarding.png" compose=window}
 
-```mermaid {compose=window title="How a page is served"}
+```mermaid {compose=window title="How a pad is served"}
 graph LR; file --> server --> browser
 ```
 

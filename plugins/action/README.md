@@ -1,6 +1,6 @@
 A button the reader presses to have the agent do something now: an action,
-not a question. Nothing about it waits for the reader: it is never open or
-unanswered (not in `workpad status`, the page's counter, the overview or the
+not a question. Nothing about it waits for the reader: it is never open
+(not in `workpad status`, the pad's counter, the overview or the
 reminders), it has no chat under it, and it doesn't keep a last answer. Each
 press is an event of its own, handed to the agent as an answer is.
 
@@ -9,8 +9,8 @@ press is an event of its own, handed to the agent as an answer is.
 A press appends `{ id, ts, page, type, action, data, at }` to the events log:
 `type` is the action's `name`, `action` the button's label, and `data` every
 other attribute, as strings: `{ "call": "c-8812" }`. That data is how the agent
-knows which item it is about. `at` is where on the page it was pressed, as the
-page knew it: the title of the item it is in (a timeline's step, a grid's
+knows which item it is about. `at` is where on the pad it was pressed, as the
+pad knew it: the title of the item it is in (a timeline's step, a grid's
 card), the heading it is under, and the `#…` that goes there:
 
 ```json
@@ -20,7 +20,7 @@ card), the heading it is under, and the `#…` that goes there:
 
 - A name has no `:` and no `/`, as a form's. Give an action a name of its own,
   not a form's.
-- The same action can be on a page any number of times, one per item of a
+- The same action can be on a pad any number of times, one per item of a
   list: its data tells them apart. That is what it is for.
 - `name`, `id`, `class`, `compose` and `title` are the block's own; every
   other attribute is data.

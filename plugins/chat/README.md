@@ -2,12 +2,12 @@ A chat between the reader and you: the reader types (Enter sends,
 Shift+Enter starts a new line), you answer, the reader's messages on one side
 and yours on the other. Every form has one under it, for questions about the
 question; a `chat` block puts one anywhere, for talk that isn't about a form;
-and every page ends with one, the chat `page`, for whatever is about none of
-its questions. A page turns that one off with `plugins: { chat: false }` in
+and every pad ends with one, the chat `page`, for whatever is about none of
+its questions. A pad turns that one off with `plugins: { chat: false }` in
 its frontmatter, a project with `chat({ page: false })` in its config, and a
-page with a chat named `page` of its own keeps just that.
+pad with a chat named `page` of its own keeps just that.
 
-On the page a chat is a window, its title in its bar (its label, else its
+On the pad a chat is a window, its title in its bar (its label, else its
 name) and, while it has messages not read yet, a badge with how many, left
 of its ↘. In a form it is a band across the form's window instead, edge to
 edge, the same bar on top, with a speech bubble where the title is (the
@@ -15,20 +15,20 @@ form's bar names the question; the title is said on hover, to a screen
 reader, and in ☰, as its name in the form: `pick`, not `logger/pick`). It
 shows every message and the box to reply in: the reader reads and answers a
 chat where it is. Nothing opens when you write: the counts go up, on the
-chat's bar, in the page's bar at the bottom right and in its ☰, whose rows
+chat's bar, in the pad's bar at the bottom right and in its ☰, whose rows
 take the reader to each chat. The reader can dock a chat (its ↘) to keep
 talking while reading elsewhere: its window itself lifts to the bottom right
-above the page's bar (the browser's top layer), where it stays while the
-page scrolls, and a slim bar in its place says "in the dock". One at a
+above the pad's bar (the browser's top layer), where it stays while the
+pad scrolls, and a slim bar in its place says "in the dock". One at a
 time, kept in their browser; ✕ puts it back. The ↘ is the dock's,
 not the chat's: a chat's window says it can be docked (`data-wp-dockable`)
 and has a place in its bar for the buttons other plugins offer on it
-(`.wp-window-buttons`), and the page copies the dock's ↘ in there
+(`.wp-window-buttons`), and the pad copies the dock's ↘ in there
 (`<template data-wp-window-button for="[data-wp-dockable]">`, see
 [Writing a plugin](../../guide/plugins.md#writing-a-plugin)).
 
 The chevron in front of a chat's title, or a click on the bar, folds the
-chat to its bar and unfolds it, kept in the reader's browser per page. A
+chat to its bar and unfolds it, kept in the reader's browser per pad. A
 folded chat's bar still shows its unread badge, and a new message unfolds
 nothing; ☰'s row for it, or a `#chat:<name>` link, does. Docked, it stays
 folded for when it is back. A form or a window in a message folds the
@@ -39,7 +39,7 @@ the full date on hover), and a divider names each new day (Today,
 Yesterday, the weekday, then the date): from the time the server logged it,
 in English on a 24-hour clock, in the reader's own time zone.
 
-Your messages are small pages: write them as you write a page, with any
+Your messages are small pads: write them as you write a pad, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:
 what they type as `:::…` or `:button` shows as written. Raw HTML in either
 shows as the text it is, and a link goes only to http(s), mailto or the
@@ -66,7 +66,7 @@ from another site's page is refused; the pictures are served by the chat plugin
 
 A picture belongs to the message that names it, and goes with it: when
 messages leave the log for good (`workpad chat prune`, `workpad prune`,
-`workpad destroy`, a chat taken off its page with `--drop-answers`), the
+`workpad destroy`, a chat taken off its pad with `--drop-answers`), the
 pictures they name are removed. `workpad archive` keeps them, as the archive
 keeps the messages. Pictures named by their content, from before
 each had a uuid, are never removed by a prune, since other chats may name
@@ -78,16 +78,16 @@ it; the log keeps the text as written. To show a picture yourself, name
 the file in your message: `![](shot.png)` (from the folder you run the
 command in) or `![](/abs/path/shot.png)`. `workpad append` (and `workpad
 edit`) keeps it in `.workpad/assets/chat/` and puts its address in the text, so
-it shows wherever the page is read and stays when the file goes. A path
+it shows wherever the pad is read and stays when the file goes. A path
 that is no picture here stays as written.
 
-A form in your message is a question like one on the page, named in its
+A form in your message is a question like one on the pad, named in its
 chat: `:::form{name=scope}` in the chat `logger` is the form `logger/scope`,
 its answers are events of that type, and a link to it is
 `#form:logger/scope`. One without a name is numbered in the chat:
 `logger/1`, `logger/2`. It has no chat of its own: the chat it is in is its
-chat. A form on the page can't have a `/` in its name. It counts as waiting
-for the reader, like a form on the page, until the reader sends a message in
+chat. A form on the pad can't have a `/` in its name. It counts as waiting
+for the reader, like a form on the pad, until the reader sends a message in
 that chat after it; then it leaves the bar, ☰, the overview and `workpad status`:
 it no longer asks you either, and `workpad settle` can still name it. Pressing one of its options
 still answers it.
@@ -111,9 +111,9 @@ Anything about the plan that isn't a decision: write it here.
 What the block says above the chat is ordinary markdown, and optional:
 `::chat{name=page}` alone is a bare chat. Its label is its title, in its
 window's bar, in the dock and in ☰: `::chat[Naming the logger]{name=naming}`;
-without one, its name is its title. The chat at the bottom of every page
-is `::chat[Questions or remarks about this page]{name=page}`. Give each chat on a page its own
-name, other than the page's forms' names: a form's chat has the form's name.
+without one, its name is its title. The chat at the bottom of every pad
+is `::chat[Questions or remarks about this pad]{name=page}`. Give each chat on a pad its own
+name, other than the pad's forms' names: a form's chat has the form's name.
 A chat block written inside a form is one of the form's chats, named in it:
 `::chat{name=speed}` in the form `logger` is the chat `logger/speed`, and a
 bare `::chat` there is the form's own (the form plugin's docs). A link to a
@@ -121,14 +121,14 @@ chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
 finished form's chat opens under it for it.
 
-A chat on the page is as tall as its messages: there is no box of its own,
-and the page's scroll is the chat's. A chat gets a box only when it says a
+A chat on the pad is as tall as its messages: there is no box of its own,
+and the pad's scroll is the chat's. A chat gets a box only when it says a
 `height`, and room of its own by docking it (the ↘ in its bar), where it
 scrolls as it always does. While the chat's end is below the view (docked:
 while its messages are not at the newest), a small ↓ shows; it reads "↓ 2
 new", in the accent, while messages below are unread, and a line labelled
-"new" marks where they begin until they are read. Pressing it takes the page
-down to the chat's end, its box just above the page's bar, and puts the
+"new" marks where they begin until they are read. Pressing it takes the pad
+down to the chat's end, its box just above the pad's bar, and puts the
 cursor in the box. A message that comes in leaves a reader who has scrolled
 up where they are.
 
@@ -137,8 +137,8 @@ iframe's and the tabs' `height` read:
 
 | `height` | the chat |
 |---|---|
-| none, or `auto` | as tall as its messages; the page scrolls them |
-| `stretch` | the view under the page's header and above its bar; its messages scroll in it, its box always in view |
+| none, or `auto` | as tall as its messages; the pad scrolls them |
+| `stretch` | the view under the pad's header and above its bar; its messages scroll in it, its box always in view |
 | a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it |
 
 In a box that shares its room (tabs or a window with a `height`, a window
@@ -146,21 +146,21 @@ filling the browser), the box decides, whatever the chat's own `height`: it
 takes its part, its messages scrolling in it and its box at its foot.
 
 Grown (no `height`, or `auto`), a chat has nothing to scroll inside it: no
-Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
-where the page is, not moved to its newest message; its messages are read
-as the page brings them into view, and a `#message:<id>` link or a toast
-goes to the message in the page. It still folds to its bar, docks, and in
+Alt hint, and the wheel over it, Alt or not, scrolls the pad. It opens
+where the pad is, not moved to its newest message; its messages are read
+as the pad brings them into view, and a `#message:<id>` link or a toast
+goes to the message in the pad. It still folds to its bar, docks, and in
 the dock scrolls in it as any chat.
 
 In a box (a length), its messages are a glimpse, kept at the newest: no
-scrollbar, and the wheel scrolls the page, with a soft fade at the top
+scrollbar, and the wheel scrolls the pad, with a soft fade at the top
 while older messages are above. With Alt (Option) held, the wheel over
 them scrolls them in place (a small hint in its header says so while the
 pointer is on them).
 
-`::chat{height=stretch}` fills the view under the page's header and above
-its bar, without holding the page still: its
-messages scroll in it under the wheel and its box stays in view. A page that is one conversation ends with
+`::chat{height=stretch}` fills the view under the pad's header and above
+its bar, without holding the pad still: its
+messages scroll in it under the wheel and its box stays in view. A pad that is one conversation ends with
 `::chat{name=page height=stretch}`.
 
 `::chat{name=notes bare}` draws the chat without its window: its messages
@@ -177,7 +177,7 @@ A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
 with a message of yours marked `answer`, below). Answer in the same chat,
 whole: the explanation, the options, a diagram go in your reply, not on the
-page. The page changes only when the talk settled something (a decision, a
+pad. The pad changes only when the talk settled something (a decision, a
 changed plan); then end your reply with a link to the section you changed.
 The reply handles the reader's message; `workpad handled` refuses one. The
 text comes from standard input (a quoted heredoc: no shell quoting in the
@@ -189,9 +189,9 @@ your answer, in markdown
 EOF
 ```
 
-The message is checked as `workpad new` checks a page, rendered as the
+The message is checked as `workpad new` checks a pad, rendered as the
 chat will show it: one with a problem (a diagram that doesn't parse, a link
-to a place the page doesn't have) is refused, its problems printed and
+to a place the pad doesn't have) is refused, its problems printed and
 nothing appended (exit 1). Fix it and send it again.
 
 Three more fields, all optional:
@@ -212,8 +212,8 @@ Three more fields, all optional:
 
 When a reply in a form's chat decides the question, settle the form with it:
 `--settles` on the `workpad append` settles the form whose chat the message is
-in (its own, or one written in it), `--settles logger,storage` those forms of the page. Each links to your
-message. A name the page doesn't have appends nothing (exit 1). Without it,
+in (its own, or one written in it), `--settles logger,storage` those forms of the pad. Each links to your
+message. A name the pad doesn't have appends nothing (exit 1). Without it,
 the form keeps waiting for the reader. The reader can do the same from the
 chat: **Settle** beside Ask, while the form is open, settles it by what is in
 the box (posted as their message) or with nothing; settled, it reads
@@ -222,35 +222,35 @@ the box (posted as their message) or with nothing; settled, it reads
 When you settle on an answer in a chat that is none of the form's options,
 put it to the reader as a form in your message: one with a single
 `:button[…]` is a choice they can make with one press, and it is a question
-of the page like any other.
+of the pad like any other.
 
 Your messages show under your name (`workpad agent name`), else the first
 four characters of your session's id, in a colour of your own picked from
 that id, so when several agents talk in one chat the reader sees who said
 what. Each change of author starts a new run with its own header. Your own
-`listen` skips what you append, while other agents listening on the page get
+`listen` skips what you append, while other agents listening on the pad get
 it. A listen on the
-whole page (no `--type`) hands out chat messages too; one with
+whole pad (no `--type`) hands out chat messages too; one with
 `--type <form name>` does not. So don't add a free-text field
 for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 
 A chat is found by its name. Remove or rename a form or a chat block and its
-chat is no longer in its place, its talk kept in the log: the page lists it
-after its content, under "No longer on this page" (hidden until gone to: ☰
+chat is no longer in its place, its talk kept in the log: the pad lists it
+after its content, under "No longer on this pad" (hidden until gone to: ☰
 lists it under Dangling, and its line opens it), where its messages can be read and the reader can remove it. Its
-messages are never unread: a chat gone from the page is an error for the agent to settle, so the unread
+messages are never unread: a chat gone from the pad is an error for the agent to settle, so the unread
 pill, the overview and `workpad status` don't count it. Bring it back under its name and
 the chat is in its place again. `workpad check` names each such chat (the chat
 plugin's `check`) until it is back or pruned. So rework a question in its form rather than replacing the
 form.
 
-Only a chat the page's markdown draws can be gone that way. A chat's birth is
+Only a chat the pad's markdown draws can be gone that way. A chat's birth is
 a `chat:new` event, `{ "chat": "<name>", "source": "…" }`, one per chat on a
-page, kept when its block is removed and put back. The server writes it with
-`source: "document"` the first time it renders the page with the chat. A
+pad, kept when its block is removed and put back. The server writes it with
+`source: "document"` the first time it renders the pad with the chat. A
 plugin that opens a chat of its own, drawn by its own window rather than the
-page's markdown, writes it with its own name as `source`, before the chat's
+pad's markdown, writes it with its own name as `source`, before the chat's
 first message; such a chat is never gone. From a plugin's server code:
 
 ```ts
@@ -269,10 +269,10 @@ id. It opens with that event's text, as the reader's message, and a reply
 in the chat handles that event. A comment's thread (`comment-<id>`, the
 comments plugin's) is such a chat, born about the comment, and drawn in
 the thread's popover. The forms in the agent's messages of a chat a plugin
-opened are questions of the page as those in a chat on it are: waiting for
+opened are questions of the pad as those in a chat on it are: waiting for
 the reader, in `workpad status`, settled with `--settles`.
 
-When you take a question or a chat off a page for good, remove its talk too,
+When you take a question or a chat off a pad for good, remove its talk too,
 so it doesn't stay behind in the log:
 
 ```sh
@@ -281,5 +281,5 @@ workpad chat prune <file> --gone
 ```
 
 Name several chats to prune each, or give `--gone` to prune every chat whose
-block is no longer on the page (the chats `workpad check` lists). Naming chats
-together with `--gone` is an error. It works on one page at a time.
+block is no longer on the pad (the chats `workpad check` lists). Naming chats
+together with `--gone` is an error. It works on one pad at a time.

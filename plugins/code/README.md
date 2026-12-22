@@ -1,5 +1,5 @@
 Syntax highlighting for code blocks. [Shiki](https://shiki.style) runs on the server, so no script
-runs on the page, and the colours follow the page theme. It applies to every
+runs on the pad, and the colours follow the pad theme. It applies to every
 fence that no other block claims by name, and to the code view of
 repository files. Write an ordinary fence with a language:
 
@@ -22,7 +22,7 @@ bare `@@`: its lines show without numbers. `---` and `+++` lines name the file
 without a `diff --git` above them. Use four backticks around it, since a diff
 can hold three.
 
-A line longer than the block scrolls it sideways, on a page and in a chat
+A line longer than the block scrolls it sideways, on a pad and in a chat
 message alike. A fence that says `{wrap}` wraps its long lines at the block's
 edge instead, a diff's rows too:
 

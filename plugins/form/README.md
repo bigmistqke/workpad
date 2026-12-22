@@ -2,7 +2,7 @@ A named form, written as markdown. Submitting it appends
 `{ id, ts, page, type, action, data }` to the events log, where `type` is the
 form's `name`, `action` is the button that was pressed and `data` holds the
 inputs. The form starts from its last answer. A link to it is `#form:<name>`; a
-second form with the same name on a page gets no link and says so. A name has
+second form with the same name on a pad gets no link and says so. A name has
 no `:` (those are event types') and no `/` (those are forms in a chat message,
 `<chat>/<name>`: see the chat plugin).
 
@@ -10,7 +10,7 @@ The reader can settle an open form from its chat (**Settle**, beside Ask),
 by what they typed there if anything, and open a settled one again
 (**Reopen**). You are handed these like answers: `form:settle`,
 `{ form, message? }` (`message`: their chat message that settled it), and
-`form:reopen`, `{ form }`. Rework the page for a settle; reply in the form's
+`form:reopen`, `{ form }`. Rework the pad for a settle; reply in the form's
 chat, or `workpad handled <id>`.
 
 The body of `:::form{name=…}` is ordinary markdown, and inputs are inline
@@ -28,31 +28,31 @@ A simple choice (a yes or no, a name) stays simple: it needs no picture.
 
 ````markdown
 :::::form[Where does a new message's chat go?]{name=placement}
-Now a chat opens at the end of the page, far from its question:
+Now a chat opens at the end of the pad, far from its question:
 
 ```mermaid
 flowchart LR
-  Q[The question] -.-> P[(the rest of the page)] -.-> C[Its chat]
+  Q[The question] -.-> P[(the rest of the pad)] -.-> C[Its chat]
 ```
 
 ::::tabs{same-height}
 :::item[Under its question]
 ```mermaid
 flowchart LR
-  Q[The question] --> C[Its chat] --> P[(the rest of the page)]
+  Q[The question] --> C[Its chat] --> P[(the rest of the pad)]
 ```
 :::
-:::item[Docked beside the page]
+:::item[Docked beside the pad]
 ```mermaid
 flowchart LR
-  P[(The page)] --- D[Docked: its chat]
+  P[(The pad)] --- D[Docked: its chat]
 ```
 :::
 ::::
 
 - :radio[Under its question]{name=where recommended}
-  Read together; the page grows under it.
-- :radio[Docked beside the page]{name=where}
+  Read together; the pad grows under it.
+- :radio[Docked beside the pad]{name=where}
   Stays in view while scrolling; needs a wide window.
 :::::
 ````
@@ -75,7 +75,7 @@ flowchart LR
   to send instead. Let the label be the answer: it is what the log, the
   agent and the finished question read. A `value=` that says less
   (`value=a`) makes the answer say less; the finished question still
-  shows the option's label for it, while the option is on the page.
+  shows the option's label for it, while the option is on the pad.
 - `other` makes an option for an answer not on the list: it has a text box,
   typing in it picks the option, and it sends what was typed (`placeholder`
   says what goes in the box). Prefer it to a separate free-text field.
@@ -95,8 +95,8 @@ under it. Such an item reads as a row to pick:
 :::form[Where are answers kept?]{name=storage}
 - :radio[One log per project]{name=where recommended}
   Simple, and the agent waits on one file.
-- :radio[One log per page]{name=where}
-  Pages can be moved with their answers.
+- :radio[One log per pad]{name=where}
+  Pads can be moved with their answers.
 - :radio[Somewhere else]{name=where other placeholder="where?"}
 :::
 ````
@@ -104,8 +104,8 @@ under it. Such an item reads as a row to pick:
 :::form[Where are answers kept?]{name=storage}
 - :radio[One log per project]{name=where recommended}
   Simple, and the agent waits on one file.
-- :radio[One log per page]{name=where}
-  Pages can be moved with their answers.
+- :radio[One log per pad]{name=where}
+  Pads can be moved with their answers.
 - :radio[Somewhere else]{name=where other placeholder="where?"}
 :::
 
@@ -147,9 +147,9 @@ The migration is reversible.
 :button[Approve] :button[Hold]
 :::::
 
-**A form is a window.** On the page a form is a framed window: a bar on
-top with the question's title and where it stands ("● unanswered",
-"● sending", "● waiting for an agent", "● received", "● not sent"), and the
+**A form is a window.** On the pad a form is a framed window: a bar on
+top with the question's title and where it stands ("● open",
+"● sending", "● not received", "● received", "● not sent"), and the
 form under it. The title is its label, `:::form[Which logger do we use?]{name=…}`:
 the way to write it, a whole question that stands on its own (no "1."),
 since ☰, the finished question and the agent show it with nothing around
@@ -167,12 +167,12 @@ card, not a card around a form.
 **Folding an open form.** The chevron at the end of an open form's bar,
 or a click on the bar (not on a link in its title), folds the form to its
 bar, and unfolds it. Folded, it keeps its title and where it stands
-("● unanswered"), and its chat at its foot stays under the bar, the talk
+("● open"), and its chat at its foot stays under the bar, the talk
 going on; chats written in its prose (and its own, when placed there)
 fold with the question. It still waits for an answer: it is counted in the
-page's bar, ☰ and the overview, and going to it from there, or by a
+pad's bar, ☰ and the overview, and going to it from there, or by a
 `#form:<name>` link, unfolds it. What the reader folded is theirs, kept
-in the page's address (`?fold=`) across reloads and the page's updates. A
+in the pad's address (`?fold=`) across reloads and the pad's updates. A
 finished form folds its own way (below).
 
 Finished (an agent received or handled the answer, or it was settled), the
@@ -186,12 +186,12 @@ another its title; then its unread badge while there is any, and ↘. A click on
 the bar opens that chat under the question, every message and its box, to talk in there; its ↘ docks it.
 
 The chevron, or a click on the card, unfolds it: the question again, still
-decided (it counts nowhere as waiting, and the agent hears nothing). Its bar
-keeps the decision in a word (`✓ decided`; who and when in its tooltip), the answer is marked
-"✓ your answer" and the options not picked step back. Decided in the chat, the
-deciding message is quoted at its top, ↗ to it, and nothing is picked. Picking
+finished (it counts nowhere as waiting, and the agent hears nothing). Its bar
+keeps the decision in a word (`✓ handled`; who and when in its tooltip), the answer is marked
+"✓ your answer" and the options not picked step back. Settled in the chat, the
+settling message is quoted at its top, ↗ to it, and nothing is picked. Picking
 another option is a change: the bar says `● changing`, **Change** sends it
-as a new answer, **Keep** puts the answer back (decided in the chat: **Answer**
+as a new answer, **Keep** puts the answer back (settled in the chat: **Answer**
 and **Keep**); their tooltips name the answers. The chevron, or a click on the bar, folds it again, dropping a change not sent.
 Which you unfolded is kept like the other folds; going to it (☰, a link)
 unfolds it. Its chats sit at its foot, as on an open question.
@@ -202,15 +202,15 @@ wide window do, and what is inside it fills that width: a sketch of a
 layout, tabs of versions side by side.
 
 **Parked: an idea set aside.** A form written `parked` waits for no one
-until it is answered: a card on a page of follow-ups whose button starts
+until it is answered: a card on a pad of follow-ups whose button starts
 the work. It shows folded to its bar, its title and "● parked" (muted, no
-"● unanswered"); a click on the bar, or its chevron, unfolds it, button and
-all, as for any open form. It is not counted as open anywhere (the page's counts, the overview,
+"● open"); a click on the bar, or its chevron, unfolds it, button and
+all, as for any open form. It is not counted as open anywhere (the pad's counts, the overview,
 `workpad status`, the turn-end check); an answer to it is handed out as any
 form's, and from then on it is a form like any other.
 
 ```markdown
-:::form[Delete a page from the overview]{name=start-overview-delete chat=false parked}
+:::form[Delete a pad from the overview]{name=start-overview-delete chat=false parked}
 A card's menu could archive it, destroy behind a confirm.
 
 :button[Start it]
@@ -264,5 +264,5 @@ something (Investigate, Retry, Redeploy), maybe once per item of a list, is an
 `action` (see the action plugin): never open, pressable again, and its data
 says which item it is about.
 
-A hand-written `<form>` shows as text, as all raw HTML in a page does:
+A hand-written `<form>` shows as text, as all raw HTML in a pad does:
 write this block.
