@@ -496,6 +496,9 @@ export class Tree implements MigrationTree {
     }
     for (const [file, content] of writes) {
       const at = path.join(this.wp, file)
+      // a folder with no file in it, which the tree can't see, gives way to a file of its name
+      // (`pages/` as `workpad init` made it, a file where it was after the move)
+      if (fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() && !holdsFile(at)) fs.rmSync(at, { recursive: true })
       fs.mkdirSync(path.dirname(at), { recursive: true })
       fs.writeFileSync(at, content)
     }
@@ -506,6 +509,11 @@ export class Tree implements MigrationTree {
       fs.renameSync(tmp, path.join(this.wp, LOG))
     }
   }
+}
+
+/** Whether a folder holds a file, at any depth (a folder of empty folders holds none). */
+function holdsFile(dir: string): boolean {
+  return fs.readdirSync(dir, { withFileTypes: true }).some(d => !d.isDirectory() || holdsFile(path.join(dir, d.name)))
 }
 
 // ---- the parts -------------------------------------------------------------------------------------

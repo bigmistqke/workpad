@@ -1,6 +1,7 @@
 // Migration steps: their order, the record, what each part changes (and only that), the dry run,
-// the copy and the write, and what refuses a project with steps left. Workpad has no steps of its
-// own yet: the tests put one in its list for as long as they run.
+// the copy and the write, and what refuses a project with steps left. Workpad's own steps are its
+// real ones (src/migrations.ts), step 1 the move of pages/ to pads/; a test that adds one puts it
+// after them, for as long as it runs.
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,7 +12,7 @@ import { PassThrough } from 'node:stream'
 import '../test/servers.ts'
 import { run } from './cli.ts'
 import { project as projectAt } from './config.ts'
-import { migrations, machineMigrations } from './migrations.ts'
+import { PAGES_TOMBSTONE, migrations, machineMigrations } from './migrations.ts'
 import {
   backups,
   changeBlocks,
@@ -25,7 +26,7 @@ import {
   write,
   type Owner,
 } from './migrate.ts'
-import { readRecord, renameAttribute, step, writeRecord, type MachineStep, type Step } from './steps.ts'
+import { newest, readRecord, renameAttribute, step, writeRecord, type MachineStep, type Step } from './steps.ts'
 import { serveProject } from './serve.ts'
 import { versionsOf } from './set.ts'
 import type { WpEvent } from './define.ts'
@@ -36,9 +37,11 @@ process.env.WORKPAD_HOME = machine
 process.env.WORKPAD_STATE = path.join(machine, 'state')
 process.on('exit', () => fs.rmSync(machine, { recursive: true, force: true }))
 
+/** Workpad's own steps, put back after each test that adds one. */
+const own = [...migrations]
 const temps: string[] = []
 afterEach(() => {
-  migrations.length = 0
+  migrations.splice(0, Infinity, ...own)
   machineMigrations.length = 0
   for (const t of temps.splice(0)) fs.rmSync(t, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
@@ -79,21 +82,21 @@ function oldProject() {
     ev('e4', 'plan', 'old:drop'),
   ]
   fs.writeFileSync(path.join(wp, 'events.ndjson'), events.map(e => JSON.stringify(e)).join('\n') + '\n')
-  // the workpad that runs the rename finds pads in pads/, where its first step puts them
-  const renamed = { ...projectAt(dir)!, pagesDir: path.join(wp, 'pads') }
-  return { dir, wp, project: projectAt(dir)!, renamed, chatVersion }
+  return { dir, wp, project: projectAt(dir)!, chatVersion }
 }
 
-/** The steps of the rename, as the pad writes them: workpad's own, the chat's, the task's. */
+/**
+ * The steps of the rename: workpad's own step 1 as it is (the folder), then as the migration-util pad
+ * sketches them its step 2 (the log's field, here a gone record and an event dropped), the chat's
+ * and the task's. Step 2 goes once src/migrations.ts has its own.
+ */
 const renameOwners = (): Owner[] => [
   {
     name: 'workpad',
     steps: [
-      step(1, 'pages → pads', {
+      ...migrations,
+      step(2, 'the log says pad', {
         files: {
-          'pages/': { moveTo: 'pads/' },
-          pages: { write: 'This project moved to .workpad/pads/.\n' },
-          '.gitignore': (text: string) => text.replace(/^pages\/$/m, 'pads/'),
           'archive/.gone/*.json': ({ page, ...record }: { page: string }) => (page ? { ...record, pad: page } : record),
         },
         events: {
@@ -188,10 +191,11 @@ test('links: an anchor renamed in links and definitions, not a longer one, not i
 test('a dry run says what each step would change and writes nothing; --write copies, applies and records; again, nothing', async () => {
   const p = oldProject()
   const before = fs.readFileSync(path.join(p.wp, 'events.ndjson'), 'utf8')
-  const planned = await plan(p.renamed, { owners: renameOwners(), machine: null })
+  const planned = await plan(p.project, { owners: renameOwners(), machine: null })
   const said = describe(planned)
-  assert.match(said, /^This project is at workpad 0, chat 0, task 0; this workpad's steps reach workpad 1, chat 1, task 1\./)
-  assert.match(said, /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\n  edit +\.workpad\/archive\/\.gone\/gone\.json\n  events +1 in the log: old:drop/)
+  assert.match(said, /^This project is at workpad 0, chat 0, task 0; this workpad's steps reach workpad 2, chat 1, task 1\./)
+  assert.match(said, /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\n/)
+  assert.match(said, /workpad 2 +the log says pad\n  edit +\.workpad\/archive\/\.gone\/gone\.json\n  events +1 in the log: old:drop/)
   assert.match(said, /chat 1 +the pad's own chat is pad \(after workpad 1\)\n  events +1 in the log, 1 in 1 gone record: chat:message\n  blocks +::chat in 1 pad, 1 archived\n  flags +1 seen flag carried to the rewritten blocks\n  links +#chat:page → #chat:pad in 1 pad/)
   assert.match(said, /task 1 +::task\{page=\} is pad= \(after workpad 1\)\n  blocks +::task in 1 pad/)
   assert.match(describe(planned, { diff: true }), /^-::chat\{name=page\}\n\+::chat\{name=pad\}$/m)
@@ -206,7 +210,7 @@ test('a dry run says what each step would change and writes nothing; --write cop
   assert.ok(fs.existsSync(path.join(backup!, 'pages', 'plan.md')))
   assert.match(fs.readFileSync(path.join(p.wp, 'backup', '.gitignore'), 'utf8'), /^\*$/m)
   // what the steps changed
-  assert.equal(fs.readFileSync(path.join(p.wp, 'pages'), 'utf8'), 'This project moved to .workpad/pads/.\n')
+  assert.equal(fs.readFileSync(path.join(p.wp, 'pages'), 'utf8'), PAGES_TOMBSTONE)
   const pad = fs.readFileSync(path.join(p.wp, 'pads', 'plan.md'), 'utf8')
   assert.equal(pad, '# Plan\n\nSee [the chat](#chat:pad) and [another](#chat:pages).\n\n```md\n::chat{name=page}\n```\n\n::chat{name=pad}\n')
   assert.equal(fs.readFileSync(path.join(p.wp, 'pads', 'notes', 'a.md'), 'utf8'), ':::task{pad=plan id=build}\nx\n:::\n')
@@ -223,15 +227,15 @@ test('a dry run says what each step would change and writes nothing; --write cop
   // the reader's seen flag follows the chat it was for
   const now = versionsOf(pad).find(v => v?.startsWith('chat:pad@'))
   assert.deepEqual(events[2].data.ids, [now, 'e1'])
-  assert.deepEqual(readRecord(p.wp), { workpad: 1, chat: 1, task: 1 })
+  assert.deepEqual(readRecord(p.wp), { workpad: 2, chat: 1, task: 1 })
 
   // again: nothing due
-  const again = await plan(p.renamed, { owners: renameOwners(), machine: null })
+  const again = await plan(p.project, { owners: renameOwners(), machine: null })
   assert.equal(again.ran.length, 0)
-  assert.equal(describe(again), 'Nothing to migrate: this project is at workpad 1, chat 1, task 1.')
+  assert.equal(describe(again), 'Nothing to migrate: this project is at workpad 2, chat 1, task 1.')
   // and the steps, run on data already new, change nothing
   writeRecord(p.wp, {})
-  const rerun = await plan(p.renamed, { owners: renameOwners(), machine: null })
+  const rerun = await plan(p.project, { owners: renameOwners(), machine: null })
   assert.deepEqual(rerun.tree.changes(), [])
   assert.ok(rerun.ran.every(r => r.notes.length === 0), describe(rerun))
 })
@@ -331,14 +335,18 @@ async function cli(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   return { code, stdout, stderr }
 }
 
+/** A step of the tests' own, after workpad's: it edits a pad. */
 const testStep = (): Step =>
-  step(1, 'a step for the tests', { files: { 'pages/hello.md': (t: string) => t.replace('old', 'new') } })
+  step(newest(migrations) + 1, 'a step for the tests', { files: { 'pads/hello.md': (t: string) => t.replace('old', 'new') } })
 
 test('the command line: a project with steps left is refused but by migrate, where and help; migrate runs them', async () => {
+  // a project as workpad 0.30 left it: its pads in pages/, no record
   const dir = temp('cli')
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'hello.md'), '# old\n')
-  migrations.push(testStep())
+  const wp = path.join(dir, '.workpad')
+  fs.mkdirSync(path.join(wp, 'pages', 'notes'), { recursive: true })
+  fs.writeFileSync(path.join(wp, 'pages', 'hello.md'), '# old\n')
+  fs.writeFileSync(path.join(wp, 'pages', 'notes', 'a.md'), '# A\n')
+  fs.writeFileSync(path.join(wp, '.gitignore'), 'pages/\narchive/\nevents.ndjson\n')
 
   const status = await cli(dir, ['status'])
   assert.equal(status.code, 1)
@@ -349,30 +357,56 @@ test('the command line: a project with steps left is refused but by migrate, whe
 
   const dry = await cli(dir, ['migrate'])
   assert.equal(dry.code, 0, dry.stderr)
-  assert.match(dry.stdout, /workpad 1 +a step for the tests\n  edit +\.workpad\/pages\/hello\.md\n\nNothing written\./)
+  assert.match(
+    dry.stdout,
+    /workpad 1 +pages → pads\n  move +\.workpad\/pages\/ → \.workpad\/pads\/ \(2 files\)\n  write +\.workpad\/pages\n  edit +\.workpad\/\.gitignore\n\nNothing written\./,
+  )
   const diff = await cli(dir, ['migrate', '--diff'])
-  assert.match(diff.stdout, /^-# old\n\+# new$/m)
-  assert.equal(fs.readFileSync(path.join(dir, '.workpad', 'pages', 'hello.md'), 'utf8'), '# old\n')
+  assert.match(diff.stdout, /^\+This project moved to \.workpad\/pads\/\. Update workpad: npm i -g @bigmistqke\/workpad$/m)
+  assert.match(diff.stdout, /^-pages\/\n\+pads\/$/m)
+  assert.equal(fs.readFileSync(path.join(wp, 'pages', 'hello.md'), 'utf8'), '# old\n')
 
   const wrote = await cli(dir, ['migrate', '--write'])
   assert.equal(wrote.code, 0, wrote.stderr)
-  assert.match(wrote.stdout, /^Copied \.workpad to \.workpad\/backup\/[\dT-]+\/\.\nworkpad 1 +a step for the tests +done\n\.workpad\/versions\.json: workpad 1\.\n$/)
-  assert.equal(fs.readFileSync(path.join(dir, '.workpad', 'pages', 'hello.md'), 'utf8'), '# new\n')
+  assert.match(wrote.stdout, /^Copied \.workpad to \.workpad\/backup\/[\dT-]+\/\.\nworkpad 1 +pages → pads +done\n\.workpad\/versions\.json: workpad 1\.\n$/)
+  // the pads in pads/, a file where their folder was, git told
+  assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# old\n')
+  assert.equal(fs.readFileSync(path.join(wp, 'pads', 'notes', 'a.md'), 'utf8'), '# A\n')
+  assert.equal(fs.readFileSync(path.join(wp, 'pages'), 'utf8'), PAGES_TOMBSTONE)
+  assert.equal(fs.readFileSync(path.join(wp, '.gitignore'), 'utf8'), 'pads/\narchive/\nevents.ndjson\n')
+  // and every command finds them there
   assert.equal((await cli(dir, ['status'])).code, 0)
+  assert.equal((await cli(dir, ['where'])).stdout, `${path.join(wp, 'pads')}\n`)
+  const shown = await cli(dir, ['get', 'notes/a'])
+  assert.equal(shown.stdout, '# A\n', shown.stderr)
   const again = await cli(dir, ['migrate', '--write'])
   assert.equal(again.stdout, 'Nothing to migrate: this project is at workpad 1.\n')
 
   // --undo puts the copy back, the record with it
   const undo = await cli(dir, ['migrate', '--undo'])
   assert.equal(undo.code, 0, undo.stderr)
-  assert.equal(fs.readFileSync(path.join(dir, '.workpad', 'pages', 'hello.md'), 'utf8'), '# old\n')
-  assert.deepEqual(readRecord(path.join(dir, '.workpad')), {})
+  assert.equal(fs.readFileSync(path.join(wp, 'pages', 'hello.md'), 'utf8'), '# old\n')
+  // (pads/ itself may stay: `where` above made it, empty, before the copy was taken)
+  assert.ok(!fs.existsSync(path.join(wp, 'pads', 'hello.md')))
+  assert.deepEqual(readRecord(wp), {})
 
   // a record newer than this workpad's steps
-  writeRecord(path.join(dir, '.workpad'), { workpad: 2 })
+  writeRecord(wp, { workpad: newest(migrations) + 1 })
   const newer = await cli(dir, ['status'])
   assert.equal(newer.code, 1)
-  assert.match(newer.stderr, /migrated by a newer workpad: it is at workpad 2/)
+  assert.match(newer.stderr, new RegExp(`migrated by a newer workpad: it is at workpad ${newest(migrations) + 1}`))
+})
+
+test('step 1 on a project without pads: its empty pages/ folder (empty folders in it too) becomes the file', async () => {
+  const dir = temp('empty')
+  const wp = path.join(dir, '.workpad')
+  fs.mkdirSync(path.join(wp, 'pages', 'drafts'), { recursive: true })
+  const wrote = await cli(dir, ['migrate', '--write'])
+  assert.equal(wrote.code, 0, wrote.stderr)
+  assert.match(wrote.stdout, /workpad 1 +pages → pads +done/)
+  assert.equal(fs.readFileSync(path.join(wp, 'pages'), 'utf8'), PAGES_TOMBSTONE)
+  assert.deepEqual(readRecord(wp), { workpad: 1 })
+  assert.equal((await cli(dir, ['status'])).code, 0)
 })
 
 test('workpad init writes each owner\'s newest number: nothing is due on a new project', async () => {
@@ -380,7 +414,9 @@ test('workpad init writes each owner\'s newest number: nothing is due on a new p
   const dir = temp('init')
   const out = await cli(dir, ['init'])
   assert.equal(out.code, 0, out.stderr)
-  assert.deepEqual(readRecord(path.join(dir, '.workpad')), { workpad: 1 })
+  assert.ok(fs.statSync(path.join(dir, '.workpad', 'pads')).isDirectory())
+  assert.deepEqual(readRecord(path.join(dir, '.workpad')), { workpad: newest(migrations) })
+  assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^pads\/$/m)
   assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^versions\.json$/m)
   assert.match(fs.readFileSync(path.join(dir, '.workpad', '.gitignore'), 'utf8'), /^token$/m)
   assert.equal((await cli(dir, ['status'])).code, 0)
@@ -389,7 +425,8 @@ test('workpad init writes each owner\'s newest number: nothing is due on a new p
 test("a project's server doesn't start with a plugin's steps left; migrate --write refuses while a server serves it", async () => {
   const dir = temp('server')
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+  fs.mkdirSync(path.join(wp, 'pads'), { recursive: true })
+  writeRecord(wp, { workpad: newest(migrations) })
   const config = (steps: string) =>
     fs.writeFileSync(
       path.join(wp, 'config.ts'),
@@ -406,16 +443,16 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
   assert.equal(check.code, 1)
   assert.match(check.stderr, /demo 1 is due/)
 
-  writeRecord(wp, { demo: 1 })
+  writeRecord(wp, { workpad: newest(migrations), demo: 1 })
   const serving = await serveProject(projectAt(dir)!, [port])
   assert.ok(serving)
   try {
     migrations.push(testStep())
-    fs.writeFileSync(path.join(wp, 'pages', 'hello.md'), '# old\n')
+    fs.writeFileSync(path.join(wp, 'pads', 'hello.md'), '# old\n')
     const out = await cli(dir, ['migrate', '--write'])
     assert.equal(out.code, 1)
     assert.match(out.stderr, new RegExp(`^workpad: The server on port ${serving!.port} \\(pid ${process.pid}\\) serves this project; stop it first\\.`))
-    assert.equal(fs.readFileSync(path.join(wp, 'pages', 'hello.md'), 'utf8'), '# old\n')
+    assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# old\n')
   } finally {
     await serving!.close()
   }
