@@ -201,7 +201,7 @@ test("a listen without a channel takes a remote's pad: what waits for the agent 
   // not handled yet: the next listen brings it again, saying so
   const again = await cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '20')
   assert.equal(again.status, 0, again.stderr)
-  assert.deepEqual(lines(again.stdout).map(e => [e.id, e.again]), [[asked.id, true]])
+  assert.deepEqual(lines(again.stdout).map(e => [e.id, (e as WpEvent & { again?: boolean }).again]), [[asked.id, true]])
   const handled = await cli('laptop-agent', 'handled', asked.id, '--pad', 'mini:develop/workpad-dev')
   assert.equal(handled.status, 0, handled.stderr)
 
@@ -222,6 +222,23 @@ test("a listen without a channel takes a remote's pad: what waits for the agent 
   const quiet = await cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '3')
   assert.equal(quiet.status, 2, 'nothing for it: it times out')
   assert.deepEqual(lines(quiet.stdout), [])
+})
+
+test("a followed remote's pad is remembered: status says when nothing listens on it, and not while a listen does", { timeout: 60000 }, async () => {
+  // laptop-agent followed it (the test before): no listen runs now
+  const idle = await cli('laptop-agent', 'status')
+  assert.equal(idle.status, 0, idle.stderr)
+  assert.match(idle.stdout, /you follow mini:develop\/workpad-dev, a remote's pad, and nothing listens on it: run `workpad listen --wait --pad mini:develop\/workpad-dev` in the background/)
+  // another agent follows nothing there: nothing said for it
+  assert.doesNotMatch((await cli('someone-else', 'status')).stdout, /you follow mini:/)
+  // while a listen runs on it: nothing said
+  const waiting = cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '20')
+  await until('the listen held here', async () => {
+    const r = await cli('laptop-agent', 'status')
+    return r.status === 0 && !/you follow mini:/.test(r.stdout)
+  })
+  await agentOnMini('other-agent', 'ends the listen')
+  assert.equal((await waiting).status, 0)
 })
 
 test('a remote no config names is said, with where remotes are configured', async () => {

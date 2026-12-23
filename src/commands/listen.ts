@@ -142,6 +142,9 @@ export default async function (c: Ctx): Promise<number | void> {
     const found: { name: string; pad: string; project: string }[] = []
     for (const name of names) found.push(await findRemote(proj, name))
     for (const r of found) subscribe(proj, r.name, agent)
+    // held here as a listen on each, for as long as it runs: `workpad status` says when none does
+    for (const r of found)
+      void listen({ at: () => needServer().catch(() => null), query: { pad: r.name, ...(agent ? { agent } : {}) } }, { orNone: true })
     const pending: Promise<unknown>[] = []
     const receive = (name: string, ids: string[]) => {
       if (!agent || !ids.length) return

@@ -855,6 +855,23 @@ export function createContext(base: Base) {
           `  ${r.page}: ${taskLine(r, now)}${r.by ? ` (${r.by === me ? 'you' : (names.get(r.by) ?? r.by)})` : ''}`,
         )
     }
+    // the remotes' pads it follows (a listen or its channel took them on), and whether anything
+    // listens on them now: a listen there ends with the session, and nothing brings their answers then
+    const remote = me
+      ? subscriptions(events).filter(
+          e => e.by === me && /^[a-z0-9][a-z0-9._-]*:./i.test(e.pad) && !fs.existsSync(path.join(proj.pagesDir, `${e.pad}.md`)),
+        )
+      : []
+    if (!remote.length) return
+    const channels = (await api('/api/wp/channels').catch(() => [])) as { session: string; confirmed: boolean }[]
+    const channel = channels.some(c => c.session === me && c.confirmed)
+    for (const s of remote) {
+      const listeners = (await api(`/api/wp/listeners?pad=${encodeURIComponent(s.pad)}`).catch(() => [])) as { agent?: string | null }[]
+      if (listeners.some(l => l.agent === me) || (s.data?.channel && channel)) continue
+      console.log(
+        `you follow ${s.pad}, a remote's pad, and nothing listens on it: run \`workpad listen --wait --pad ${s.pad}\` in the background, or \`workpad listen --channel --pad ${s.pad}\` with a confirmed channel`,
+      )
+    }
   }
 
   /**
