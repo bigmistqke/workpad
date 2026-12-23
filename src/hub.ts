@@ -318,6 +318,8 @@ export function createHub({
   // the same moment, and share one (it costs seconds with many projects). Made anew after any
   // change the hub hears (touch), and after a log grew, which it may hear of a moment later.
   let listed: { logs: string; made: ReturnType<typeof listing> } | null = null
+  // how long the last one took to make: what paces the changes its tabs are told (touch)
+  let listedIn = 0
   const logsNow = () =>
     [...served.values()]
       .map(s => {
@@ -332,12 +334,16 @@ export function createHub({
   const overviewData = () => {
     const logs = logsNow()
     if (listed?.logs === logs) return listed.made
+    const started = performance.now()
     const made = listing()
     const mine = (listed = { logs, made })
-    // a failure isn't kept: the next ask tries again
-    made.catch(() => {
-      if (listed === mine) listed = null
-    })
+    made.then(
+      () => (listedIn = performance.now() - started),
+      // a failure isn't kept: the next ask tries again
+      () => {
+        if (listed === mine) listed = null
+      },
+    )
     return made
   }
   const root = !overview ? null : createServer(overview, {
@@ -351,8 +357,10 @@ export function createHub({
   // the projects that changed since: each other project's open pages are told, for their menu of
   // what waits elsewhere (pushed, so no page has to ask every project now and then)
   const changes = new Set<string>()
-  // told 150 ms after the first change, then at most once a second: a burst of changes (an install
-  // writing into a shown folder) re-renders the overview's clients once a second, not at each pause
+  // told 150 ms after the first change, then at most once a second, or once in twice what the
+  // overview last took to make: a burst of changes (an install writing into a shown folder, many
+  // sessions writing their logs) re-renders the overview's tabs at that pace, not at each pause, and
+  // leaves the server at least as long for every other request in between
   let toldAt = 0
   const touch = () => {
     listed = null
@@ -366,7 +374,7 @@ export function createHub({
         changes.clear()
         for (const s of served.values()) if (from.some(b => b !== s.base)) s.server.elsewhere()
       },
-      Math.max(150, toldAt + 1000 - Date.now()),
+      Math.max(150, toldAt + Math.max(1000, 2 * listedIn) - Date.now()),
     )
   }
   const changed = (base: string) => {

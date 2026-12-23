@@ -26,6 +26,7 @@ fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ root: { inc
 
 const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
 const server = http.createServer((req, res) => void hub.handle(req, res))
+server.on('upgrade', (req, conn, head) => hub.upgrade(req, conn, head))
 await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 after(() => {
@@ -96,4 +97,32 @@ test('asked again with nothing changed, the overview is not made again; after a 
   while (!(html = await render()).includes('Plan, renamed') && Date.now() < deadline) await new Promise(r => setTimeout(r, 50))
   assert.match(html, /Plan, renamed/)
   assert.ok(looks > 0)
+})
+
+test("the overview's tabs are told of changes at most once in twice what its last render took", async () => {
+  // a render that takes ~0.8 s or more: four looks at the pad, 200 ms each
+  slow = 200
+  append('test:change')
+  await heard()
+  const started = performance.now()
+  await render()
+  const took = performance.now() - started
+  slow = 0
+  assert.ok(took > 600, `a slow render: ${took} ms`)
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?pad=&dir`)
+  const told: number[] = []
+  ws.onmessage = e => {
+    if (JSON.parse(String(e.data)).event === 'change') told.push(performance.now())
+  }
+  assert.ok(await new Promise(r => ((ws.onopen = () => r(true)), (ws.onerror = () => r(false)))))
+  // a log written to all the time, as many sessions write theirs; no tab renders meanwhile
+  const writing = setInterval(() => append('test:change'), 100)
+  try {
+    await new Promise(r => setTimeout(r, 5000))
+  } finally {
+    clearInterval(writing)
+    ws.close()
+  }
+  assert.ok(told.length >= 2, `told ${told.length} times`)
+  for (let i = 1; i < told.length; i++) assert.ok(told[i]! - told[i - 1]! >= 2 * took * 0.9, `${told[i]! - told[i - 1]!} ms apart, after a render of ${took} ms`)
 })
