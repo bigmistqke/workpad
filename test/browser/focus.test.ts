@@ -2,7 +2,7 @@
 // on screen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, still, until } from './project.ts'
+import { browser, project, steady, still, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = (extra = '', beforeForm = '') =>
@@ -85,7 +85,10 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
   await page.waitForSelector(reply)
   await page.click(reply)
   await page.keyboard.type('my reply so far')
-  const before = (await page.evaluate(probe(reply), reply)) as Probe
+  // measured once the thread is drawn: its messages render a moment after they show (aria-busy till
+  // then), and the box under them moves down as they do
+  await until('the thread drawn', () => page.locator('.wp-thread [aria-busy=true]').count().then(n => n === 0 || null))
+  const before = await steady('the reply box in place', () => page.evaluate(probe(reply), reply) as Promise<Probe>)
   proj.cli(
     'append',
     '--pad',

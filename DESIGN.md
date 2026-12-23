@@ -1251,7 +1251,8 @@ for the reader). One from the agent waits for the reader until read. The
 pad marks the element showing a message with `data-wp-message="<event
 id>"`; once it has been mostly in view while the tab is visible (most of it
 on screen, or, for a message taller than the window, filling most of the
-window), the core sets the reader's `seen` flag on it: a `workpad:flag {
+window) and drawn (nothing in it `aria-busy`, as a bubble still rendering
+is), the core sets the reader's `seen` flag on it: a `workpad:flag {
 ids, flag: 'seen' }` event (several ids at once, a moment later). Reading
 is in the log, not the browser, so it holds in every browser, the server
 counts unread messages on every pad (the header, the overview), and an
@@ -2300,6 +2301,13 @@ module in `dist/` sits at another depth than its source.
   what it covered and why it went. A retry that turns it green, or a flake
   that is known and lived with, is neither. `scratch/flaky.ndjson`, which
   the browser pool keeps, lists the files that needed a retry.
+- **Experiments overload one weak model.** An experiment with agents (in
+  `scripts/experiments/`) is a single run, with a weak model (Haiku), at
+  the heaviest load its scenario has. It's not a grid of models, load
+  levels and repeats: a design that holds up there holds up with stronger
+  models, and where it breaks, the run's transcript shows why. A run checks
+  a settled design; while the design still moves, read one run and change
+  the design rather than running more.
 - **Sizes come from `base.css`.** Spacing, sizes and ratios in any
   stylesheet are its custom properties (`--space-*`, `--ui-small`,
   `--code-scale`, …). A factor that's needed and missing gets a name there,

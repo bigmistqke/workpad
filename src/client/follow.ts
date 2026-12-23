@@ -14,12 +14,24 @@ import { moveScroll } from './trace.ts'
  */
 export function follow(scroller: HTMLElement, after?: () => void): () => void {
   let atBottom = true
+  // where its scroll and height were when last looked at: a scroll's event comes a frame after it,
+  // and what grows in between must not count as the reader having left the bottom
+  let seenTop = scroller.scrollTop
+  let seenHeight = scroller.scrollHeight
+  const bottom = (height: number) => height - scroller.scrollTop - scroller.clientHeight < 40
   const onScroll = () => {
-    atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
+    atBottom = bottom(scroller.scrollHeight)
+    seenTop = scroller.scrollTop
+    seenHeight = scroller.scrollHeight
     after?.()
   }
   const keep = () => {
+    // scrolled since, its event not here yet (code that took it to the newest, then something grew):
+    // judged by the height it was scrolled at
+    if (scroller.scrollTop !== seenTop) atBottom = bottom(seenHeight)
     if (atBottom) moveScroll(scroller, { top: scroller.scrollHeight }, 'follow', 'kept at its newest')
+    seenTop = scroller.scrollTop
+    seenHeight = scroller.scrollHeight
     after?.()
   }
   scroller.addEventListener('scroll', onScroll)

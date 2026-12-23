@@ -16,15 +16,6 @@ import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = s.address() as net.AddressInfo
-      s.close(() => resolve(port))
-    })
-    s.on('error', reject)
-  })
-
 const until = async <T>(what: string, check: () => T | Promise<T>, timeout = 15000): Promise<NonNullable<T>> => {
   const end = Date.now() + timeout
   for (;;) {
@@ -50,7 +41,8 @@ async function machine() {
     WORKPAD_STATE: path.join(root, 'state'),
     // no machine config: each project runs its own server
     WORKPAD_HOME: path.join(root, 'machine'),
-    WORKPAD_PORT: String(await freePort()),
+    // any free port, as the system gives it: none chosen here and let go before a server binds it
+    WORKPAD_PORT: '0',
   }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.WORKPAD_URL
@@ -85,24 +77,26 @@ async function machine() {
       })
     return { port, stop }
   }
-  return { env, make, serve, first: Number(env.WORKPAD_PORT) }
+  return { env, make, serve }
 }
 
 test("a project keeps its port across restarts; another starting while it is stopped doesn't take it", async () => {
   const m = await machine()
   const a = m.make('a')
   const b = m.make('b')
+  // a takes any free port; from then on that is the one every server tries first
   let sa = await m.serve(a)
-  assert.equal(sa.port, m.first)
+  const first = sa.port
+  m.env.WORKPAD_PORT = String(first)
   await sa.stop()
   // stopped: the record keeps the port, without a process
-  assert.deepEqual(record(a), { port: m.first, version: VERSION })
+  assert.deepEqual(record(a), { port: first, version: VERSION })
   // b starts while a's port is free: it takes another, and keeps that one
   let sb = await m.serve(b)
-  assert.notEqual(sb.port, m.first)
+  assert.notEqual(sb.port, first)
   const bPort = sb.port
   sa = await m.serve(a)
-  assert.equal(sa.port, m.first, 'a is back on its port')
+  assert.equal(sa.port, first, 'a is back on its port')
   await sb.stop()
   await sa.stop()
   // the other way round, and with the records gone (a project's checkout made afresh)
@@ -111,7 +105,7 @@ test("a project keeps its port across restarts; another starting while it is sto
   sb = await m.serve(b)
   sa = await m.serve(a)
   assert.equal(sb.port, bPort)
-  assert.equal(sa.port, m.first)
+  assert.equal(sa.port, first)
 })
 
 /** Resolves when the process `pid` has ended; fails the test after `ms`. */

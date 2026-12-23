@@ -255,6 +255,7 @@ export function createServer(
     onChange,
     lookAgain: listening.lookAgain,
     watchPage: id => watching.watchPage(id),
+    followFile: id => watching.followFile(id),
     nowId: api.nowId,
     whoChanged: listening.whoChanged,
     urlOf: abs => site.urlOf(abs),

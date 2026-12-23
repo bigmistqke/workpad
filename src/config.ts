@@ -33,7 +33,7 @@ export interface Project {
 }
 
 export const CONFIG_NAMES = ['config.ts', 'config.mts', 'config.js', 'config.mjs']
-/** the port a project's server tries first; it takes the next free one when that is taken */
+/** the port a project's server tries first; it takes the next free one when that is taken ($WORKPAD_PORT=0: any free one) */
 export const DEFAULT_PORT = Number(process.env.WORKPAD_PORT || 4777)
 
 /** The config file in a `.workpad` folder, or null. */

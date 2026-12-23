@@ -7,7 +7,7 @@
  * waits on the server to show it. And the flags the page sets: an element marked
  * `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads its message once
  * it has been mostly in view (most of it on screen, or filling most of the window) while the tab is
- * visible, and page/fresh.ts flags the blocks the reader saw. Flags are sent together, a moment
+ * visible and it is drawn (nothing in it `aria-busy`), and page/fresh.ts flags the blocks the reader saw. Flags are sent together, a moment
  * later, as one `workpad:flag` event.
  */
 import type { AttentionItem, WpEvent } from '../define.ts'
@@ -146,13 +146,21 @@ function room(el: Element, viewport: number): number {
   return viewport
 }
 
+// A message still being drawn (it, or something in it, `aria-busy`: a chat's bubble whose markdown
+// is still rendering) is not read: what is on screen is not the message yet. It is looked at again
+// once drawn (observeMessages), as it may then be in view without the observer telling it.
+const busy = (el: Element) => el.matches('[aria-busy=true]') || !!el.querySelector('[aria-busy=true]')
+const drawing = new Set<HTMLElement>()
+
 // what is in view now, read once the tab is visible too
 const inView = new Set<string>()
 const seen = new IntersectionObserver(
   entries => {
     for (const entry of entries) {
-      const id = (entry.target as HTMLElement).dataset.wpMessage!
-      if (mostlyInView(entry)) inView.add(id)
+      const el = entry.target as HTMLElement
+      const id = el.dataset.wpMessage!
+      if (busy(el)) drawing.add(el)
+      if (!busy(el) && mostlyInView(entry)) inView.add(id)
       else inView.delete(id)
     }
     readVisible()
@@ -168,6 +176,14 @@ function readVisible() {
 
 const observed = new WeakSet<Element>()
 function observeMessages() {
+  // drawn since: observed afresh, which reports where it is now
+  for (const el of drawing)
+    if (!el.isConnected) drawing.delete(el)
+    else if (!busy(el)) {
+      drawing.delete(el)
+      seen.unobserve(el)
+      seen.observe(el)
+    }
   const open = new Set(unread().map(e => e.id))
   if (!open.size) return
   for (const el of document.querySelectorAll<HTMLElement>('[data-wp-message]')) {

@@ -160,6 +160,8 @@ const TRIES = 4
 
 /** Events appended here that the server hasn't confirmed: kept in the events when they are loaded. */
 const sending = new Map<string, WpEvent>()
+/** The send before: the next one starts once it ended. */
+let lastSend: Promise<void> = Promise.resolve()
 
 /** An id as the server makes them (isEventId): the time in base 36, a dash, random hex. */
 const newId = () =>
@@ -177,42 +179,52 @@ async function append(
   sending.set(id, shown)
   setEvents([...events, shown])
   const body = JSON.stringify({ id, pad: page, type, action, data, ...(at && { at }) })
-  let failure: unknown
-  for (let attempt = 0; attempt < TRIES; attempt++) {
-    if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))
-    try {
-      const res = await fetch(url('/api/wp/events'), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body,
-        // never left hanging: a browser holds a request while it has no connection to send it on
-        signal: AbortSignal.timeout(SEND_TIMEOUT),
-      })
-      // refused: sending it again changes nothing
-      if (res.status >= 400 && res.status < 500) {
-        failure = new Error(await res.text())
-        break
+  // one send at a time, in the order they were made: two at once may reach the log either way round
+  // (a chat's birth after its first message)
+  const turn = lastSend
+  let done!: () => void
+  lastSend = new Promise<void>(resolve => (done = resolve))
+  try {
+    await turn
+    let failure: unknown
+    for (let attempt = 0; attempt < TRIES; attempt++) {
+      if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))
+      try {
+        const res = await fetch(url('/api/wp/events'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+          // never left hanging: a browser holds a request while it has no connection to send it on
+          signal: AbortSignal.timeout(SEND_TIMEOUT),
+        })
+        // refused: sending it again changes nothing
+        if (res.status >= 400 && res.status < 500) {
+          failure = new Error(await res.text())
+          break
+        }
+        if (!res.ok) throw new Error(await res.text())
+        const saved: WpEvent = await res.json()
+        sending.delete(id)
+        // the server's copy in its place, unless a load brought it already: that one is kept, with
+        // the marks later events gave it (received, handled), which a load from where the last one
+        // ended won't send again
+        const loaded = events.find(e => e.id === saved.id && !e.sending)
+        if (loaded) return loaded
+        setEvents([...events.filter(e => e.id !== id), saved].toSorted(byTime))
+        return saved
+      } catch (err) {
+        failure = err
       }
-      if (!res.ok) throw new Error(await res.text())
-      const saved: WpEvent = await res.json()
-      sending.delete(id)
-      // the server's copy in its place, unless a load brought it already: that one is kept, with
-      // the marks later events gave it (received, handled), which a load from where the last one
-      // ended won't send again
-      const loaded = events.find(e => e.id === saved.id && !e.sending)
-      if (loaded) return loaded
-      setEvents([...events.filter(e => e.id !== id), saved].toSorted(byTime))
-      return saved
-    } catch (err) {
-      failure = err
     }
+    // the log has it already (a load brought it), though no answer to a send came back
+    const arrived = !sending.has(id) && events.find(e => e.id === id && !e.sending)
+    if (arrived) return arrived
+    sending.delete(id)
+    setEvents(events.filter(e => e.id !== id))
+    throw failure
+  } finally {
+    done()
   }
-  // the log has it already (a load brought it), though no answer to a send came back
-  const arrived = !sending.has(id) && events.find(e => e.id === id && !e.sending)
-  if (arrived) return arrived
-  sending.delete(id)
-  setEvents(events.filter(e => e.id !== id))
-  throw failure
 }
 
 const byTime = (a: WpEvent, b: WpEvent) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)
@@ -252,13 +264,19 @@ const listenersValue = reactive(() => listeners)
 let followers: Follower[] = []
 const followersValue = reactive(() => followers)
 
+// which load of them is the newest: an older one's answer coming back after it is dropped, else a
+// wait that ended would be listening again (its question open) until the next change
+let listenersAsked = 0
+
 async function loadListeners() {
   if (!live) return
+  const asked = ++listenersAsked
   try {
     const [l, f] = await Promise.all([
       fetch(url(`/api/wp/listeners?pad=${encodeURIComponent(page)}`)).then(r => r.json()),
       isDir ? [] : fetch(url(`/api/wp/followers?pad=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
     ])
+    if (asked !== listenersAsked) return
     listeners = l
     followers = f
   } catch (err) {

@@ -16,14 +16,34 @@ import { padsFolder } from '../test/fixture.ts'
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const s = net.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = s.address() as net.AddressInfo
-      s.close(() => resolve(port))
+/**
+ * A proxy at a port of its own, in a process of its own (the test waits on a command synchronously),
+ * passing each connection on to the port the server.json `record` names when it comes: an address a
+ * server is reached at that is not where it listens (the config's url). Bound to port 0 first, so
+ * its address is known before the server starts, with no port chosen and let go.
+ */
+async function proxy(record: string): Promise<{ url: string }> {
+  const script = `
+    const net = require('node:net'), fs = require('node:fs')
+    const server = net.createServer(conn => {
+      let port
+      try { port = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')).port } catch { return conn.destroy() }
+      const up = net.connect(port, '127.0.0.1')
+      conn.pipe(up).pipe(conn)
+      const end = () => (conn.destroy(), up.destroy())
+      conn.on('error', end)
+      up.on('error', end)
     })
-    s.on('error', reject)
+    server.listen(0, '127.0.0.1', () => console.log(server.address().port))
+  `
+  const child = spawn(process.execPath, ['-e', script, record], { stdio: ['ignore', 'pipe', 'inherit'] })
+  after(() => void child.kill())
+  const port = await new Promise<string>((resolve, reject) => {
+    child.stdout!.once('data', d => resolve(String(d).trim()))
+    child.once('exit', code => reject(new Error(`the proxy ended (${code})`)))
   })
+  return { url: `http://127.0.0.1:${port}` }
+}
 
 const until = async <T>(what: string, check: () => T | Promise<T>, timeout = 15000): Promise<NonNullable<T>> => {
   const end = Date.now() + timeout
@@ -44,19 +64,19 @@ const health = async (port: number) => {
 }
 
 /**
- * A machine folder with the root over `root/jobs/*`, two projects in it, and one outside. `more`: other
- * fields of its config, from its port (the root's server's).
+ * A machine folder with the root over `root/jobs/*`, two projects in it, and one outside. Its servers take any free port (port 0): `port` is the root's server's, as
+ * its server.json records it.
  */
-async function machine(more: (port: number) => Record<string, unknown> = () => ({})) {
+async function machine() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-shared-')))
   const home = path.join(root, 'machine')
-  const port = await freePort()
   fs.mkdirSync(home)
   fs.writeFileSync(
     path.join(home, 'config.json'),
-    JSON.stringify({ port, ...more(port), root: { include: [`${root}/jobs/*`] } }),
+    JSON.stringify({ port: 0, root: { include: [`${root}/jobs/*`] } }),
   )
-  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_PORT: String(await freePort()) }
+  const record = path.join(home, 'state', 'server.json')
+  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_PORT: '0' }
   delete env.CLAUDE_CODE_SESSION_ID
   const children: ChildProcess[] = []
   const dirs: string[] = []
@@ -100,13 +120,30 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
     const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8' })
     return { stdout: r.stdout, stderr: r.stderr, status: r.status }
   }
-  return { root, home, port, env, make, cli, run, runSync, children }
+  return {
+    root,
+    home,
+    /** the root's server's port, as recorded (0: none recorded yet) */
+    get port(): number {
+      try {
+        return JSON.parse(fs.readFileSync(record, 'utf8')).port ?? 0
+      } catch {
+        return 0
+      }
+    },
+    env,
+    make,
+    cli,
+    run,
+    runSync,
+    children,
+  }
 }
 
 /** Start the root's server as a person does: `workpad serve` outside any project. */
 async function serve(m: Awaited<ReturnType<typeof machine>>) {
   const child = m.run(m.root, 'serve')
-  await until("the root's server", async () => (await health(m.port))?.hub)
+  await until("the root's server", async () => m.port && (await health(m.port))?.hub)
   return child
 }
 
@@ -116,13 +153,13 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   const wait = m.run(a, 'listen', '--wait', '--pad', 'plan')
   await new Promise(r => setTimeout(r, 600))
   assert.equal(wait.exitCode, null, 'still waiting')
-  assert.equal(await health(m.port), null, 'no server started')
+  assert.equal(m.port, 0, 'no server started')
   assert.ok(!fs.existsSync(path.join(m.home, 'state', 'server.json')))
   // url only finds one
   assert.throws(() => m.cli(a, 'url', 'plan'), /the server of the machine's root is not running/)
   // nor does show: the root's server is started outside the agents' sandboxes
   assert.throws(() => m.cli(a, 'show', 'plan'), /the server of the machine's root is not running/)
-  assert.equal(await health(m.port), null, 'no server started')
+  assert.equal(m.port, 0, 'no server started')
   await serve(m)
   assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/a/plan`)
   // the wait finds the server and says it listens; then the reader answers
@@ -157,25 +194,31 @@ test('two projects of an entry share one server; one outside the includes runs i
 })
 
 test("with the config's url the root's server records it, and the commands reach it there and print it", async () => {
-  // 127.0.0.1 is where the server listens, but not what a command would say without the url
-  const m = await machine(port => ({ url: `http://127.0.0.1:${port}` }))
+  // reached through a proxy at an address of its own, which no command would say without the url
+  const m = await machine()
+  const at = await proxy(path.join(m.home, 'state', 'server.json'))
+  const config = path.join(m.home, 'config.json')
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')), url: at.url }))
   const a = m.make('jobs/a')
   await serve(m)
   const record = JSON.parse(fs.readFileSync(path.join(m.home, 'state', 'server.json'), 'utf8'))
-  assert.equal(record.url, `http://127.0.0.1:${m.port}`)
-  assert.equal(m.cli(a, 'show', 'plan'), `http://127.0.0.1:${m.port}/a/plan`)
-  assert.equal(m.cli(a, 'url', 'plan', '--full'), `http://127.0.0.1:${m.port}/a/plan`)
+  assert.equal(record.url, at.url)
+  assert.equal(m.cli(a, 'show', 'plan'), `${at.url}/a/plan`)
+  assert.equal(m.cli(a, 'url', 'plan', '--full'), `${at.url}/a/plan`)
   assert.equal(m.cli(a, 'url', 'plan'), '/a/plan')
 })
 
 test("$WORKPAD_URL: a project's own server records it, and its commands print it", async () => {
   const m = await machine()
   const outside = m.make('elsewhere/c')
-  m.env.WORKPAD_URL = `http://127.0.0.1:${m.env.WORKPAD_PORT}`
-  assert.equal(m.cli(outside, 'show', 'plan'), `http://127.0.0.1:${m.env.WORKPAD_PORT}/plan`)
-  const record = JSON.parse(fs.readFileSync(path.join(outside, '.workpad', 'server.json'), 'utf8'))
+  // reached through a proxy, to the port its server took
+  const recorded = path.join(outside, '.workpad', 'server.json')
+  const at = await proxy(recorded)
+  m.env.WORKPAD_URL = at.url
+  assert.equal(m.cli(outside, 'show', 'plan'), `${at.url}/plan`)
+  const record = JSON.parse(fs.readFileSync(recorded, 'utf8'))
   assert.equal(record.url, m.env.WORKPAD_URL)
-  assert.equal(record.port, Number(m.env.WORKPAD_PORT))
+  assert.ok(record.port > 0, 'the port it took')
 })
 
 /** A stand-in for a server of the root of another version: its health, and /api/wp/shutdown. */
@@ -183,20 +226,22 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
   const script = `
     const http = require('node:http'), fs = require('node:fs')
     const [port, version, dir, file, home] = process.argv.slice(1)
-    http.createServer((req, res) => {
+    const server = http.createServer((req, res) => {
       if (req.url.startsWith('/api/wp/health')) {
         res.setHeader('content-type', 'application/json')
         return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, dir: home, projects: [{ server: 'rg', dir, base: '/a' }] }))
       }
       if (req.url === '/api/wp/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
-    }).listen(Number(port), '127.0.0.1', () => fs.writeFileSync(file, JSON.stringify({ port: Number(port), pid: process.pid, version })))
+    })
+    // any free port, recorded as a server records the one it took
+    server.listen(Number(port), '127.0.0.1', () => fs.writeFileSync(file, JSON.stringify({ port: server.address().port, pid: process.pid, version })))
   `
   fs.mkdirSync(path.join(m.home, 'state'), { recursive: true })
   const child = spawn(process.execPath, [
     '-e',
     script,
-    String(m.port),
+    '0',
     version,
     dir,
     path.join(m.home, 'state', 'server.json'),

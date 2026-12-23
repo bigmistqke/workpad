@@ -19,6 +19,8 @@ export interface LiveDeps {
   lookAgain(): void
   /** watch the folder of page `id` (watching.ts) */
   watchPage(id: string): void
+  /** keep what repository file `id` was, to tell a change a watch missed (watching.ts) */
+  followFile(id: string): void
   /** the page an id names now (moves.ts) */
   nowId(id: string, log: WpEvent[]): string
   /** take the agents' names and who follows what from the log: whether they changed (listening.ts) */
@@ -39,7 +41,8 @@ export function createLive({ project, tell }: ServerContext, deps: LiveDeps) {
   const followers = new Set<Follower>()
   function followPage(page: string, { dir = false }: { dir?: boolean } = {}): () => void {
     const tab: Follower = { page, dir }
-    if (!isRepoId(page) && !page.startsWith('_/')) deps.watchPage(page)
+    if (isRepoId(page)) deps.followFile(page)
+    else if (!page.startsWith('_/')) deps.watchPage(page)
     followers.add(tab)
     return () => void followers.delete(tab)
   }

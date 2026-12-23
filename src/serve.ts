@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs'
 import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { DEFAULT_PORT, type Project } from './config.ts'
 import { watchServer, watchStalls } from './watchdog.ts'
@@ -49,7 +50,9 @@ export async function start(serves: Serves): Promise<number> {
   const machine = readMachineConfig(serves.dir)
   if (!project && !machine) throw new Error(`no machine config: ${machineConfigFile(serves.dir)}`)
   const first = project ? DEFAULT_PORT : (machine?.port ?? DEFAULT_PORT)
-  const candidates = [...new Set([other ? Number(new URL(other.origin).port) : null, ...portCandidates(state, first)].filter((p): p is number => !!p))]
+  const candidates = [
+    ...new Set([other ? Number(new URL(other.origin).port) : null, ...portCandidates(state, first)].filter((p): p is number => p != null && !!(p || first === 0))),
+  ]
   // its own port taken: by a server of the same folder started at the same moment, which serves it
   // then; else by something else, and this one moves
   const serving = await listen(serves, candidates, {
@@ -110,9 +113,11 @@ function leaveWhenGone(folder: string) {
 
 /**
  * The ports a server tries, in order: its own (see ports.ts), else the one it had last time unless
- * another has it since, else `first` and the 50 after it. `state`: its state folder (a project's `.workpad/`).
+ * another has it since, else `first` and the 50 after it; with `first` 0, any free port the system gives. `state`: its state folder (a project's `.workpad/`).
  */
 export function portCandidates(state: string, first = DEFAULT_PORT): number[] {
+  // 0 (the config's port, or $WORKPAD_PORT): any free port, anew at each start (the tests' servers)
+  if (first === 0) return [0]
   return [
     ...new Set(
       [ownedPorts(state)[0], recordedPort(state), first, ...Array.from({ length: 50 }, (_, i) => first + 1 + i)].filter(
@@ -224,6 +229,14 @@ export async function listenOwn(
   dir = portsDir(),
 ): Promise<number | null> {
   for (const port of candidates) {
+    // 0: whichever port the system gives, so no other process can take it between choosing and binding
+    if (port === 0) {
+      if (!(await listenOn(server, 0, host))) continue
+      const bound = (server.address() as AddressInfo).port
+      holdPort(bound, owner, dir)
+      for (const old of ownedPorts(owner, dir)) if (old !== bound) releasePort(old, owner, dir)
+      return bound
+    }
     const claim = claimPort(port, owner, dir)
     if (claim === 'taken') continue
     if (!(await listenOn(server, port, host))) {

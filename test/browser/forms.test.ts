@@ -413,6 +413,9 @@ test(
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
+    // the page has the first wait gone (handled, no one asking): an answer typed while it still
+    // showed the question open for it would land in a decided form, whose button is Change
+    await page.waitForSelector('form[name=ask][data-wp-handled]')
     const wait = proj.spawn('listen', '--wait', '--pad', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
     await page.waitForSelector('form[name=ask][data-wp-open]')

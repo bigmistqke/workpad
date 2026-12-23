@@ -5,11 +5,11 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { claimPort, holdPort, ownedPorts, ownerOf, releasePort } from './ports.ts'
 import { listenOwn } from './serve.ts'
+import { freePorts } from '../test/free-port.ts'
 
 function folder() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-ports-'))
@@ -25,21 +25,6 @@ function machine() {
   fs.mkdirSync(a, { recursive: true })
   fs.mkdirSync(b, { recursive: true })
   return { a, b, claims: path.join(root, 'ports') }
-}
-
-/** Ports free now, as the system hands them out. */
-async function freePorts(n: number): Promise<number[]> {
-  const servers = await Promise.all(
-    Array.from(
-      { length: n },
-      () => new Promise<net.Server>(resolve => {
-        const s = net.createServer().listen(0, '127.0.0.1', () => resolve(s))
-      }),
-    ),
-  )
-  const ports = servers.map(s => (s.address() as net.AddressInfo).port)
-  await Promise.all(servers.map(s => new Promise(r => s.close(r))))
-  return ports
 }
 
 /** A server that stays up until the test ends, unless closed before. */

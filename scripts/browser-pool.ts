@@ -21,10 +21,11 @@
  * (a --test-name-pattern, say) run part of a file, so they don't record.
  *
  * WORKPAD_TEST_RETRIES=<n> (default 2, the release sets 3; 0 turns it off): a file that failed runs
- * again on its own, one after the other, up to n times; one that passes then is flaky, not failed. A
- * lane whose process exited non-zero while each of its files passed is flaky too, not run again. Each file that failed in the
- * run is written to scratch/flaky.ndjson, with how many tries it took (null: it never passed), to
- * keep track of the tests that fail only under load.
+ * again on its own, one after the other, up to n times; one that passes then is flaky, not failed:
+ * the run stays green, and ends with a loud warning naming it and its first failure. A lane whose
+ * process exited non-zero while each of its files passed is flaky too, not run again. Each file that
+ * failed in the run is written to scratch/flaky.ndjson with its `kind`: `flaky` (passed on a retry,
+ * `tries` how many it took), `failed` (never passed) or `lane`, and its first failure's message.
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -103,11 +104,12 @@ export function slowestFirst(files: string[], times = readTimes()): string[] {
 /**
  * The files dealt to `lanes` lanes, each lane's about as long as the others' by `times`: the
  * slowest first, each to the lane with the least so far (a file without a time counts as the
- * slowest known), each lane's in the order dealt.
+ * slowest known, or as 1 ms when none is known), each lane's in the order dealt.
  */
 export function deal(files: string[], lanes: number, times = readTimes()): string[][] {
   const known = files.map(f => times[f]).filter((t): t is number => t !== undefined)
-  const unknown = Math.max(0, ...known)
+  // none known (no scratch/test-times.json yet): each counts the same, so they spread over the lanes
+  const unknown = Math.max(1, ...known)
   const out = Array.from({ length: Math.max(1, lanes) }, () => ({ files: [] as string[], ms: 0 }))
   for (const file of slowestFirst(files, times)) {
     const lane = out.reduce((a, b) => (b.ms < a.ms ? b : a))
@@ -122,11 +124,31 @@ interface Result {
   ok: boolean
   ms?: number
   counts?: FileReport['counts']
+  /** what its tests printed (the spec reporter's output) */
+  output?: string
   /** a lane's process that exited non-zero, each of its files passed */
   lane?: boolean
 }
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+
+/** The first failing test in a file's spec output, its name and message: the lines after "failing tests". */
+export function firstFailure(output: string | undefined): string | undefined {
+  if (!output) return undefined
+  const at = output.indexOf('failing tests:')
+  if (at < 0) return undefined
+  const lines = output.slice(at).split('\n').slice(1)
+  const start = lines.findIndex(l => l.trim().startsWith('✖'))
+  if (start < 0) return undefined
+  const out: string[] = []
+  for (const line of lines.slice(start)) {
+    if (out.length && (line.trim().startsWith('✖') || line.trim().startsWith('test at') || /^\s+at /.test(line))) break
+    out.push(line)
+    if (out.length >= 12) break
+  }
+  // no colour codes in the log
+  return out.join('\n').replace(/\x1b\[[0-9;]*m/g, '').trimEnd() || undefined
+}
 
 /**
  * Runs the files (paths relative to the repository) slowest first, `concurrency()` at a time, with
@@ -210,7 +232,7 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
         const ok = r.counts.fail === 0 && r.counts.cancelled === 0
         process.stdout.write(`\n── ${file}: ${ok ? 'passed' : 'failed'} in ${seconds(r.ms)}\n${r.output}`)
         if (timed) recordTimes({ [file]: Math.round(r.ms) })
-        results.push({ file, ok, ms: r.ms, counts: r.counts })
+        results.push({ file, ok, ms: r.ms, counts: r.counts, output: r.output })
       }
     }
     const reading = setInterval(readReports, 250)
@@ -253,11 +275,13 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   // a file that failed, again on its own, up to `retries` times: one that passes then is flaky.
   // Its results in the run are those of its last try; a lane that failed as a whole is not retried
   const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES ?? 2) || 0)
-  const flaky: { file: string; tries: number | null }[] = []
+  // kind: `flaky` passed on a retry, `failed` never passed, `lane` a lane's process that exited
+  // non-zero though each of its files passed; `failure` the first failure's message
+  const flaky: { file: string; kind: 'flaky' | 'failed' | 'lane'; tries: number | null; failure?: string }[] = []
   if (retries)
     for (const lane of results.filter(r => r.lane)) {
       results.splice(results.indexOf(lane), 1)
-      flaky.push({ file: lane.file, tries: 0 })
+      flaky.push({ file: lane.file, kind: 'lane', tries: 0 })
     }
   if (retries)
     for (const first of results.filter(r => !r.ok && fs.existsSync(path.join(root, r.file)))) {
@@ -270,7 +294,7 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
         if (again?.ok) tries = n
       }
       results.splice(results.indexOf(first), 1, last)
-      flaky.push({ file: first.file, tries })
+      flaky.push({ file: first.file, kind: tries == null ? 'failed' : 'flaky', tries, failure: firstFailure(first.output) })
     }
   if (flaky.length) {
     const at = new Date().toISOString()
@@ -287,11 +311,18 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   console.log(`ℹ files ${results.length}`)
   for (const k of ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo']) console.log(`ℹ ${k} ${sum[k] ?? 0}`)
   console.log(`ℹ duration_ms ${Date.now() - started}`)
-  const passedLater = flaky.filter(f => f.tries != null)
+  // a pass on a retry is no failure of the run, but a flaky test to fix or cut (DESIGN.md, "No flaky
+  // tests"): said loudly, with what failed the first time
+  const passedLater = flaky.filter(f => f.kind !== 'failed')
   if (passedLater.length) {
-    console.log(`⚠ ${passedLater.length} file(s) failed in the run and passed on their own (scratch/flaky.ndjson):`)
-    for (const f of passedLater)
-      console.log(`  ${f.file}: ${f.tries ? `try ${f.tries}` : 'exited non-zero, every file passed'}`)
+    const rule = '⚠'.repeat(60)
+    console.log(`\n${rule}`)
+    console.log(`⚠ FLAKY: ${passedLater.length} file(s) failed in the run and passed only on a retry. Fix or cut them (scratch/flaky.ndjson):`)
+    for (const f of passedLater) {
+      console.log(`\n  ${f.file}: ${f.kind === 'lane' ? 'its lane exited non-zero, every file passed' : `passed on try ${f.tries}`}`)
+      if (f.failure) console.log(f.failure.replace(/^/gm, '    '))
+    }
+    console.log(`${rule}\n`)
   }
   if (failed.length) {
     console.log(`✖ ${failed.length} file(s) failed:`)

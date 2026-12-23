@@ -433,7 +433,7 @@ test('a new project with no record (a fresh clone) is not refused: recorded on f
   // a server is the first to use it: recorded as it starts
   const served = temp('clone-served')
   fs.mkdirSync(path.join(served, '.workpad', 'pads'), { recursive: true })
-  const serving = await serveProject(projectAt(served)!, [await freePort()])
+  const serving = await serveProject(projectAt(served)!, [0])
   await serving!.close()
   assert.deepEqual(readRecord(path.join(served, '.workpad')), newestVersions())
 
@@ -479,8 +479,8 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
 `,
     )
   config(`step(1, 'demo data', { files: { 'demo.json': d => d } })`)
-  const port = await freePort()
-  await assert.rejects(serveProject(projectAt(dir)!, [port]), /older than this workpad: demo 1 is due/)
+  // port 0: any free one, as the system gives it
+  await assert.rejects(serveProject(projectAt(dir)!, [0]), /older than this workpad: demo 1 is due/)
 
   // check, which loads the plugins, says so too
   const check = await cli(dir, ['check'])
@@ -488,7 +488,7 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
   assert.match(check.stderr, /demo 1 is due/)
 
   writeRecord(wp, { ...newestVersions(), demo: 1 })
-  const serving = await serveProject(projectAt(dir)!, [port])
+  const serving = await serveProject(projectAt(dir)!, [0])
   assert.ok(serving)
   try {
     migrations.push(testStep())
@@ -512,7 +512,7 @@ test('migrate names the listens and channels holding the project, and --write re
   const env = { WORKPAD_HOME: home, WORKPAD_STATE: path.join(home, 'state') }
 
   // a listen held at the project's server
-  const serving = await serveProject(projectAt(dir)!, [await freePort()])
+  const serving = await serveProject(projectAt(dir)!, [0])
   // a step due once it serves
   migrations.push(testStep())
   const base = `http://127.0.0.1:${serving!.port}`
@@ -552,15 +552,6 @@ test('migrate names the listens and channels holding the project, and --write re
   assert.equal(wrote.code, 0, wrote.stderr)
   assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# new\n')
 })
-
-function freePort(): Promise<number> {
-  return new Promise(resolve => {
-    const s = http.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = s.address() as { port: number }
-      s.close(() => resolve(port))
-    })
-  })
-}
 
 // ---- typed steps: checked by `npm run check`, nothing to run ------------------------------------
 

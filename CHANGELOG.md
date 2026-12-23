@@ -8,6 +8,26 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **Every chat's input is one line with its icons on the right:** no box, no Send button, a rule above
   it; ✓ settles a form's question, the arrow sends, and a comment thread's × closes it, in the same row.
+- **What an agent writes reaches an open pad even when macOS drops the file event:** the server looks
+  at the log again after each watch it adds, as it did for pads and files.
+- **A question no longer opens again after its agent's listen ended:** an older list of who listens,
+  coming back late, could show it open until the next change.
+- **A new comment's thread shows your comment in its first bubble at once:** it could stay an empty
+  pill until a reload.
+
+### Agents
+
+- **`"port": 0` in the machine config, or `WORKPAD_PORT=0`, takes any free port** at each start,
+  recorded in `server.json` where the commands find it: no port is chosen and let go before the
+  server binds it.
+
+### Working on workpad
+
+- **A test that passes only on a retry is a loud warning at the end of the run,** naming it and
+  its first failure; the run stays green. `scratch/flaky.ndjson` marks each entry's `kind`:
+  `flaky` (passed on a retry), `failed` (never passed) or `lane`.
+- **The browser pool spreads the files over its lanes on a first run,** before
+  `scratch/test-times.json` exists; it put them all on one.
 
 ## 0.31.1
 

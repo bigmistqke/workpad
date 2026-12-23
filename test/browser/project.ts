@@ -1,7 +1,6 @@
 // A throwaway workpad project for a browser test: a temporary folder with a config and pages,
-// its server started from source on a free port, and the command line to run in it.
+// its server started from source on a port the system gives, and the command line to run in it.
 import fs from 'node:fs'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -367,16 +366,6 @@ const CHANGES = () => {
     addEventListener(type, notify, { capture: true, passive: true })
 }
 
-/** A port nothing listens on right now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as net.AddressInfo
-      server.close(() => resolve(port))
-    })
-    server.on('error', reject)
-  })
-}
 
 export interface Project {
   dir: string
@@ -466,9 +455,10 @@ async function makeProject(
   const host = ownServer ? null : hosted()
   // short: the terminal's socket lives in it
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-'))
-  const port = await freePort()
-  // its own state folder: the claims of ports (src/ports.ts) of this machine's projects don't
-  // count, so the server takes the port it is given if nothing listens there by then
+  // port 0: its server takes any free port the system gives, and records it (server.json); none is
+  // chosen here and let go, for another test's server to take before this one binds it
+  const port = 0
+  // its own state folder: the claims of ports (src/ports.ts) of this machine's projects don't count
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-state-'))
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_PORT: String(port), WORKPAD_STATE: state }
   delete env.CLAUDE_CODE_SESSION_ID
@@ -525,9 +515,8 @@ async function makeProject(
   if (host) await timed('hosted serve', async () => (await host).ask({ op: 'serve', dir, port }))
   // with the server in the host, show finds it running, as a user's finds the one already started
   await inProcess('show', Object.keys(pages)[0] ?? '/')
-  // The port it listens on, as it recorded it: the one given is only what it tries first. Free when
-  // asked for, it can be taken by then (a test run beside this one drew the same), and the server
-  // then takes the next free one. Read each time: a test that restarts it gets the one it has now.
+  // The port it listens on, as it recorded it. Read each time: a test that restarts it gets the one
+  // it has now. From here on its commands try that one first, so a restart keeps it.
   const listening = () => {
     try {
       return Number(JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8')).port) || port

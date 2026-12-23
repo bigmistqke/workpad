@@ -117,7 +117,8 @@ Pads, the event log and the server files are gitignored by default.
 - **One server per project,** or one for many ([guide](guide/projects.md#many-projects-one-server)).
   `workpad show` starts the project's server when it isn't running. It
   takes the port it had last time, else 4777 (or `$WORKPAD_PORT`), else
-  the next free one.
+  the next free one. `$WORKPAD_PORT=0` (or `"port": 0` in the machine
+  config) takes any free port at each start, as the tests do.
 - **Markdown, extended by plugins.** A pad is markdown, and plugins add
   blocks to it: `:::form`, `:::grid`, `:::chat`, ```` ```mermaid ```` and
   the rest are built-in plugins, and a project can add its own.
