@@ -2,6 +2,11 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+- **A remote that keeps dropping no longer keeps the server busy:** each retry of its tunnel was taken
+  for a change to the config, so every pad was read again and every open tab rendered again every few seconds.
+
 ## 0.31.0
 
 **Update, then migrate each project once:** pads moved from `.workpad/pages/` to `.workpad/pads/` and the log says `pad`. Stop the project's server, listens and channels, run `workpad migrate --write` (or `--root` for every project of the root), then start them again on 0.31.
