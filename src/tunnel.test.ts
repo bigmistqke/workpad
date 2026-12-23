@@ -127,6 +127,38 @@ test("a process that exits ends its tunnels' ssh", async () => {
   endLeftovers(state)
 })
 
+test('a tunnel that drops soon after it is up waits longer each time; one that stayed up starts at the first wait', async () => {
+  const port = await freePort()
+  // up for less than tunnelSteady: a drop; up for longer: steady
+  const timed = { ...env, WORKPAD_TIMERS: 'tunnelRetry=200,tunnelSteady=1000' }
+  const downAt: number[] = []
+  const upAt: number[] = []
+  const tunnel = openTunnel('drops', { type: 'ssh', host: 'mini', localPort: port }, {
+    state,
+    env: timed,
+    onState: s => (s.state === 'down' ? downAt : s.state === 'up' ? upAt : []).push(performance.now()),
+  })
+  try {
+    const upAgain = async (n: number) => await until(() => upAt.length, l => l >= n)
+    await upAgain(1)
+    // three drops right after each start: 200, 400, 800 ms before the next start
+    for (let i = 1; i <= 3; i++) {
+      process.kill(pidOf('drops')!, 'SIGKILL')
+      await upAgain(i + 1)
+    }
+    const gaps = downAt.map((d, i) => upAt[i + 1]! - d)
+    gaps.forEach((gap, i) => assert.ok(gap >= 200 * 2 ** i, `wait ${i + 1}: ${Math.round(gap)} ms, at least ${200 * 2 ** i}`))
+    // up past tunnelSteady, then dropped: back to the first wait, not 1600 ms
+    await new Promise(r => setTimeout(r, 1200))
+    process.kill(pidOf('drops')!, 'SIGKILL')
+    await upAgain(5)
+    const gap = upAt[4]! - downAt[3]!
+    assert.ok(gap >= 200 && gap < 1600, `after staying up: ${Math.round(gap)} ms, from 200 and under 1600`)
+  } finally {
+    tunnel.close()
+  }
+})
+
 test('no ssh is left running', async () => {
   await until(() => ssh.running(), r => r.length === 0)
 })

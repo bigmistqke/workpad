@@ -8,6 +8,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   for a change to the config, so every pad was read again and every open tab rendered again every few seconds.
 - **The config loads afresh only when a file it is made of changes:** the config file (changed, made or
   removed) or a local file it imports, also one outside `.workpad/`; any other file in `.workpad/` leaves it loaded.
+- **A remote's tunnel that keeps dropping backs off:** it waits twice as long before each new try, up to a
+  minute, until a connection stays up for 30 s; before, it tried again every second.
 
 ## 0.31.0
 

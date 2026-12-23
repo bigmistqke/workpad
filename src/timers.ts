@@ -28,8 +28,13 @@ export const TIMERS = {
   lookup: 20_000,
   /** how long a config that failed to load is kept before it is tried again (what failed may lie outside its file) */
   configRetry: 5000,
-  /** how long an ssh entry's tunnel (tunnel.ts) waits before it starts again after it ended; doubled each time it fails again, to a minute */
+  /** how long an ssh entry's tunnel (tunnel.ts) waits before it starts again after it ended; doubled each time it fails or drops again, to a minute */
   tunnelRetry: 1000,
+  /**
+   * how long a tunnel must stay up before its wait goes back to tunnelRetry: past the drops seen a few
+   * seconds after connecting, and past two of ssh's keep-alive checks (ServerAliveInterval 15 s)
+   */
+  tunnelSteady: 30_000,
   /** how often a listen or a channel looks whether the project was migrated past its code (write-guard.ts) */
   versionsCheck: 2000,
 } as const

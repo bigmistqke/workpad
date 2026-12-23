@@ -156,6 +156,10 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
   let child: ChildProcess | null = null
   let retry: ReturnType<typeof setTimeout> | undefined
   let wait = timer('tunnelRetry', env)
+  // when the current start's tunnel came up: one that stays up tunnelSteady sets the wait back,
+  // one that drops before doubles it like a failed start (one that connects and drops in seconds
+  // would otherwise start again every second)
+  let upAt: number | null = null
   // each start, so what an earlier one does when it ends is no longer this one's
   let run = 0
 
@@ -209,7 +213,7 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
       try {
         const res = await fetch(`http://127.0.0.1:${entry.localPort}/api/wp/health`, { signal: AbortSignal.timeout(2000) })
         if (res.ok && mine === run) {
-          wait = timer('tunnelRetry', env)
+          upAt = performance.now()
           return set({ state: 'up' })
         }
       } catch {}
@@ -220,6 +224,7 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
   async function start() {
     if (closed) return
     const mine = ++run
+    upAt = null
     stop()
     if (current.state !== 'down') set({ state: 'connecting' })
     let to: { host: string; port: number }
@@ -257,6 +262,7 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
       if (mine !== run) return
       fs.rmSync(pidFile(state, name), { force: true })
       child = null
+      if (upAt !== null && performance.now() - upAt >= timer('tunnelSteady', env)) wait = timer('tunnelRetry', env)
       set({
         state: 'down',
         error: failed ?? (lastLine(tunnel.stderr()) || `ssh to ${remote.host} ended (${code ?? 'killed'})`),
