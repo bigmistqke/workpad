@@ -2301,10 +2301,11 @@ module in `dist/` sits at another depth than its source.
   what it covered and why it went. A retry that turns it green, or a flake
   that is known and lived with, is neither. `scratch/flaky.ndjson`, which
   the browser pool keeps, lists the files that needed a retry.
-- **Experiments overload one weak model.** An experiment with agents (in
-  `scripts/experiments/`) is a single run, with a weak model (Haiku), at
-  the heaviest load its scenario has. It's not a grid of models, load
-  levels and repeats: a design that holds up there holds up with stronger
+- **Experiments load one weak model, semi-realistically.** An experiment with agents (in
+  `scripts/experiments/`) is a single run, with a weak model (Haiku), under
+  a heavy but semi-realistic load: what one or two busy people could send,
+  at a person's pace, with every kind of trouble in it. It's not a grid of
+  models, load levels and repeats: a design that holds up there holds up with stronger
   models, and where it breaks, the run's transcript shows why. A run checks
   a settled design; while the design still moves, read one run and change
   the design rather than running more.
