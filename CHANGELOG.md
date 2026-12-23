@@ -2,7 +2,9 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.31.0
+
+**Update, then migrate each project once:** pads moved from `.workpad/pages/` to `.workpad/pads/` and the log says `pad`. Stop the project's server, listens and channels, run `workpad migrate --write` (or `--root` for every project of the root), then start them again on 0.31.
 
 ### Agents
 
@@ -32,7 +34,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   `.workpad/backup/<time>/` (the newest 5 kept), `--undo` puts the newest copy back, and `--root`
   runs it on every project under the machine config's root. Which steps a project has run is in
   `.workpad/versions.json`. A project with steps left is refused by the other commands and its
-  server until it is migrated. No release has steps yet.
+  server until it is migrated. 0.31 is the first release with a step: the move to pads.
 - **Old processes stop writing to a migrated project:** a process started before an update (a
   listen, a channel) has its writes refused once the project is migrated past its code, and a
   long-running listen or channel exits saying to restart it. `workpad migrate` lists the listens and
@@ -76,8 +78,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   each (a click, Enter or Space).
 - **Pad is the word.** The docs, help, command messages, the pad in the browser, plugin docs and
   what a Claude Code session is told say pad, not page; "board" is gone (overview, project, server
-  or remote, by meaning). Commands, flags and paths still say page until a later release renames
-  them too. [LEXICON.md](LEXICON.md) gives each of workpad's words one meaning.
+  or remote, by meaning), and so do commands, flags, paths and the API. [LEXICON.md](LEXICON.md) gives each of workpad's words one meaning.
 - **A form's state uses one word each:** ● open, ● not received, ✓ received while an agent has only
   received the answer, ✓ handled once it has handled it (was ● unanswered, ● waiting for an agent,
   ✓ decided).
