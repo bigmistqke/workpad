@@ -660,24 +660,7 @@ export function handOut(
   onEvent: (event: WpEvent, again: boolean) => void,
   options: HandOutOptions = {},
 ): Promise<number> {
-  const {
-    count = Infinity,
-    follow: following = true,
-    interval,
-    signal,
-    forAgent: isForAgent = forAgent(),
-    batch = false,
-    mark = true,
-    agent = null,
-    aliases = new Set<string>(),
-    skipReceivedBefore,
-    skipBefore,
-    upTo,
-    readerOnly = false,
-    notReceivedByOthers = false,
-    catchUp = false,
-    catchUpTo,
-  } = options
+  const { count = Infinity, follow: following = true, interval, signal, batch = false, mark = true, agent = null, upTo } = options
   return new Promise(resolve => {
     let got = 0
     let stop = () => {}
@@ -686,59 +669,21 @@ export function handOut(
       signal?.removeEventListener('abort', finish)
       resolve(got)
     }
-    // whose events: the reader's, and another agent's that says who it is
-    const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
-    const own = (e: WpEvent) => me(e.by) || me(e.session)
-    const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && !own(e))
-    // of those, the ones for an agent, unless the filter names a type; never a quiet chat message
-    // (status.ts isQuiet: a tool call, a status line), which is no prompt, whatever is asked for
     // the pages it is on: a page that moves while it follows is followed on to its new id (moves.ts)
     let on = filter
-    const wanted = (e: WpEvent) => fromOthers(e) && !isQuiet(e) && matches(e, on) && (!!on.type || isForAgent(e.type))
-    // what this identity received before, by id: handed out again, it says so
-    let before = new Set<string>()
+    const wanted = wantedBy(options)
     // false once enough were handed out
-    const hand = (e: WpEvent) => {
+    const hand = (e: WpEvent, again: boolean) => {
       // a message that names pictures kept for a chat says where they are on disk, for the agent to read
-      onEvent(withImagePaths(e, path.dirname(file)), before.has(e.id))
+      onEvent(withImagePaths(e, path.dirname(file)), again)
       if (mark) receive(file, e, agent)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
       return ++got < count && !signal?.aborted
     }
     if (count <= 0 || signal?.aborted) return finish()
     const { events, end } = read(file)
-    const handled = handledIds(events)
-    before = receivedBy(events, agent)
-    for (const alias of aliases) for (const id of receivedBy(events, alias)) before.add(id)
-    const others = notReceivedByOthers
-      ? new Set(
-          events
-            .filter(e => e.type === RECEIVED && !fromReader(e) && !me(e.by) && (e.by ?? null) !== agent)
-            .map(e => String(e.data?.event)),
-        )
-      : new Set<string>()
-    // the past before a channel's subscription: what someone received, unless it is the reader's
-    let skipping = !!skipReceivedBefore
-    const receivedAny = skipping ? receivedIds(events) : new Set<string>()
-    // the past before the agent came to hear the page (skipBefore), or the past alone (upTo)
-    let past = !!skipBefore
-    // the catch-up's backlog, up to and with catchUpTo when given
-    let catching = catchUp && catchUpTo !== null
-    for (const e of events) {
-      const inCatchUp = catching
-      if (catching && catchUpTo !== undefined && e.id === catchUpTo) catching = false
-      if (upTo && e.id === upTo) return finish()
-      if (upTo && before.has(e.id)) continue
-      if (past && e.id === skipBefore) past = false
-      if (past && !before.has(e.id)) continue
-      if (skipping && e.id === skipReceivedBefore) skipping = false
-      if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
-      // another agent's message this agent had already: not again
-      if (!fromReader(e) && before.has(e.id)) continue
-      // a catch-up brings what waits for the agent, not other agents' talk from before
-      if (inCatchUp && agentsMessage(e)) continue
-      if (wanted(e) && !handled.has(e.id) && !others.has(e.id) && !hand(e)) return finish()
-    }
+    for (const { event, again } of backlog(events, filter, options)) if (!hand(event, again)) return finish()
+    if (upTo) return finish()
     // a batch: what there was, if anything; else it goes on for the first to come
     if (batch && got) return finish()
     if (!following || upTo) return finish()
@@ -749,13 +694,70 @@ export function handOut(
       e => {
         if (e.type === MOVED)
           on = { ...on, page: on.page ? afterMove(e, on.page) : on.page, pages: on.pages?.map(p => afterMove(e, p)) }
-        if (got < count && wanted(e) && !hand(e)) return finish()
+        if (got < count && wanted(e, on) && !hand(e, false)) return finish()
         // a batch ends with the first that came, once the events read with it are handed out too
         if (batch && got) queueMicrotask(finish)
       },
       { interval },
     )
   })
+}
+
+/** Which events a hand-out takes, by who wrote them and what they are (handOut): of `filter`'s. */
+function wantedBy({ forAgent: isForAgent = forAgent(), agent = null, aliases = new Set<string>(), readerOnly = false }: HandOutOptions) {
+  // whose events: the reader's, and another agent's that says who it is
+  const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
+  const own = (e: WpEvent) => me(e.by) || me(e.session)
+  const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && !own(e))
+  // of those, the ones for an agent, unless the filter names a type; never a quiet chat message
+  // (status.ts isQuiet: a tool call, a status line), which is no prompt, whatever is asked for
+  return (e: WpEvent, on: EventFilter) => fromOthers(e) && !isQuiet(e) && matches(e, on) && (!!on.type || isForAgent(e.type))
+}
+
+/**
+ * What a hand-out takes from a log as it is (`events`, in order): the backlog handOut hands out
+ * before it follows, by the same `options`, each with whether `agent` received it before (`again`).
+ * Pure: it marks nothing. A relayed listen on a remote's pad reads it of that pad's events.
+ */
+export function backlog(events: WpEvent[], filter: EventFilter, options: HandOutOptions = {}): { event: WpEvent; again: boolean }[] {
+  const { agent = null, aliases = new Set<string>(), skipReceivedBefore, skipBefore, upTo, notReceivedByOthers = false, catchUp = false, catchUpTo } = options
+  const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
+  const wanted = wantedBy(options)
+  const handled = handledIds(events)
+  // what this identity received before, by id: handed out again, it says so
+  const before = receivedBy(events, agent)
+  for (const alias of aliases) for (const id of receivedBy(events, alias)) before.add(id)
+  const others = notReceivedByOthers
+    ? new Set(
+        events
+          .filter(e => e.type === RECEIVED && !fromReader(e) && !me(e.by) && (e.by ?? null) !== agent)
+          .map(e => String(e.data?.event)),
+      )
+    : new Set<string>()
+  // the past before a channel's subscription: what someone received, unless it is the reader's
+  let skipping = !!skipReceivedBefore
+  const receivedAny = skipping ? receivedIds(events) : new Set<string>()
+  // the past before the agent came to hear the page (skipBefore), or the past alone (upTo)
+  let past = !!skipBefore
+  // the catch-up's backlog, up to and with catchUpTo when given
+  let catching = catchUp && catchUpTo !== null
+  const out: { event: WpEvent; again: boolean }[] = []
+  for (const e of events) {
+    const inCatchUp = catching
+    if (catching && catchUpTo !== undefined && e.id === catchUpTo) catching = false
+    if (upTo && e.id === upTo) break
+    if (upTo && before.has(e.id)) continue
+    if (past && e.id === skipBefore) past = false
+    if (past && !before.has(e.id)) continue
+    if (skipping && e.id === skipReceivedBefore) skipping = false
+    if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
+    // another agent's message this agent had already: not again
+    if (!fromReader(e) && before.has(e.id)) continue
+    // a catch-up brings what waits for the agent, not other agents' talk from before
+    if (inCatchUp && agentsMessage(e)) continue
+    if (wanted(e, filter) && !handled.has(e.id) && !others.has(e.id)) out.push({ event: e, again: before.has(e.id) })
+  }
+  return out
 }
 
 /**
