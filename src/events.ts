@@ -34,6 +34,7 @@ import { withImagePaths } from '../plugins/chat/uploads.ts'
 import { MOVED, afterMove, currentId, followMoves, movedTo } from './moves.ts'
 import { CHAT_NEW, DOCUMENT, chatSources } from './chat-new.ts'
 import { checkedPageId } from './paths.ts'
+import { guardWrite } from './write-guard.ts'
 
 export {
   CHAT_NEW,
@@ -103,7 +104,8 @@ export const isEventId = (id: unknown): id is string =>
  * is set only for events the command line writes ('cli'), so that waits skip them and pages can
  * tell them apart; what the browser appends has none. `by` is who wrote it; `session`, the agent
  * session it was written in, when that is another id than `by` (`WORKPAD_AGENT` named the writer):
- * a channel that knows the agent by its session still knows the event for its own.
+ * a channel that knows the agent by its session still knows the event for its own. Refused (a
+ * NewerProjectError) when a newer workpad migrated the project than this code reaches (write-guard.ts).
  */
 export function appendEvent(
   file: string,
@@ -112,6 +114,7 @@ export function appendEvent(
   by: string | null = null,
   session: string | null = null,
 ): WpEvent {
+  guardWrite(path.dirname(file))
   const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
@@ -353,7 +356,7 @@ export function follow(
  * written anew and put in place in one rename; when an event was appended while it was being
  * written, it starts over, so none is lost. A follow running across it reads it again and goes on
  * after the last event it passed on (see follow). Lines that aren't events are kept as they are.
- * Returns how many were dropped, changed and added.
+ * Returns how many were dropped, changed and added. Refused as appendEvent is, on a project newer than this code.
  */
 export function rewrite(
   file: string,
@@ -412,6 +415,7 @@ export function rewriteWith(
       for (const next of list) keep.push(next === ev ? line : JSON.stringify(next))
     }
     if (!removed && !changed && !added) return { removed, changed, added }
+    guardWrite(path.dirname(file))
     const tmp = `${file}.${process.pid}.tmp`
     fs.writeFileSync(tmp, keep.length ? keep.join('\n') + '\n' : '')
     // appended to meanwhile: that event would be lost with the old file

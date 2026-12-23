@@ -30,6 +30,8 @@ export const TIMERS = {
   configRetry: 5000,
   /** how long an ssh entry's tunnel (tunnel.ts) waits before it starts again after it ended; doubled each time it fails again, to a minute */
   tunnelRetry: 1000,
+  /** how often a listen or a channel looks whether the project was migrated past its code (write-guard.ts) */
+  versionsCheck: 2000,
 } as const
 
 export type TimerName = keyof typeof TIMERS

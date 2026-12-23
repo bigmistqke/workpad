@@ -44,6 +44,22 @@ export function channelOf(agent: string): { pid: number; dir: string } | null {
   }
 }
 
+/** The channels registered as serving the board of `dir` now, whose process runs: each agent, with its process. */
+export function channelsServing(dir: string): { agent: string; pid: number }[] {
+  let names: string[]
+  try {
+    names = fs.readdirSync(channelsDir())
+  } catch {
+    return []
+  }
+  return names.flatMap(name => {
+    if (!name.endsWith('.json')) return []
+    const agent = decodeURIComponent(name.slice(0, -'.json'.length))
+    const c = channelOf(agent)
+    return c && c.dir === dir ? [{ agent, pid: c.pid }] : []
+  })
+}
+
 /** Ask the channel of `agent` to serve the board of `dir` (its next round takes it). */
 export const requestMove = (agent: string, dir: string) => write(file(agent, 'move'), dir)
 

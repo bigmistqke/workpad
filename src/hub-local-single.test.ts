@@ -34,11 +34,11 @@ const dir = path.join(root, 'wt', 'solo')
 padsFolder(dir)
 fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
 const project = projectAt(dir)!
-const solo = createHub({ project })
-await solo.ready()
-const soloPort = await listen((req, res) => void solo.handle(req, res))
-closers.push(() => solo.close())
-fs.writeFileSync(project.serverFile, JSON.stringify({ port: soloPort, pid: process.pid }))
+const one = createHub({ project })
+await one.ready()
+const onePort = await listen((req, res) => void one.handle(req, res))
+closers.push(() => one.close())
+fs.writeFileSync(project.serverFile, JSON.stringify({ port: onePort, pid: process.pid }))
 
 // a hub of its own: an empty machine folder whose config has the local remote
 const machine = path.join(root, 'machine')
@@ -49,7 +49,7 @@ closers.push(() => hub.close())
 const base = `http://127.0.0.1:${await listen((req, res) => void hub.handle(req, res))}`
 
 test("a project's own server answers /api/wp/index with its one project", async () => {
-  const res = await fetch(`http://127.0.0.1:${soloPort}/api/wp/index`)
+  const res = await fetch(`http://127.0.0.1:${onePort}/api/wp/index`)
   assert.equal(res.status, 200)
   const [p, ...rest] = (await res.json()) as IndexProject[]
   assert.deepEqual(rest, [])
@@ -70,36 +70,36 @@ test('the hub lists it as dev: <folder>, its links at the server\'s own port, wi
   assert.equal(p!.server, 'dev')
   assert.equal(p!.label, 'dev: solo')
   assert.equal(p!.base, '/dev/solo')
-  assert.equal(p!.url, `http://localhost:${soloPort}/`)
-  assert.equal(p!.pads[0]!.url, `http://localhost:${soloPort}/plan`)
+  assert.equal(p!.url, `http://localhost:${onePort}/`)
+  assert.equal(p!.pads[0]!.url, `http://localhost:${onePort}/plan`)
   assert.equal(p!.pads[0]!.title, 'The plan')
   assert.ok(p!.pads[0]!.open.length > 0)
   const html = await (await fetch(`${base}/`)).text()
-  assert.ok(html.includes(`href="http://localhost:${soloPort}/plan"`))
+  assert.ok(html.includes(`href="http://localhost:${onePort}/plan"`))
 })
 
 test('a server of one project is the router: health says hub, its dir and base, the project is at /', async () => {
-  const health = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/health`)).json()
+  const health = await (await fetch(`http://127.0.0.1:${onePort}/api/wp/health`)).json()
   assert.equal(health.hub, true)
   assert.equal(health.dir, dir)
   assert.equal(health.base, '')
   assert.equal(health.overview, undefined)
   assert.deepEqual(health.projects.map((x: { base: string }) => x.base), [''])
-  const page = await fetch(`http://127.0.0.1:${soloPort}/plan`)
+  const page = await fetch(`http://127.0.0.1:${onePort}/plan`)
   assert.equal(page.status, 200)
   assert.ok((await page.text()).includes('The plan'))
-  const projects = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/projects`)).json()
+  const projects = await (await fetch(`http://127.0.0.1:${onePort}/api/wp/projects`)).json()
   assert.equal(projects.length, 1)
   assert.equal(projects[0].base, '')
-  const forms = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/forms`)).json()
+  const forms = await (await fetch(`http://127.0.0.1:${onePort}/api/wp/forms`)).json()
   assert.equal(forms.length, 1)
 })
 
 test("asking it to make way takes its project's token, and a newer version", async () => {
-  const res = await fetch(`http://127.0.0.1:${soloPort}/api/wp/shutdown`, { method: 'POST', body: '{}' })
+  const res = await fetch(`http://127.0.0.1:${onePort}/api/wp/shutdown`, { method: 'POST', body: '{}' })
   assert.equal(res.status, 403)
   const token = fs.readFileSync(path.join(project.wp, 'token'), 'utf8').trim()
-  const same = await fetch(`http://127.0.0.1:${soloPort}/api/wp/shutdown`, {
+  const same = await fetch(`http://127.0.0.1:${onePort}/api/wp/shutdown`, {
     method: 'POST',
     headers: { 'x-workpad-token': token },
     body: JSON.stringify({ version: '0.0.1' }),

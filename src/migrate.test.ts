@@ -31,6 +31,7 @@ import { newest, readRecord, step, writeRecord, type MachineStep, type Step } fr
 import { migrations as chatMigrations } from '../plugins/chat/index.ts'
 import { migrations as taskMigrations } from '../plugins/task/index.ts'
 import { serveProject } from './serve.ts'
+import { channelsDir } from './channel-moves.ts'
 import { versionsOf } from './set.ts'
 import type { WpEvent } from './define.ts'
 
@@ -499,6 +500,57 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
   } finally {
     await serving!.close()
   }
+})
+
+test('migrate names the listens and channels holding the project, and --write refuses while any run', async () => {
+  const dir = temp('held')
+  const wp = path.join(dir, '.workpad')
+  fs.mkdirSync(path.join(wp, 'pads'), { recursive: true })
+  writeRecord(wp, newestVersions())
+  fs.writeFileSync(path.join(wp, 'pads', 'hello.md'), '# old\n')
+  const home = temp('held-home')
+  const env = { WORKPAD_HOME: home, WORKPAD_STATE: path.join(home, 'state') }
+
+  // a listen held at the project's server
+  const serving = await serveProject(projectAt(dir)!, [await freePort()])
+  // a step due once it serves
+  migrations.push(testStep())
+  const base = `http://127.0.0.1:${serving!.port}`
+  const held = http.get(`${base}/api/wp/listen?pad=hello&agent=tester`)
+  held.on('error', () => {})
+  try {
+    for (let i = 0; i < 100; i++) {
+      const listeners = (await (await fetch(`${base}/api/wp/listeners`)).json()) as unknown[]
+      if (listeners.length) break
+      await new Promise(r => setTimeout(r, 20))
+    }
+    const dry = await cli(dir, ['migrate'], env)
+    assert.equal(dry.code, 0, dry.stderr)
+    assert.match(dry.stdout, /\nThese run this project with the code they started with; stop or restart them on the current workpad before --write:\n  listen   tester, on hello\n/)
+    const out = await cli(dir, ['migrate', '--write'], env)
+    assert.equal(out.code, 1)
+    assert.match(out.stderr, /^workpad: The server on port \d+ \(pid \d+\) serves this project; stop it first\.\nThese run this project .*:\n  listen   tester, on hello\n$/)
+  } finally {
+    held.destroy()
+    await serving!.close()
+  }
+
+  // a channel registered as serving it (src/channel-moves.ts), with no server running
+  const registry = path.join(channelsDir(env), 's1.json')
+  fs.mkdirSync(path.dirname(registry), { recursive: true })
+  fs.writeFileSync(registry, JSON.stringify({ pid: process.pid, dir }))
+  const dry = await cli(dir, ['migrate'], env)
+  assert.match(dry.stdout, new RegExp(`\n  channel  s1, pid ${process.pid}\n`))
+  const refused = await cli(dir, ['migrate', '--write'], env)
+  assert.equal(refused.code, 1)
+  assert.match(refused.stderr, new RegExp(`^workpad: These run this project .*:\n  channel  s1, pid ${process.pid}\n$`))
+  assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# old\n')
+
+  // gone: it migrates
+  fs.rmSync(registry)
+  const wrote = await cli(dir, ['migrate', '--write'], env)
+  assert.equal(wrote.code, 0, wrote.stderr)
+  assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# new\n')
 })
 
 function freePort(): Promise<number> {

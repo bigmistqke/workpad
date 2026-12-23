@@ -33,6 +33,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   runs it on every project under the machine config's root. Which steps a project has run is in
   `.workpad/versions.json`. A project with steps left is refused by the other commands and its
   server until it is migrated. No release has steps yet.
+- **Old processes stop writing to a migrated project:** a process started before an update (a
+  listen, a channel) has its writes refused once the project is migrated past its code, and a
+  long-running listen or channel exits saying to restart it. `workpad migrate` lists the listens and
+  channels holding the project, and `--write` waits until they are stopped.
 - **Plugins can ship migrations:** a plugin's `migrations` lists its steps, written with `step()`,
   numbered 1, 2, 3… per plugin. See [Migrating a project](guide/commands.md#migrating-a-project).
 - **`workpad init` writes a working `.gitignore` again.** Since the CLI was split into a file per
@@ -49,7 +53,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- **The shared server's overview no longer pins the CPU with many projects:** a render is about 15×
+- **The root's server's overview no longer pins the CPU with many projects:** a render is about 15×
   cheaper, open overview tabs share one, its updates come no faster than twice what a render takes,
   and a hidden overview tab renders again only once it is shown.
 - **What moved the scroll:** `?trace=scroll` in a pad's address shows each scroll move live with the

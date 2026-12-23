@@ -32,6 +32,7 @@ import { answerLine, identity, logReader, pong, unfollowedLine } from '../../src
 import { project as projectAt } from '../../src/config.ts'
 import { recordTurn } from '../../src/turns.ts'
 import { serially, timer } from '../../src/timers.ts'
+import { isNewerProject, quitWhenNewer } from '../../src/write-guard.ts'
 
 export async function channel(ctx: CommandContext) {
   // the log, for what a chat message brought is about (answerLine): read again only once it changed
@@ -43,6 +44,18 @@ export async function channel(ctx: CommandContext) {
       `${new Date().toISOString()} ${what}${data === undefined ? '' : ' ' + JSON.stringify(data)}\n`,
     )
   }
+  // a project migrated past this code (src/write-guard.ts): written to no more, the reason said
+  // in the log and on stderr, and the process ends rather than retry
+  const quit = (reason: string): never => {
+    problem(`stopped: ${reason}`)
+    process.stderr.write(`workpad: ${reason}\n`)
+    process.exit(1)
+  }
+  quitWhenNewer(ctx.project.wp, quit)
+  // a write refused where nothing catches it (a mark in a hand-out's follow): said here, before the
+  // command line's own handler ends the process on it (bin/workpad.ts)
+  for (const kind of ['uncaughtException', 'unhandledRejection'] as const)
+    process.prependListener(kind, (err: unknown) => void (isNewerProject(err) && quit(err.message)))
   const say = (msg: object) => process.stdout.write(JSON.stringify(msg) + '\n')
 
   /** the sessions followed: whether each confirmed a pong */
@@ -85,7 +98,7 @@ export async function channel(ctx: CommandContext) {
         },
         { agent, mark: false, signal: stop.signal },
       )
-      .catch(err => problem('taking the unfollowed pads failed', String(err)))
+      .catch(err => (isNewerProject(err) ? quit(err.message) : problem('taking the unfollowed pads failed', String(err))))
   }
   const follow = async () => {
     // who each confirmed session is on the boards, and the session to bring its pages' answers to
@@ -129,7 +142,7 @@ export async function channel(ctx: CommandContext) {
         if (f.fresh && !fresh)
           void ctx
             .handOut({ pad: page, exact: true }, push, { mark: false, agent, aliases, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
-            .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
+            .catch(err => (isNewerProject(err) ? quit(err.message) : problem('handing out failed', { pad: page, err: String(err) })))
         f.fresh = fresh
         continue
       }
@@ -148,7 +161,7 @@ export async function channel(ctx: CommandContext) {
           catchUp: true,
           signal,
         })
-        .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
+        .catch(err => (isNewerProject(err) ? quit(err.message) : problem('handing out failed', { pad: page, err: String(err) })))
     }
   }
 
@@ -170,7 +183,7 @@ export async function channel(ctx: CommandContext) {
 
   // one round at a time: two at once would both take a page on that neither had yet, and say its
   // answers twice. One asked for meanwhile runs after it
-  const round = serially(() => follow().catch(err => problem('finding the sessions’ pads failed', String(err))))
+  const round = serially(() => follow().catch(err => (isNewerProject(err) ? quit(err.message) : problem('finding the sessions’ pads failed', String(err)))))
   const rl = readline.createInterface({ input: process.stdin })
   rl.on('line', line => {
     let msg: { follow?: unknown; received?: unknown; session?: unknown }

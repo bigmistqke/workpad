@@ -11,6 +11,14 @@ conversation; the pad holds overview, detail and decisions.
 - **Simple over easy: consistency first.** When a new thing resembles one
   that exists, it behaves like it, with no special case to make it read
   nicer: a task list's chat is a chat named `task-<id>`, listed as any chat.
+- **One server, two uses.** There is one kind of server: serving one
+  project (`createHub({ project })`) and serving a root of many are the same
+  code, set up differently. A feature exists once and works in both uses:
+  the hub carries it, reading what it needs from each project's config, and
+  with a root from the machine config too. No command branches
+  on which use serves a project, and words say "the server", not "the
+  shared server" against "the project's server". Remotes were once built
+  only for the server with a root, so dropping it silently took them away.
 
 - **Markdown, read as stored.** A pad is stored as text and the core reads
   it as it is. The core renders it as markdown, with the blocks the

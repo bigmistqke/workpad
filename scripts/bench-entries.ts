@@ -8,7 +8,7 @@
  * Makes a throwaway machine shaped like a server that follows ~180 checkouts (worktrees of a dozen
  * repositories, and job folders), ~130 of them projects with a `.workpad/` of pages, page folders,
  * an archive, assets, a plugin's folder and a log. Starts the root's server in this process as
- * `workpad serve --shared` does (startShared, from the build), opens the overview once (which loads every project,
+ * `workpad serve` outside a project does (start, from the build), opens the overview once (which loads every project,
  * as an open board does), then counts over the idle seconds: the file system calls made (folder
  * listings, stats; those made looking for projects apart), the file watches open, and the CPU time
  * the process used.
