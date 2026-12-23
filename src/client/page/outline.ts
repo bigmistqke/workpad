@@ -39,6 +39,7 @@ import { isVersion } from '../../status.ts'
 import { html, raw } from '../../html.ts'
 import { BOX_ICON, CHAT_ICON, COMMENT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
+import { moveScroll } from '../trace.ts'
 import { followItem } from '../destination'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
@@ -475,7 +476,8 @@ export function trackOutline(root: HTMLElement, core: Api) {
     const here = rows.querySelector<HTMLElement>('[data-here]')
     if ((e as ToggleEvent).newState !== 'open' || !here) return
     const [r, h] = [rows.getBoundingClientRect(), here.getBoundingClientRect()]
-    if (h.top < r.top || h.bottom > r.bottom) rows.scrollTop += h.top - r.top - (r.height - h.height) / 2
+    if (h.top < r.top || h.bottom > r.bottom)
+      moveScroll(rows, h.top - r.top - (r.height - h.height) / 2, 'outline', 'the lit line in view')
   })
   panel.addEventListener('click', e => {
     const target = e.target as HTMLElement

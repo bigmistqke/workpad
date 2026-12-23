@@ -24,6 +24,7 @@
 import { Idiomorph } from 'idiomorph'
 import type { Api, ToastBar, WpEvent } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
+import { moveScroll } from '../../src/client/trace.ts'
 import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
 import { clock, noHtml, stamp, windowOf, type WindowStep } from './tasks.ts'
 
@@ -222,7 +223,7 @@ export function taskListWindow(api: Api, id: string, source: TaskSource = { page
     const box = body.getBoundingClientRect()
     const at = step.getBoundingClientRect()
     const middle = at.top - box.top + body.scrollTop + at.height / 2
-    body.scrollTo({ top: Math.max(0, middle - body.clientHeight / 2) })
+    moveScroll(body, { top: Math.max(0, middle - body.clientHeight / 2) }, 'task.centre', 'the current step in the middle of the dock')
   }
   new MutationObserver(() => {
     if (win.hasAttribute('data-wp-docked')) centre()

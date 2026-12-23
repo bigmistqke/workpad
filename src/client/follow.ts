@@ -6,6 +6,7 @@
  * there; scrolled up to read back, they stay where they are. A chat's messages (plugins/chat), on
  * the page and in the dock, keep to theirs.
  */
+import { moveScroll } from './trace.ts'
 
 /**
  * Keep `scroller` at its bottom while the reader is there; what it returns stops it. `after` is
@@ -18,7 +19,7 @@ export function follow(scroller: HTMLElement, after?: () => void): () => void {
     after?.()
   }
   const keep = () => {
-    if (atBottom) scroller.scrollTop = scroller.scrollHeight
+    if (atBottom) moveScroll(scroller, { top: scroller.scrollHeight }, 'follow', 'kept at its newest')
     after?.()
   }
   scroller.addEventListener('scroll', onScroll)

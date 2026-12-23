@@ -30,6 +30,7 @@
 import type { Api, ChatHandle, ChatMessage, PluginMount, PadHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
 import { unhide } from '../../src/client/scroll'
+import { claimScroll, scrolledAround } from '../../src/client/trace.ts'
 import { COMMENT_ICON, QUOTE_ICON } from '../../src/icons.ts'
 
 const NEW = 'comments:new',
@@ -420,7 +421,9 @@ function openPopover(id: string) {
   // the cursor in its chat's box, to reply at once
   parts.get(id)?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true })
   // the thread and its reply box in view, not under the bar or the dock (its scroll-margin, style.css)
+  const around = scrolledAround(popover)
   popover.scrollIntoView({ block: 'nearest' })
+  for (const { scroller, top } of around) claimScroll(scroller, top, 'comments.popover', 'the thread in view')
 }
 
 function closePopover() {

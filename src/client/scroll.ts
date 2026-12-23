@@ -21,6 +21,7 @@
  */
 
 import { ofPage, untilFound } from './dom.ts'
+import { moveScroll, shortSelector } from './trace.ts'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -238,6 +239,8 @@ export interface RevealOptions {
   /** Kept in place while what is around it still grows or loads: until the reader scrolls (the
    *  wheel, a touch, a key, a click) or this many ms (`true`: LATE) have gone. */
   follow?: boolean | number
+  /** Who scrolls, as the scroll trace records it (trace.ts; default `scroll.jumpTo`). */
+  who?: string
 }
 
 /** How far a box scrolls to bring `el` where `align` says in `area`, what it shows uncovered. */
@@ -293,15 +296,17 @@ export function revealIn(
  */
 export function reveal(el: HTMLElement | (() => HTMLElement | null), options: RevealOptions = {}): () => void {
   const find = typeof el === 'function' ? el : () => el
-  const { align = 'start', margin = 8, hidden = false, follow = false } = options
+  const { align = 'start', margin = 8, hidden = false, follow = false, who = 'scroll.jumpTo' } = options
   const alignFor = typeof align === 'function' ? align : () => align
   let seen: Element | null = null
+  let passes = 0
   const watch = follow ? new ResizeObserver(() => pass()) : null
   const pass = () => {
     const target = find()
     if (!target?.isConnected) return
     const r = target.getBoundingClientRect()
-    revealIn(boxesOf(target, hidden), { top: r.top, bottom: r.bottom }, alignFor, margin)
+    const why = `${passes++ ? 'following' : 'to'} ${shortSelector(target)}`
+    revealIn(boxesOf(target, hidden, who, why), { top: r.top, bottom: r.bottom }, alignFor, margin)
     // following: what grows around it is in a box it is in, the page's too, and the box's size
     // doesn't change with it (it scrolls more): what is next to it and to every box around it
     if (watch && target !== seen) {
@@ -329,7 +334,7 @@ export function reveal(el: HTMLElement | (() => HTMLElement | null), options: Re
 const READER = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const
 
 /** The boxes that scroll `el`, innermost first, the page last unless a box above it is fixed. */
-function boxesOf(el: HTMLElement, hidden: boolean): RevealBox[] {
+function boxesOf(el: HTMLElement, hidden: boolean, who: string, why: string): RevealBox[] {
   const boxes: RevealBox[] = []
   const root = document.documentElement
   let from: Element = el
@@ -337,7 +342,7 @@ function boxesOf(el: HTMLElement, hidden: boolean): RevealBox[] {
     const style = getComputedStyle(b)
     const y = style.overflowY
     if ((y === 'auto' || y === 'scroll' || (hidden && y === 'hidden')) && b.scrollHeight > b.clientHeight) {
-      boxes.push(boxOf(b, el, from))
+      boxes.push(boxOf(b, el, from, who, why))
       from = b
     }
     if (style.position === 'fixed' || b.matches(':popover-open, dialog:modal')) return boxes
@@ -354,17 +359,13 @@ function boxesOf(el: HTMLElement, hidden: boolean): RevealBox[] {
       if (bar?.height) c.bottom = Math.max(c.bottom, root.clientHeight - bar.top)
       return c
     },
-    scrollBy: by => {
-      const was = scrollY
-      scrollTo({ top: was + by, behavior: 'instant' })
-      return scrollY - was
-    },
+    scrollBy: by => moveScroll(window, { top: scrollY + by, behavior: 'instant' }, who, why),
   })
   return boxes
 }
 
 /** A box that scrolls `el`, the walk having come to it from `from` (`el`, or the box inside it). */
-function boxOf(box: HTMLElement, el: HTMLElement, from: Element): RevealBox {
+function boxOf(box: HTMLElement, el: HTMLElement, from: Element, who: string, why: string): RevealBox {
   return {
     view: () => {
       const top = box.getBoundingClientRect().top + box.clientTop
@@ -380,8 +381,7 @@ function boxOf(box: HTMLElement, el: HTMLElement, from: Element): RevealBox {
         const l = box.getBoundingClientRect().left + box.clientLeft
         left += alignBy({ top: l, bottom: l + box.clientWidth }, { top: r.left, bottom: r.right }, 'nearest')
       }
-      box.scrollTo({ top: was + by, left, behavior: 'instant' })
-      return box.scrollTop - was
+      return moveScroll(box, { top: was + by, left, behavior: 'instant' }, who, why)
     },
   }
 }

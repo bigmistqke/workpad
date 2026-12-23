@@ -335,6 +335,18 @@ left as it was (exit 1).`,
     details:
       'Opens details around it and lights it up. Exits 1 when nothing matches or no tab of the pad is connected.',
   },
+  trace: {
+    usage: '<pad|file> [--since <duration>] [--json]',
+    summary: "print the scroll moves the pad's tabs recorded, each with who made it and after what",
+    details: `Every tab records each move of its scroll and sends it to the server, which keeps the last ten
+minutes per pad (.workpad/trace/). One line per move, under the trigger it followed (a server
+change, a message added, a resize, a load, a focus, the reader's input): ms and frames since it,
+who moved it and why, the scroller, its scroll before → after, its height, and the element the
+pad kept in place. A move no code claimed is marked ! (the browser's) or ~ (the reader's own).
+  --since <duration>   only the moves of the last 500ms, 30s, 5m, 1h
+  --json               the records as ndjson
+\`?trace=scroll\` in a pad's address shows the last moves in the pad itself.`,
+  },
   docs: {
     usage: '[<topic|block|plugin> | --all]',
     summary: 'how to write pads here: markdown, and a line per block by what it is for; read it before writing one',

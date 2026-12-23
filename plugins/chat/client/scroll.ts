@@ -5,6 +5,7 @@
  */
 import { onSettled } from 'solid-js'
 import { follow } from '../../../src/client/follow.ts'
+import { markTrigger, moveScroll, shortSelector } from '../../../src/client/trace.ts'
 
 /** What the scrolling needs of the window: its elements, and whether it grows, is docked or a glimpse. */
 export interface ScrollWindow {
@@ -93,7 +94,7 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
         // the page scrolls by whole pixels: what that rounds off is carried to the next
         const want = now - end + owed
         const from = scrollY
-        scrollBy({ top: want, behavior: 'instant' })
+        moveScroll(window, { by: want, behavior: 'instant' }, 'chat.keepPage', `${shortSelector(scroller)}: its end moved ${Math.round(want)}px`)
         owed = want - (scrollY - from)
         mine = scrollY
       }
@@ -108,6 +109,14 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       if (n > seen && grows() && !docked()) pinUntil = performance.now() + 1000
       seen = n
     })
+    // a message added: the trigger of what moves the scroll after it, as the scroll trace records it
+    let messages = count()
+    const traced = new MutationObserver(() => {
+      const n = count()
+      if (n > messages) markTrigger(`message added ${shortSelector(scroller)}`)
+      messages = n
+    })
+    traced.observe(scroller, { childList: true })
     // grown, again as what its pill keeps clear of comes, goes or grows: a toast, the bar's pills
     const sizes = new ResizeObserver(marks)
     const watch = () => document.querySelectorAll('#wp-bar, .wp-toasts').forEach(el => sizes.observe(el))
@@ -124,7 +133,7 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       watch()
       added.observe(document.getElementById('wp-root') ?? document.body, { childList: true })
     }
-    scroller.scrollTop = scroller.scrollHeight
+    moveScroll(scroller, { top: scroller.scrollHeight }, 'chat.open', 'opens at its newest')
     // Folded, its messages are not drawn and lose where they were scrolled to: what is shown is kept,
     // and put back when it unfolds (at the end: the end, newest included)
     let kept = { top: scroller.scrollTop, end: true }
@@ -140,7 +149,7 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       const was = shown
       shown = scroller.clientHeight > 0
       if (!shown || was) return
-      scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
+      moveScroll(scroller, { top: kept.end ? scroller.scrollHeight : kept.top }, 'chat.unfold', 'back where it was before it folded')
     })
     unfolds.observe(win()!, { attributes: true, attributeFilter: ['open', 'data-wp-unfolded'] })
     // Docked, and back: at the newest, as a chat opens
@@ -149,12 +158,12 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       if (wasDocked === docked()) return
       wasDocked = docked()
       requestAnimationFrame(() => {
-        scroller.scrollTop = scroller.scrollHeight
+        moveScroll(scroller, { top: scroller.scrollHeight }, 'chat.dock', 'at its newest, docked or back')
         marks()
       })
     })
     docks.observe(win()!, { attributes: true, attributeFilter: ['data-wp-docked'] })
-    if (wasDocked) requestAnimationFrame(() => (scroller.scrollTop = scroller.scrollHeight))
+    if (wasDocked) requestAnimationFrame(() => moveScroll(scroller, { top: scroller.scrollHeight }, 'chat.dock', 'opens docked at its newest'))
     // folded to its bar by the reader (its details closed: src/client/page/window.ts)
     const folded = () => win() instanceof HTMLDetailsElement && !(win() as HTMLDetailsElement).open
     // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
@@ -194,7 +203,7 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       if (scroller.scrollHeight <= scroller.clientHeight) return
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1
       e.preventDefault()
-      scroller.scrollTop += (e.deltaY || e.deltaX) * unit
+      moveScroll(scroller, (e.deltaY || e.deltaX) * unit, 'chat.wheel', 'Alt and the wheel')
     }
     win()!.addEventListener('wheel', wheel, { passive: false })
     const hintOn = () => hint(true)
@@ -209,6 +218,7 @@ export function useScroll({ win, list, home, grows, noGlimpse, docked }: ScrollW
       removeEventListener('scroll', onPage)
       removeEventListener('resize', onPage)
       grown.disconnect()
+      traced.disconnect()
       grownSize.disconnect()
       sizes.disconnect()
       added.disconnect()

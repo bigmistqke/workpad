@@ -46,6 +46,7 @@ commands answer it too.
 | `workpad edit <event id> --data <json> \| --file <file\|-> \| --text-file <file\|->` | change an agent's own event in place: merged into its data, its id kept |
 | `workpad thread <event id>` | an answer or chat message with its question: the form as written (chosen options marked), its answers and its chat, in order |
 | `workpad scroll <pad\|file> <where>` | scroll the tabs that have the pad open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
+| `workpad trace <pad\|file> [--since <duration>] [--json]` | print the scroll moves the pad's tabs recorded, one line per move under the trigger it followed (see [Debugging the scroll](#debugging-the-scroll)) |
 | `workpad docs [<topic\|block\|plugin> \| --all]` | print how to write pads in this project: a line per block, grouped by what it is for (ask, show, arrange, mark), and the topics; with a topic's name, that topic (`listen`, `status`, `agents`, `review`, `browser`); with a block's or plugin's name, that plugin's docs; with `--all`, all of them |
 | `workpad events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
 | `workpad listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pads yours and exit, your session's confirmed channel bringing their answers (without `--pad`, every pad, also later ones); any number listen on a pad; with `--pad`, subscribes you to it; without, every pad (in a project of the machine config's root, every pad of the root, each event with its `project` and `url`) |
@@ -71,6 +72,27 @@ Filters: `--pad <pad|file>` (includes pads below it), `--type <type>` (a form's 
 `listen --wait` also takes `--timeout <seconds>` (exits 2 on timeout);
 commands that act as someone take `--agent <who>` (else `WORKPAD_AGENT`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
+
+## Debugging the scroll
+
+When a pad jumps (as a message is sent, or as something comes in), the **scroll trace** says what
+moved it. Every tab records each move of its scroll, the page's and each scrolling box's: the code
+that made it and why (`place.keep`, `chat.keepPage`, `follow`, …), or `browser` when no code did
+(the browser's own anchoring, a field focused into view, a pad grown shorter). Each move names the
+trigger it followed (a server change, a message added, a resize, a font or image loaded, a focus,
+the reader's input) and the ms and frames since it, with the scroll and height before → after and,
+for a move that keeps the reader's place, the element kept and its top before → after.
+
+- **`?trace=scroll`** in a pad's address shows the last eight moves live in a strip at the bottom
+  left (a move no code claimed is red) and a dashed box around the element the pad keeps in place.
+  × closes it.
+- **`workpad trace <pad>`** prints what the pad's tabs sent the server, which keeps the last ten
+  minutes per pad in `.workpad/trace/`: one line per move, `!` marking the browser's and `~` the
+  reader's own scrolling. `--since 2m` for the last two minutes, `--json` for the records as
+  ndjson, `-C mini:<path>` for another machine's. Each record carries its tab and browser, so
+  several tabs can be told apart.
+
+Recording is always on and cheap: a fixed ring in the tab, sent about once a second while moves come.
 
 ## Migrating a project
 

@@ -22,6 +22,7 @@
 
 import { signature } from './fresh'
 import { LATE, PLACE_KEY, reloaded } from '../scroll'
+import { moveScroll, traceKept } from '../trace.ts'
 
 type Sigs = string[]
 interface Place {
@@ -163,7 +164,8 @@ function keep() {
       // where they were reading, rather than its own top, which for a long form was far above the view
       const top = folded(held.el) ? Math.max(viewTop(), place.top) : held.top
       const moved = held.el.getBoundingClientRect().top - top
-      if (Math.abs(moved) >= 1) scrollBy(0, moved)
+      if (Math.abs(moved) >= 1)
+        moveScroll(window, moved, 'place.keep', `place hidden; around it moved ${Math.round(moved)}px`, held.el)
     }
     if (!place.el.isConnected) return pick()
     place.scrolled = scrollY
@@ -172,7 +174,7 @@ function keep() {
   const moved = place.el.getBoundingClientRect().top - place.top
   // moves of less than a pixel left be, but not forgotten: they would add up
   if (Math.abs(moved) >= 1) {
-    scrollBy(0, moved)
+    moveScroll(window, moved, 'place.keep', `place moved ${Math.round(moved)}px`, place.el)
     place.scrolled = scrollY
     // the page can't scroll that far (its end): where it is is the place now
     const now = place.el.getBoundingClientRect().top
@@ -317,7 +319,7 @@ function restore() {
     if (!child) break
     target = child
   }
-  scrollBy(0, target.getBoundingClientRect().top - saved.top)
+  moveScroll(window, target.getBoundingClientRect().top - saved.top, 'place.restore', 'back where it was before the reload', target)
   place = placeAt(target, saved.top)
   keep()
   // the box typed in: the focus back once its chat is drawn, without scrolling to it, and the box
@@ -341,7 +343,7 @@ function restore() {
         shown.observe(root, { attributes: true, attributeFilter: ['data-wp-loading'] })
       }
       if (saved.boxTop != null) {
-        scrollBy(0, el.getBoundingClientRect().top - saved.boxTop)
+        moveScroll(window, el.getBoundingClientRect().top - saved.boxTop, 'place.restore', 'the box typed in, where it was', el)
         place = placeAt(el, saved.boxTop)
         keep()
       }
@@ -357,6 +359,7 @@ function restore() {
 
 export function trackPlace(root: HTMLElement) {
   main = root
+  traceKept(() => place?.el ?? null)
   document.documentElement.style.overflowAnchor = 'none'
   addEventListener('pagehide', save)
   // the reader scrolled: the place now. The page's own scrolling, to keep it, is not the reader's:

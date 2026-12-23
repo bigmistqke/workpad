@@ -39,6 +39,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **What moved the scroll:** `?trace=scroll` in a pad's address shows each scroll move live with the
+  code or browser that made it, and `workpad trace <pad>` prints the last ten minutes of them. See
+  [Debugging the scroll](guide/commands.md#debugging-the-scroll).
 - **Quote from a chat message:** select text inside one message and press **Quote**; write your reply
   in the popover, and the chat gets the quote with a *↩ from <who>* link back to the message.
 - **The selection pills are tinted,** like the overview's coloured pills; Comment starts with its

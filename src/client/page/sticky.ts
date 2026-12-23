@@ -14,6 +14,7 @@
  * title is stuck (its start is above the view) scrolls back to it, so the reader lands at the title,
  * not somewhere far below where the content was.
  */
+import { moveScroll } from '../trace.ts'
 
 /** A details whose summary is a title of the page: not a window's fold. */
 const TITLED = 'details:not(.wp-fold)'
@@ -91,7 +92,9 @@ function keepTitle(e: MouseEvent) {
   const top = (parseFloat(getComputedStyle(summary).top) || 0) + (scroller ? scroller.getBoundingClientRect().top : 0)
   // stuck: the details starts above where its title is held
   if (details.getBoundingClientRect().top >= top - 1) return
-  requestAnimationFrame(() => (scroller ?? window).scrollBy({ top: details.getBoundingClientRect().top - top }))
+  requestAnimationFrame(() =>
+    moveScroll(scroller ?? window, { by: details.getBoundingClientRect().top - top }, 'sticky.keepTitle', 'its stuck title closed the details'),
+  )
 }
 
 export function trackSticky(main: HTMLElement, onRendered: (fn: () => void) => void) {

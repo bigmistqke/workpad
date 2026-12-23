@@ -36,6 +36,7 @@ import { useDrop } from './drop'
 import { useWindow } from './window'
 import { useScroll } from './scroll'
 import { reveal } from '../../../src/client/scroll.ts'
+import { moveScroll } from '../../../src/client/trace.ts'
 import { useUnread } from './unread'
 import { Bubble } from './bubble'
 
@@ -147,11 +148,14 @@ export function Chat(props: ChatProps) {
               const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
               // and the cursor in its box, to answer at once; the scroll below is what moves the view
               box.focus({ preventScroll: true })
-              if (!grows() || docked()) return list.scrollTo({ top: list.scrollHeight, behavior })
+              if (!grows() || docked()) {
+                moveScroll(list, { top: list.scrollHeight, behavior }, 'chat.latest', 'to the newest, by its pill')
+                return
+              }
               // grown, what scrolls it does (the page, or a box it is in: the editor's): its end,
               // the box to write in, at the bottom of that box's view; the boxes around that one
               // only as far as shows it
-              reveal(list.parentElement!, { align: ({ depth }) => (depth ? 'nearest' : 'end') })
+              reveal(list.parentElement!, { align: ({ depth }) => (depth ? 'nearest' : 'end'), who: 'chat.latest' })
             }}
           >
             {fresh() ? `↓ ${fresh()} new` : '↓'}
