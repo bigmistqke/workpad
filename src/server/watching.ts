@@ -313,8 +313,19 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
     watchPageFolder(target === project.pagesDir ? target : path.dirname(target))
     if (target !== project.pagesDir && isFolder(target)) watchPageFolder(target)
   }
+  /**
+   * A repository file or folder a tab follows (`-/src/a.txt`): its signature kept, so a change a watch
+   * added dropped (catchUps) is told all the same: a file written into a folder made a moment before,
+   * whose watch was not there yet, or as it was being added.
+   */
+  function followFile(id: string) {
+    const abs = path.join(project.dir, id.slice(1))
+    if (id === '-' || !within(abs, project.dir) || pagesSeen.has(abs)) return
+    pagesSeen.set(abs, fileSignature(abs))
+  }
   // What a watch added may have dropped (see catchUps): the config's files, as the loader read them;
-  // each served page's file and each watched page folder's pages, as the server last knew them
+  // each served page's file, followed repository file and watched page folder's pages, as the server
+  // last knew them
   const pagesSeen = new Map<string, string>()
   const foldersSeen = new Map<string, Set<string>>()
   const mdIn = (folder: string) => {
@@ -446,6 +457,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
     setFiles,
     sourceFolders,
     watchPage,
+    followFile,
     onSourceChange,
     /** whether it serves its files, as its config last said (null: not read yet) */
     files: () => FILES,

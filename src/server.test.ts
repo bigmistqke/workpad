@@ -391,7 +391,6 @@ test('a repository file changed tells its open page, in a folder made after the 
   await fetch(`${base}/q`)
   fs.mkdirSync(path.join(dir, 'src'))
   fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
-  await new Promise(r => setTimeout(r, 300))
   const file = live(`${base}/api/wp/live?pad=-/src/a.txt`)
   const dep = live(`${base}/api/wp/live?pad=-/node_modules/x/a.txt`)
   await Promise.all([file.opened, dep.opened])
