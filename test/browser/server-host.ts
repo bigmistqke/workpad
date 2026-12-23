@@ -25,7 +25,7 @@ export async function answer(req: Request): Promise<Omit<Answer, 'id'>> {
   // serves by that name, and the command line checks it
   const project = projectAt(resolveProject({ cwd: req.dir, env: {} }).dir)
   if (!project) throw new Error(`no project in ${req.dir}`)
-  const serving = await serveProject(project, portCandidates(project, req.port))
+  const serving = await serveProject(project, portCandidates(project.wp, req.port))
   if (!serving) throw new Error(`no free port from ${req.port} on for ${req.dir}`)
   served.set(req.dir, serving)
   return { port: serving.port }

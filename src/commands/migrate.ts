@@ -12,7 +12,7 @@ async function servedBy(project: Project): Promise<string | null> {
   const base = await projectServer(project)
   if (!base) return null
   if (isShared(project)) return `The shared server at ${base} serves this project; stop it first.`
-  const pid = recordedPid(project)
+  const pid = recordedPid(project.wp)
   return `The server on port ${new URL(base).port}${pid ? ` (pid ${pid})` : ''} serves this project; stop it first.`
 }
 

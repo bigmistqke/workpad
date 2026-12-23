@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import type { Project } from './config.ts'
-import { machineServerFile, matchesRoot, readMachineConfig } from './entries.ts'
+import { machineDir, matchesRoot, readMachineConfig, stateDir } from './entries.ts'
 import { lookup, lookupOf, serverName } from './lookup.ts'
 import { timer } from './timers.ts'
 
@@ -52,10 +52,16 @@ export function slowLookup(origin: string, who = 'the server'): string | null {
   return `${who} at ${origin} didn't answer within ${s(timer('lookup'))}: looking up its name ${hostname} has taken ${s(Date.now() - looking.started)} and goes on. The machine's name lookup (mDNS) is slow; try again`
 }
 
-/** The port the last server of this project recorded, or null. */
-export function recordedPort(project: Project): number | null {
+/**
+ * A server's record: `server.json` in its state folder, the project's `.workpad/` for a server of
+ * one project, the machine's state folder for a server of the root.
+ */
+export const recordFile = (state: string) => path.join(state, 'server.json')
+
+/** The port the last server of a state folder (a project's `.workpad/`, or the machine's) recorded, or null. */
+export function recordedPort(state: string): number | null {
   try {
-    return Number(JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).port) || null
+    return Number(JSON.parse(fs.readFileSync(recordFile(state), 'utf8')).port) || null
   } catch {
     return null
   }
@@ -75,10 +81,10 @@ export function recordedOrigin(file: string): string | null {
   }
 }
 
-/** The process server.json names for this project, if it names one. */
-export function recordedPid(project: Project): number | null {
+/** The process a state folder's server.json names, if it names one. */
+export function recordedPid(state: string): number | null {
   try {
-    return Number(JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).pid) || null
+    return Number(JSON.parse(fs.readFileSync(recordFile(state), 'utf8')).pid) || null
   } catch {
     return null
   }
@@ -132,57 +138,54 @@ export function alive(pid: number): boolean {
   }
 }
 
-/** The base URL of this project's running server, or null. `except`: a process to not count (the asking server itself). */
+/** The base URL of this project's running server of its own, or null. `except`: a process to not count (the asking server itself). */
 export async function runningServer(project: Project, { except }: { except?: number } = {}): Promise<string | null> {
-  const base = recordedOrigin(project.serverFile)
-  if (!base || !(await nameFound(base))) return null
-  try {
-    const res = await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(healthTimeout()) })
-    const health = res.ok ? await res.json() : null
-    return health?.dir === project.dir && health.pid !== except ? base : null
-  } catch {
-    return null
-  }
+  return (await recordedServer(project.wp, { dir: project.dir, except }))?.origin ?? null
 }
 
-/** The shared server as its health says: where it is, its version, the projects it serves. */
-export interface SharedServer {
+/** A running server as its record and its health say: where, its process, its version, what it serves. */
+export interface RecordedServer {
   origin: string
   pid: number
   version: string
+  /** the folder it says it serves: its one project's, or the machine folder */
+  dir: string
   projects: { server: string; dir: string; base: string }[]
 }
 
-/** The port the shared server recorded in the machine folder, or null. */
-export function recordedSharedPort(file: string): number | null {
-  try {
-    return Number(JSON.parse(fs.readFileSync(file, 'utf8')).port) || null
-  } catch {
-    return null
-  }
-}
-
 /**
- * The machine's running shared server, or null: where its record says it is, checked by asking it.
- * `rescan`: have it look for projects first (one just made, say). `except`: a process not to count.
+ * The running server a state folder's record names, checked by asking it; null when none answers
+ * there. `dir`: the folder it must say it serves (the port may since have been taken by another
+ * project's server); `rescan`: have it look for projects first (one just made, say); `except`: a
+ * process not to count (the asking server itself).
  */
-export async function sharedServer(
-  file: string,
-  { rescan = false, except }: { rescan?: boolean; except?: number } = {},
-): Promise<SharedServer | null> {
-  const origin = recordedOrigin(file)
+export async function recordedServer(
+  state: string,
+  { dir, rescan = false, except }: { dir?: string; rescan?: boolean; except?: number } = {},
+): Promise<RecordedServer | null> {
+  const origin = recordedOrigin(recordFile(state))
   if (!origin || !(await nameFound(origin))) return null
   try {
     const res = await fetch(`${origin}/api/wp/health${rescan ? '?rescan' : ''}`, {
       signal: AbortSignal.timeout(healthTimeout()),
     })
     const health = res.ok ? await res.json() : null
-    if (!health?.hub || health.pid === except) return null
-    return { origin, pid: health.pid, version: String(health.version ?? '0.0.0'), projects: health.projects ?? [] }
+    if (!health?.hub || health.pid === except || (dir !== undefined && health.dir !== dir)) return null
+    return {
+      origin,
+      pid: health.pid,
+      version: String(health.version ?? '0.0.0'),
+      dir: String(health.dir ?? ''),
+      projects: health.projects ?? [],
+    }
   } catch {
     return null
   }
 }
+
+/** The machine's running server of the root, or null (recordedServer of the folder `file` is in). */
+export const sharedServer = (file: string, options: { rescan?: boolean; except?: number } = {}): Promise<RecordedServer | null> =>
+  recordedServer(path.dirname(file), options)
 
 /**
  * Does something accept connections at `origin` (a server's, as recordedOrigin gives it)? For a
@@ -252,28 +255,45 @@ export async function stuckAt(origin: string): Promise<boolean> {
 export const stuck = (origin: string, log: string) =>
   `the server at ${origin} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`
 
+/** What a server serves: one project, or the machine config's root (`dir` its machine folder, `state` its state folder). */
+export interface Serves {
+  project?: Project
+  /** the machine folder (its config.json); default machineDir() */
+  dir?: string
+  /** a server of the root's state folder; default stateDir(). A server of one project's is its `.workpad/` */
+  state?: string
+}
+
+/** Where a server keeps what it writes (its state folder), and the folder it says it serves (its health's `dir`). */
+export const whereOf = (serves: Serves) => ({
+  state: serves.project?.wp ?? serves.state ?? stateDir(),
+  served: serves.project?.dir ?? serves.dir ?? machineDir(),
+})
+
 /**
- * Is this project in the machine's root (see src/entries.ts)? Then the shared server serves
- * it, under its path, and no server of its own runs. A project outside every include runs its own.
+ * What the server that serves a project serves: the machine config's root when its root includes
+ * the project (see src/entries.ts), else the project alone.
  */
-export function isShared(proj: Project): boolean {
+export function whoServes(proj: Project): Serves {
   const config = readMachineConfig()
-  return !!config && !!matchesRoot(config, proj.dir)
+  return config && matchesRoot(config, proj.dir) ? {} : { project: proj }
 }
 
 /**
  * The URL a project is served at now (`http://localhost:4777`, or `http://localhost:4777/rg/develop`
- * under the shared server; at the URL the server recorded when it has one,
+ * under a server of the root; at the URL the server recorded when it has one,
  * `https://workpad.local/rg/develop`), or null when nothing serves it.
  */
 export async function projectServer(proj: Project): Promise<string | null> {
-  if (!isShared(proj)) return runningServer(proj)
-  const file = machineServerFile()
-  const shared = await sharedServer(file)
-  if (!shared) return null
+  const { state, served } = whereOf(whoServes(proj))
+  const server = await recordedServer(state, { dir: served })
+  if (!server) return null
   // a project made a moment ago: the server looks again
   const mine =
-    shared.projects.find(p => p.dir === proj.dir) ??
-    (await sharedServer(file, { rescan: true }))?.projects.find(p => p.dir === proj.dir)
-  return mine ? `${shared.origin}${mine.base}` : null
+    server.projects.find(p => p.dir === proj.dir) ??
+    (await recordedServer(state, { dir: served, rescan: true }))?.projects.find(p => p.dir === proj.dir)
+  return mine ? `${server.origin}${mine.base}` : null
 }
+
+/** Is this project served by a server of the machine's root (whoServes)? */
+export const isShared = (proj: Project): boolean => !whoServes(proj).project

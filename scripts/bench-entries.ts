@@ -198,12 +198,12 @@ const built = (file: string) => {
   if (!fs.existsSync(url)) throw new Error(`no ${url.pathname}: run npm run build first`)
   return import(url.href)
 }
-const { startShared } = await built('serve.js')
+const { start: startServer } = await built('serve.js')
 const { machineDir, stateDir } = await built('entries.js')
 console.log(
   `${folders} folders the includes match, ${projects} of them projects; ${native ? `${process.platform}'s own watches` : 'watches as on Linux'}`,
 )
-const port = await startShared(machineDir(), stateDir())
+const port = await startServer({ dir: machineDir(), state: stateDir() })
 const origin = `http://127.0.0.1:${port}`
 // the overview loads every project's config, and so its watches
 for (const p of ['/', '/api/wp/index']) {

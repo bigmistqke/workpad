@@ -10,6 +10,7 @@ import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { alive } from './running.ts'
+import { VERSION } from './package.ts'
 import { stopChildren } from '../test/servers.ts'
 import { padsFolder } from '../test/fixture.ts'
 
@@ -95,7 +96,7 @@ test("a project keeps its port across restarts; another starting while it is sto
   assert.equal(sa.port, m.first)
   await sa.stop()
   // stopped: the record keeps the port, without a process
-  assert.deepEqual(record(a), { port: m.first })
+  assert.deepEqual(record(a), { port: m.first, version: VERSION })
   // b starts while a's port is free: it takes another, and keeps that one
   let sb = await m.serve(b)
   assert.notEqual(sb.port, m.first)

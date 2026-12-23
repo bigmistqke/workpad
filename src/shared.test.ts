@@ -182,11 +182,11 @@ test("$WORKPAD_URL: a project's own server records it, and its commands print it
 function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir: string) {
   const script = `
     const http = require('node:http'), fs = require('node:fs')
-    const [port, version, dir, file] = process.argv.slice(1)
+    const [port, version, dir, file, home] = process.argv.slice(1)
     http.createServer((req, res) => {
       if (req.url.startsWith('/api/wp/health')) {
         res.setHeader('content-type', 'application/json')
-        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ server: 'rg', dir, base: '/a' }] }))
+        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, dir: home, projects: [{ server: 'rg', dir, base: '/a' }] }))
       }
       if (req.url === '/api/wp/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
@@ -200,6 +200,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
     version,
     dir,
     path.join(m.home, 'state', 'server.json'),
+    m.home,
   ])
   m.children.push(child)
   return child

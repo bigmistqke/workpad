@@ -157,7 +157,7 @@ export function createContext(base: Base) {
     // client reconnecting at once): it is waited for, never a second one started beside it. A second
     // would take another port and record it, and the first would leave for it: the port changes, and
     // whatever was connected follows it around
-    const recorded = recordedPid(proj)
+    const recorded = recordedPid(proj.wp)
     if (recorded && recorded !== process.pid && alive(recorded)) {
       // a look every 200 ms, as many as fit in its wait (timers.ts): each waits for an answer too
       const looks = Math.ceil(timer('serverAnswer') / 200)
