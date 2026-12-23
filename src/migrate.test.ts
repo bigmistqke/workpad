@@ -529,7 +529,7 @@ test('migrate names the listens and channels holding the project, and --write re
     assert.match(dry.stdout, /\nThese run this project with the code they started with; stop or restart them on the current workpad before --write:\n  listen   tester, on hello\n/)
     const out = await cli(dir, ['migrate', '--write'], env)
     assert.equal(out.code, 1)
-    assert.match(out.stderr, /^workpad: The server on port \d+ \(pid \d+\) serves this project; stop it first\.\nThese run this project .*:\n  listen   tester, on hello\n$/)
+    assert.match(out.stderr, /^workpad: The server at http:\/\/localhost:\d+ \(pid \d+\) serves this project; stop it first\.\nThese run this project .*:\n  listen   tester, on hello\n$/)
   } finally {
     held.destroy()
     await serving!.close()
