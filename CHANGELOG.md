@@ -10,6 +10,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   at the log again after each watch it adds, as it did for pads and files.
 - **A question no longer opens again after its agent's listen ended:** an older list of who listens,
   coming back late, could show it open until the next change.
+- **A new comment's thread shows your comment in its first bubble at once:** it could stay an empty
+  pill until a reload.
 
 ### Agents
 

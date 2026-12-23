@@ -35,8 +35,10 @@ export function useMessages(props: ChatProps, chat: ReturnType<ReturnType<typeof
     // a chat a plugin opened about an event of its own (a note, a comment): the reader's messages are
     // drawn by the server too, for what the plugin shows in them (PluginChats.context, chat-hooks.ts)
     const birth = events.find(e => e.type === 'chat:new' && e.data.chat === props.chat)
+    // the birth in the log, not still on its way: the server draws a message as one about an event
+    // only once it has the chat's birth, and draws '' before (a comment's chat is sent after it)
     const about =
-      !!birth && typeof birth.data.about === 'string' && !!birth.data.source && birth.data.source !== 'document'
+      !!birth && !birth.sending && typeof birth.data.about === 'string' && !!birth.data.source && birth.data.source !== 'document'
     for (const m of chat.messages()) {
       if (m.opening) {
         out.push({ id: m.id, from: 'you', text: m.text, sending: m.sending, at: m.at, ...(about && !m.sending && { event: m.event }) })
