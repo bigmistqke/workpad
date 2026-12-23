@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
 import { createServer, type ServerOptions, type WorkpadServer } from './server.ts'
 import { answersFor } from './status.ts'
+import { appendEvent } from './events.ts'
 import { padsFolder } from '../test/fixture.ts'
 
 const PAGE = `# Plan
@@ -400,6 +401,35 @@ test('a repository file changed tells its open page, in a folder made after the 
   assert.ok(!dep.seen.includes('change'), 'a file in node_modules is no page that changes')
   file.stop()
   dep.stop()
+})
+
+test('a change to the log its watch never told is told after the next watch is added, as macOS drops it', async () => {
+  // every change to the log goes untold, as macOS's one stream of file events drops what it had not
+  // told yet when a watch is added: what the catch-up after a watch is added must find by itself
+  const real = fs.watch
+  const watches = mock.method(fs, 'watch', ((dir: fs.PathLike, options: fs.WatchOptions, fn: fs.WatchListener<string | Buffer>) =>
+    real(dir, options, (event, name) => {
+      if (name && String(name).endsWith('events.ndjson')) return
+      fn(event, name)
+    })) as typeof fs.watch)
+  try {
+    const { base, dir } = await serve()
+    await fetch(`${base}/q`)
+    const tab = live(`${base}/api/wp/live?pad=q`)
+    await tab.opened
+    // the agent writes on the page's log, as a command does, straight to the file
+    appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { pad: 'q', type: 'note', data: {} }, 'cli', 'agent')
+    // a page in a folder not watched yet is opened: its folder's watch is added
+    fs.mkdirSync(path.join(dir, '.workpad', 'pads', 'later'))
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'later', 'p.md'), '# P\n')
+    const other = live(`${base}/api/wp/live?pad=later/p`)
+    await other.opened
+    await until('the tab told of the log', () => tab.seen.includes('events'))
+    tab.stop()
+    other.stop()
+  } finally {
+    watches.mock.restore()
+  }
 })
 
 test('watched folder by folder (as on Linux): a file at any depth, in a folder made later too; none in node_modules or a dot folder\'s node_modules', async () => {

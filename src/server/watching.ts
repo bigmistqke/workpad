@@ -324,9 +324,9 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
     pagesSeen.set(abs, fileSignature(abs))
   }
   // What a watch added may have dropped (see catchUps): the config's files, as the loader read them;
-  // each served page's file, followed repository file and watched page folder's pages, as the server
-  // last knew them
-  const pagesSeen = new Map<string, string>()
+  // the log, each served page's file, followed repository file and watched page folder's pages, as
+  // the server last knew them
+  const pagesSeen = new Map<string, string>([[project.eventsFile, fileSignature(project.eventsFile)]])
   const foldersSeen = new Map<string, Set<string>>()
   const mdIn = (folder: string) => {
     try {
