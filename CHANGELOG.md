@@ -8,6 +8,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **What an agent writes reaches an open pad even when macOS drops the file event:** the server looks
   at the log again after each watch it adds, as it did for pads and files.
+- **A question no longer opens again after its agent's listen ended:** an older list of who listens,
+  coming back late, could show it open until the next change.
 
 ### Agents
 

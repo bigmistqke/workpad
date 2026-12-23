@@ -264,13 +264,19 @@ const listenersValue = reactive(() => listeners)
 let followers: Follower[] = []
 const followersValue = reactive(() => followers)
 
+// which load of them is the newest: an older one's answer coming back after it is dropped, else a
+// wait that ended would be listening again (its question open) until the next change
+let listenersAsked = 0
+
 async function loadListeners() {
   if (!live) return
+  const asked = ++listenersAsked
   try {
     const [l, f] = await Promise.all([
       fetch(url(`/api/wp/listeners?pad=${encodeURIComponent(page)}`)).then(r => r.json()),
       isDir ? [] : fetch(url(`/api/wp/followers?pad=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
     ])
+    if (asked !== listenersAsked) return
     listeners = l
     followers = f
   } catch (err) {
