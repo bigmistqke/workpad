@@ -37,6 +37,8 @@
      red, which mean done and failed */
   --wp-question: light-dark(oklch(50% 0.13 245), oklch(78% 0.11 245));
   --wp-unread: light-dark(oklch(50% 0.13 270), oklch(78% 0.11 270));
+  /* the one fill of what says "chat": the reader's bubble and the open-question count pill */
+  --chat-tint: color-mix(in srgb, var(--accent) var(--tint-soft), var(--bg));
   --code-bg: light-dark(#f2f3f5, #1e2026);
   --tint: light-dark(#f6f7f9, #1a1c21);
   --ok: light-dark(#1a7a49, #57c48c);
@@ -3253,6 +3255,7 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 }
 .wp-count-pill[data-kind='question'] {
   --pill: var(--wp-question);
+  background: var(--chat-tint);
 }
 .wp-count-pill[data-kind='unread'],
 .wp-unread-badge {
