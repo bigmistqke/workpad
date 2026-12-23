@@ -65,8 +65,8 @@ a message's markdown don't.
    Give the user the URL the first time, opened beside the conversation
    where you can (`workpad docs browser`: workpad's terminal drawer, cmux,
    herdr); after that, just keep changing the pad; `workpad show <pad>`
-   prints the URL again. When the project is served by the user's shared
-   server and that isn't running, `new` and `show` say so and start
+   prints the URL again. When the project is served by the server of the
+   machine config's root and that isn't running, `new` and `show` say so and start
    nothing: tell the user, don't start it yourself (it is started outside
    your sandbox). Should a command say it `cannot read` workpad's config,
    your sandbox lacks a grant: tell the user rather than working around
@@ -633,10 +633,11 @@ workpad agent ping --wait
   1 and wakes you: listen, below, and in Claude Code tell the user what
   `workpad claude doctor` says is wrong.
 
-A pad of another machine's project (an ssh remote of the machine config,
-`mini: develop` on the overview) comes to your channel too: name it by the
+A pad of another machine's project (an ssh remote, named in the project's
+config or the machine config's `remotes`) comes to you too: name it by the
 remote, a colon and its path there, `workpad listen --channel --pad
-mini:rg/develop/workpad-dev`, in a project the shared server serves. What
+mini:rg/develop/workpad-dev` with a channel, or `workpad listen --wait --pad
+mini:rg/develop/workpad-dev` without one. What
 comes there from then on arrives named so, and you answer there with the
 same `--pad`: `workpad append --pad mini:rg/develop/workpad-dev …`,
 `workpad handled <id> --pad …`, `workpad thread <id> --pad …`.
