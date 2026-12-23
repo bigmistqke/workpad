@@ -95,7 +95,9 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   // an empty box: it just settles
   await button('cache', 'Settle').click()
   await until('cache settled', () => page.locator('form[name=cache][data-wp-settled]').count().then(n => n === 1 || null))
-  assert.deepEqual(proj.events().findLast(e => e.type === 'form:settle')!.data, { form: 'cache' })
+  // the page shows it settled at once, before the log has it (an append is optimistic)
+  const second = await until('its settle in the log', () => proj.events().filter(e => e.type === 'form:settle')[1])
+  assert.deepEqual(second.data, { form: 'cache' })
   assert.ok(!proj.events().some(e => e.type === 'chat:message' && e.data.chat === 'cache'))
   assert.match(proj.cli('status', '--pad', 'p'), /logger/)
   assert.doesNotMatch(proj.cli('status', '--pad', 'p'), /waiting for the reader: .*cache/)
