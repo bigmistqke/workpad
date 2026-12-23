@@ -2630,7 +2630,6 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 .wp-body .wp-board-empty[open] > summary {
   cursor: pointer;
   position: static;
-  background: var(--tint, var(--bg));
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
@@ -3351,13 +3350,12 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   padding: var(--space-xs) var(--wp-window-pad, var(--space-xl));
   min-height: 32px;
   box-sizing: border-box;
-  background: var(--tint, var(--bg));
+  background: none;
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-/* the bar has no background of its own: it sits on the window's */
+/* a bar and a foot have no background of their own: they sit on the window's */
 .wp-window-bar {
-  background: none;
   border-bottom: var(--hairline) solid var(--border-quiet);
 }
 
