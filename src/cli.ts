@@ -91,6 +91,19 @@ const parse = (args: string[]) =>
 export type Parsed = ReturnType<typeof parse>
 
 /**
+ * The process's title, as `ps` shows it: `workpad <command> <words>`, then the project in brackets
+ * and the pads it was given. The words are the command's positionals that aren't options (`claude
+ * channel`, `serve`); a long title is cut, as the system would.
+ */
+export function processTitle(cmd: string, words: readonly string[], pads: readonly string[], project?: string): string {
+  const parts = ['workpad', cmd, ...words.filter(w => !w.startsWith('-')).slice(0, 2)]
+  if (project) parts.push(`[${project}]`)
+  if (pads.length) parts.push(pads.join(' '))
+  const title = parts.join(' ')
+  return title.length > 120 ? `${title.slice(0, 119)}…` : title
+}
+
+/**
  * What an old `workpad progress <page> <id> …` is as a task list's command: `task done` or `task
  * failed` for an end, else `task log`, with the same words.
  */
@@ -252,6 +265,16 @@ export async function run(args: string[], io: Io): Promise<number> {
     process.chdir(start.folder)
     delete process.env.WORKPAD_PROJECT
     const project = projectAt(start.dir)
+    // what `ps`, top and Activity Monitor show for this process, instead of `node`: the command
+    // first (the short name keeps 16 characters), then its project and the pads it was given
+    // (a plugin's command isn't parsed here: its words are as given)
+    if (cmd)
+      process.title = processTitle(
+        cmd,
+        BUILTIN_COMMANDS.has(cmd) ? positionals : rest,
+        (opts.pad as string[] | undefined) ?? [],
+        project?.name,
+      )
 
     /** Every --pad given; only listen takes more than one. */
     const pagesGiven: string[] = (opts.pad as string[] | undefined) ?? []

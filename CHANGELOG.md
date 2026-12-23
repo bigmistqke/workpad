@@ -8,6 +8,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- **Processes say what they are:** `ps`, top and Activity Monitor show `workpad serve [project]`,
+  `workpad listen [project] <pads>`, `workpad claude channel [project]` and so on, instead of `node`.
 - **Remotes in a project's config:** `defineConfig({ remotes: { mini: { type: 'ssh', host, localPort } } })`;
   the server that serves the project relays them, whether it serves that one project or the root.
 - **`workpad listen --pad mini:<path>` without a channel:** it brings what waits there for you (the
