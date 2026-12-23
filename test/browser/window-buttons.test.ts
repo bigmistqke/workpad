@@ -22,12 +22,16 @@ test('a template marked data-wp-window-button is copied into the bars its `for` 
   await until('the chat drawn', () => chat.count())
 
   // the dock's templates, rendered once by the server, outside the content: ↘ for a window that can
-  // be docked, ↖ and ✕ for the docked one
+  // be docked, ↖ and ✕ for the docked one; and the comments plugin's, a thread's close in its chat's
+  // input row
   const template = await page.evaluate(() => {
     const all = [...document.querySelectorAll<HTMLTemplateElement>('template[data-wp-window-button]')]
     return { for: all.map(t => t.getAttribute('for')), inMain: all.some(t => !!t.closest('#wp-main')) }
   })
-  assert.deepEqual(template, { for: ['[data-wp-dockable]', '[data-wp-dockable][data-wp-docked]'], inMain: false })
+  assert.deepEqual(template, {
+    for: ['[data-wp-dockable]', '[data-wp-dockable][data-wp-docked]', '.wp-thread-chat .wp-chat-window'],
+    inMain: false,
+  })
 
   // the chat says it can be docked and gets ↘ in its bar's buttons, naming it; the table's window doesn't
   await becomes(() => chat.getAttribute('data-wp-dockable'), '')
