@@ -197,6 +197,8 @@ changes, change it here in the same commit.
   `workpad status`, which is the agent's inbox.
 - **Overview columns:** the overview's grouping by state (*Waiting for you*, *Active*, *Quiet*), or
   by project or label.
+- **Scroll trace:** the record of every move of a pad's scroll, with the code that made it (or
+  `browser`) and the trigger it followed. Shown with `?trace=scroll`, printed by `workpad trace`.
 - **Label:** a word in a pad's frontmatter `labels`, shown as a chip on its row and used to group
   and filter the overview. It means nothing to workpad. A block's `[label]` is its own thing: a
   form's question, a chat's title.
