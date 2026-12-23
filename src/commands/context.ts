@@ -909,8 +909,9 @@ export function createContext(base: Base) {
           void handOut(
             there.eventsFile,
             { page: p.page, exact: true, type },
+            // where it is, for a project served under a path (one of several): at `/` it is the project's own
             (e, again) =>
-              onEvent(e, again, { project: p.dir, url: `${origin}${p.base}/${address(e.pad)}` }),
+              onEvent(e, again, p.base ? { project: p.dir, url: `${origin}${p.base}/${address(e.pad)}` } : null),
             {
               forAgent: isForAgent,
               agent,
