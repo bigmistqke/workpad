@@ -610,7 +610,7 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   flex: none;
   align-items: stretch;
   margin-inline: calc(-1 * var(--wp-chat-edge, 0px));
-  border-top: var(--hairline) solid var(--border);
+  border-top: var(--hairline) solid var(--border-quiet);
 }
 .wp-chat-input textarea {
   flex: 1;

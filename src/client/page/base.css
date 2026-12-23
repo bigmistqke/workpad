@@ -28,6 +28,8 @@
   --text: light-dark(#1b1c1e, #e4e5e7);
   --muted: light-dark(#696e76, #979ca5);
   --border: light-dark(#e3e5e9, #2b2e34);
+  /* the lines inside a window (under its bar, above its input row): the border blended into the background, quieter than the window's own frame */
+  --border-quiet: color-mix(in srgb, var(--border) 45%, transparent);
   --accent: light-dark(#1d5bbf, #82aaff);
   --accent-text: light-dark(#ffffff, #0d1220);
   /* the count pills' colours (.wp-count-pill): an open question, an unread message. The same lightness
@@ -680,7 +682,7 @@ details:where(:not(.wp-fold))[open] > :last-child {
   position: sticky;
   top: var(--wp-sticky-at, var(--wp-sticky));
   z-index: var(--wp-sticky-z, 3);
-  background: color-mix(in srgb, var(--tint, var(--bg)) 88%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -1561,7 +1563,7 @@ form[data-wp-folded] [data-wp-path] > :not([data-wp-path], .wp-chat-window[data-
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] {
   margin: 0;
-  border-top: var(--hairline) solid var(--border);
+  border-top: var(--hairline) solid var(--border-quiet);
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] > .wp-window-bar {
   cursor: pointer;
@@ -2413,7 +2415,7 @@ select.wp-board-view {
   margin: var(--space-sm) 0 0 calc(-1 * var(--wp-window-pad));
   padding: var(--space-sm) var(--wp-window-pad) 0;
   border: 0;
-  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
+  border-top: var(--hairline) solid var(--border-quiet);
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
@@ -2486,7 +2488,7 @@ details.wp-board-tasks[open] > .wp-board-tasks-rows {
   gap: var(--space-xs);
   margin: var(--space-sm) calc(-1 * var(--wp-window-pad)) 0;
   padding: var(--space-sm) var(--wp-window-pad) 0;
-  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
+  border-top: var(--hairline) solid var(--border-quiet);
 }
 /* an unfolded one, a line: its bar, its title, its count at the end, as a row of the corner card's list */
 .wp-board-task-row {
@@ -2541,7 +2543,7 @@ details.wp-board-tasks[open] > .wp-board-tasks-rows {
 /* set off from the card's title and details above it by a line across the whole card, edge to
    edge, quieter than the line between cards: the border half blended into the background */
 .wp-board-cards > li > .wp-board-task {
-  border-top: var(--hairline) solid color-mix(in srgb, var(--border) 45%, transparent);
+  border-top: var(--hairline) solid var(--border-quiet);
   box-sizing: border-box;
   /* its grid area and the card's padding on both sides */
   width: calc(100% + 2 * var(--wp-window-pad));
@@ -3350,8 +3352,10 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
+/* the bar has no background of its own: it sits on the window's */
 .wp-window-bar {
-  border-bottom: var(--hairline) solid var(--border);
+  background: none;
+  border-bottom: var(--hairline) solid var(--border-quiet);
 }
 
 /* A window in the page draws its frame over its parts, and each part that sticks draws its own: a
@@ -3385,6 +3389,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   & :where(.wp-window-band:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar {
     margin-inline: calc(-1 * var(--hairline));
     border: var(--hairline) solid var(--border);
+    border-bottom-color: var(--border-quiet);
   }
   & > .wp-window-bar,
   & > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar {
@@ -3431,7 +3436,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   width: 100%;
   margin: 0;
   border: 0;
-  border-top: var(--hairline) solid var(--border);
+  border-top: var(--hairline) solid var(--border-quiet);
   border-radius: 0;
   text-align: left;
   cursor: pointer;
