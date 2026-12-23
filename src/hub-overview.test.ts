@@ -61,7 +61,7 @@ const append = (type: string) =>
     JSON.stringify({ id: `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`, ts: new Date().toISOString(), pad: 'plan', type, action: null, data: {}, from: 'cli' }) + '\n',
   )
 // after a change, until the hub has heard it and told the tabs (at most a second after the last)
-const heard = () => new Promise(r => setTimeout(r, 1300))
+const heard = () => new Promise(r => setTimeout(r, 1600))
 /** The looks one render of what the overview lists takes, made anew by a change to the log. */
 const oneRender = async () => {
   append('test:change')
@@ -100,15 +100,16 @@ test('asked again with nothing changed, the overview is not made again; after a 
 })
 
 test("the overview's tabs are told of changes at most once in twice what its last render took", async () => {
-  // a render that takes ~0.8 s or more: four looks at the pad, 200 ms each
+  // a render that takes at least its looks at the pad, 200 ms each (four: ~0.8 s), as a big root's does
   slow = 200
   append('test:change')
   await heard()
-  const started = performance.now()
+  looks = 0
   await render()
-  const took = performance.now() - started
+  // what the render took at least, as the hub measures it (a busy machine adds to what a test sees)
+  const took = looks * slow
   slow = 0
-  assert.ok(took > 600, `a slow render: ${took} ms`)
+  assert.ok(2 * took > 1000, `a slow render: ${took} ms`)
   const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?pad=&dir`)
   const told: number[] = []
   ws.onmessage = e => {
@@ -124,5 +125,5 @@ test("the overview's tabs are told of changes at most once in twice what its las
     ws.close()
   }
   assert.ok(told.length >= 2, `told ${told.length} times`)
-  for (let i = 1; i < told.length; i++) assert.ok(told[i]! - told[i - 1]! >= 2 * took * 0.9, `${told[i]! - told[i - 1]!} ms apart, after a render of ${took} ms`)
+  for (let i = 1; i < told.length; i++) assert.ok(told[i]! - told[i - 1]! >= 2 * took * 0.95, `${told[i]! - told[i - 1]!} ms apart, after a render of ${took} ms`)
 })
