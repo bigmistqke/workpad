@@ -14,6 +14,7 @@ import type { Pages } from './pages/index.ts'
 import { CORE_API, pluginCommands } from './plugins.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import { checkRoles, type Roles } from './roles.ts'
+import { checkRemotes, type RemoteConfig } from './entries.ts'
 import type { BuildConfig, Config, EventAnchor, Plugin } from './define.ts'
 import type { Project } from './config.ts'
 import { timer } from './timers.ts'
@@ -44,6 +45,8 @@ export interface LoadedConfig {
   build: BuildConfig
   /** the config's `roles`, checked: what an agent given one hears (roles.ts) */
   roles: Roles
+  /** the config's `remotes`, checked as the machine config's are: the servers its pads reach (remote-relay.ts) */
+  remotes: Record<string, RemoteConfig>
   /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
   config: Config
   /**
@@ -290,6 +293,7 @@ export function createConfigLoader(
       fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
       roles: checkRoles(config?.roles, configFile),
+      remotes: checkRemotes(config?.remotes, configFile ?? 'the config', null) ?? {},
       config: config ?? {},
       warnings: plugins.flatMap(handOutWarnings),
     }
@@ -318,6 +322,7 @@ export function createConfigLoader(
         fileFilter: fileFilter(),
         build: {},
         roles: new Map(),
+        remotes: {},
         config: {},
         warnings: [],
         errors: [error],

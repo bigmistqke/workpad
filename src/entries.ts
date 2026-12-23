@@ -169,6 +169,50 @@ function asOrigin(value: unknown): string | null {
 const RESERVED = new Set(['api', '_', '-'])
 
 /**
+ * A config's `remotes`, checked, as the machine config and a project's config take them (the same
+ * shape in both); undefined when it names none. `file`: the config, for the errors; `ownPort`: the
+ * port of the server that reads it, which no tunnel may take (null: not known ahead, a project's).
+ */
+export function checkRemotes(value: unknown, file: string, ownPort: number | null): Record<string, RemoteConfig> | undefined {
+  if (value == null) return undefined
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error(`${file}: remotes must be an object`)
+  const remotes: Record<string, RemoteConfig> = {}
+  // the ports the ssh remotes' tunnels take, each the browser's address for one board
+  const ports = new Map<number, string>()
+  for (const [name, r] of Object.entries(value as Record<string, any>)) {
+    if (!NAME.test(name) || RESERVED.has(name))
+      throw new Error(`${file}: remote name ${JSON.stringify(name)}: letters, digits, . _ - only, and not api, _ or -`)
+    if (name === 'root') throw new Error(`${file}: remotes.root: root is the name of this server's own row in the overview`)
+    const type = r?.type
+    if (type !== 'ssh' && type !== 'local') throw new Error(`${file}: remotes.${name}.type must be "ssh" or "local"`)
+    const extra = Object.keys(r).filter(k => !['type', ...(type === 'ssh' ? ['host', 'localPort', 'path'] : ['path'])].includes(k))
+    if (extra.length)
+      throw new Error(
+        `${file}: remotes.${name}: ${type === 'ssh' ? 'an ssh remote has type, host, localPort and path only' : 'a local remote has type and path only'}, not ${extra.join(', ')}`,
+      )
+    if (type === 'local') {
+      if (typeof r.path !== 'string' || !r.path)
+        throw new Error(`${file}: remotes.${name}.path must be a glob of folders, such as "~/rg/develop/.claude/worktrees/*"`)
+      remotes[name] = { type, path: r.path }
+      continue
+    }
+    const host = r.host
+    if (typeof host !== 'string' || !/^[^\s:-][^\s:]*$/.test(host))
+      throw new Error(`${file}: remotes.${name}.host must be a machine as ssh takes it, such as "mini" or "user@mini" (a folder there is its own key, path)`)
+    if (r.path != null && (typeof r.path !== 'string' || !r.path))
+      throw new Error(`${file}: remotes.${name}.path must be a folder on ${host}, such as "~/rg/develop"`)
+    const at = Number(r.localPort)
+    if (r.localPort == null || !(Number.isInteger(at) && at > 0 && at < 65536))
+      throw new Error(`${file}: remotes.${name}.localPort must be a port number: where this machine serves ${host}, at localhost`)
+    if (at === ownPort) throw new Error(`${file}: remotes.${name}.localPort ${at} is the server's own`)
+    if (ports.has(at)) throw new Error(`${file}: remotes.${name}.localPort ${at} is remotes.${ports.get(at)}'s too`)
+    ports.set(at, name)
+    remotes[name] = { type, host, localPort: at, ...(r.path != null && { path: r.path }) }
+  }
+  return remotes
+}
+
+/**
  * The machine config, checked; null when there is none. Throws on one that is malformed, and on one
  * that is there but can't be read (a sandbox without a grant for it), rather than taking it for none.
  */
@@ -229,43 +273,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
             },
     }),
   }
-  let remotes: Record<string, RemoteConfig> | undefined
-  if (raw.remotes != null) {
-    if (typeof raw.remotes !== 'object' || Array.isArray(raw.remotes)) throw new Error(`${file}: remotes must be an object`)
-    remotes = {}
-    // the ports the ssh remotes' tunnels take, each the browser's address for one board
-    const ports = new Map<number, string>()
-    for (const [name, r] of Object.entries(raw.remotes as Record<string, any>)) {
-      checkName('remote', name)
-      if (name === 'root') throw new Error(`${file}: remotes.root: root is the name of this server's own row in the overview`)
-      const type = r?.type
-      if (type !== 'ssh' && type !== 'local')
-        throw new Error(`${file}: remotes.${name}.type must be "ssh" or "local"`)
-      const extra = Object.keys(r).filter(k => !['type', ...(type === 'ssh' ? ['host', 'localPort', 'path'] : ['path'])].includes(k))
-      if (extra.length)
-        throw new Error(
-          `${file}: remotes.${name}: ${type === 'ssh' ? 'an ssh remote has type, host, localPort and path only' : 'a local remote has type and path only'}, not ${extra.join(', ')}`,
-        )
-      if (type === 'local') {
-        if (typeof r.path !== 'string' || !r.path)
-          throw new Error(`${file}: remotes.${name}.path must be a glob of folders, such as "~/rg/develop/.claude/worktrees/*"`)
-        remotes[name] = { type, path: r.path }
-        continue
-      }
-      const host = r.host
-      if (typeof host !== 'string' || !/^[^\s:-][^\s:]*$/.test(host))
-        throw new Error(`${file}: remotes.${name}.host must be a machine as ssh takes it, such as "mini" or "user@mini" (a folder there is its own key, path)`)
-      if (r.path != null && (typeof r.path !== 'string' || !r.path))
-        throw new Error(`${file}: remotes.${name}.path must be a folder on ${host}, such as "~/rg/develop"`)
-      const at = Number(r.localPort)
-      if (r.localPort == null || !(Number.isInteger(at) && at > 0 && at < 65536))
-        throw new Error(`${file}: remotes.${name}.localPort must be a port number: where this machine serves ${host}, at localhost`)
-      if (at === (port ?? DEFAULT_PORT)) throw new Error(`${file}: remotes.${name}.localPort ${at} is the shared server's own`)
-      if (ports.has(at)) throw new Error(`${file}: remotes.${name}.localPort ${at} is remotes.${ports.get(at)}'s too`)
-      ports.set(at, name)
-      remotes[name] = { type, host, localPort: at, ...(r.path != null && { path: r.path }) }
-    }
-  }
+  const remotes = checkRemotes(raw.remotes, file, port ?? DEFAULT_PORT)
   if (raw.host != null && (typeof raw.host !== 'string' || !raw.host))
     throw new Error(`${file}: host must be an address to listen on, such as 0.0.0.0`)
   let origins: string[] | undefined

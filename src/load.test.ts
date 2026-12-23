@@ -56,3 +56,23 @@ test('a config that failed for a reason outside its file is tried again, without
   assert.deepEqual((await loader.config()).errors, [], 'tried again a while later, and it loads')
   delete process.env.WORKPAD_TIMERS
 })
+
+test("a project's config takes remotes, checked as the machine config's are", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-remotes-'))
+  fs.mkdirSync(path.join(dir, '.workpad'))
+  const config = path.join(dir, '.workpad', 'config.ts')
+  fs.writeFileSync(
+    config,
+    "export default { remotes: { mini: { type: 'ssh', host: 'puckey@mini.local', localPort: 4781 } } }\n",
+  )
+  const loaded = await createConfigLoader(project(dir)!, { pages: false }).config()
+  assert.deepEqual(loaded.errors, [])
+  assert.deepEqual(loaded.remotes, { mini: { type: 'ssh', host: 'puckey@mini.local', localPort: 4781 } })
+  // what the machine config refuses, a project's refuses too, naming its file
+  fs.writeFileSync(config, "export default { remotes: { mini: { type: 'ssh', host: 'mini' } } }\n")
+  const bad = await createConfigLoader(project(dir)!, { pages: false }).config()
+  assert.match(String(bad.errors[0]), /config\.ts: remotes\.mini\.localPort must be a port number/)
+  // none named: none
+  fs.writeFileSync(config, 'export default {}\n')
+  assert.deepEqual((await createConfigLoader(project(dir)!, { pages: false }).config()).remotes, {})
+})

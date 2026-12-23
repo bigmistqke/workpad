@@ -10,4 +10,6 @@ export default defineConfig({
   // an agent with this role hears only the pages it made, showed or checked
   roles: { own: { hears: 'own' } },
   plugins: [terminal(), claude(), opencode(), toc()],
+  // the Mac mini's server, through an ssh tunnel: its pads are mini:<path>, such as mini:rg/develop/workpad-dev
+  remotes: { mini: { type: 'ssh', host: 'puckey@puckeys-mac-mini.local', localPort: 4781 } },
 })

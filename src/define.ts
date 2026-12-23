@@ -19,8 +19,10 @@ export { sse, json, route, failure, type Send, type JsonRoute, type JsonRequest 
 export { upgradeWebSocket, type WorkpadWebSocket, type WorkpadCloseEvent } from './upgrade.ts'
 export { anchorTaken, slugText } from './anchors.ts'
 export type { FilesConfig } from './files.ts'
+export type { RemoteConfig, SshRemote, LocalRemote } from './entries.ts'
 import type { FilesConfig } from './files.ts'
 import type { Hearing, RoleConfig } from './roles.ts'
+import type { RemoteConfig } from './entries.ts'
 export type { Hearing, RoleConfig } from './roles.ts'
 // migration steps: a plugin's `migrations`, made with step()
 export { step, renameAttribute } from './steps.ts'
@@ -72,6 +74,13 @@ export interface Config {
    * hears every page once its channel is confirmed.
    */
   roles?: Record<string, RoleConfig>
+  /**
+   * Other machines' servers whose pads this project's agents reach (`workpad listen --pad
+   * mini:rg/develop/workpad-dev`), by name, as the machine config's `remotes` has them: `{ mini: {
+   * type: 'ssh', host: 'user@mini', localPort: 4781 } }`, kept reachable through an ssh tunnel at
+   * localhost:<localPort>. The server that serves the project relays them (src/remote-relay.ts).
+   */
+  remotes?: Record<string, RemoteConfig>
 }
 
 export interface BuildConfig {

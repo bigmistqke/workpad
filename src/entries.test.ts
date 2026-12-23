@@ -264,7 +264,7 @@ test('remotes: ssh and local, checked, and left out of discovery', () => {
   write({ remotes: { mini: { type: 'ssh', host: 'mini' } } })
   assert.throws(() => readMachineConfig(dir), /remotes\.mini\.localPort must be a port number/)
   write({ port: 4800, remotes: { mini: { type: 'ssh', host: 'mini', localPort: 4800 } } })
-  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.localPort 4800 is the shared server's own/)
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.localPort 4800 is the server's own/)
   write({ remotes: { a: { type: 'ssh', host: 'mini', localPort: 4779 }, b: { type: 'ssh', host: 'other', localPort: 4779 } } })
   assert.throws(() => readMachineConfig(dir), /remotes\.b\.localPort 4779 is remotes\.a's too/)
   write({ remotes: { mini: { type: 'ssh', host: '-oProxyCommand=x', localPort: 4779 } } })
