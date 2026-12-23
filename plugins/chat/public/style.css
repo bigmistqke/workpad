@@ -632,7 +632,7 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   display: flex;
   flex: none;
   align-items: flex-start;
-  border-left: var(--hairline) solid var(--border);
+  border-left: var(--hairline) solid var(--border-quiet);
 }
 .wp-chat-input-buttons > button,
 .wp-chat-input-buttons > .wp-window-buttons > * {
