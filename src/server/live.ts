@@ -13,7 +13,7 @@ import { isRepoId } from '../site.ts'
 import type { ServerContext } from './context.ts'
 
 export interface LiveDeps {
-  /** a page of the project changed, or its log grew: the shared server's overview follows it */
+  /** a page of the project changed, or its log grew: the root's server's overview follows it */
   onChange?: () => void
   /** look again at which pages no one follows (listening.ts) */
   lookAgain(): void

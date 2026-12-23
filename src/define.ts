@@ -411,7 +411,7 @@ export interface PluginContext {
  * - `files`: files beside the pages that are no pages changed (a framed .html, what it loads), by
  *   their addresses.
  * - `created`: `workpad new` made pad `pad`, titled `title`.
- * - `elsewhere`: under a shared server, what waits in another project changed.
+ * - `elsewhere`: under a server of the root, what waits in another project changed.
  */
 export type Change =
   | { type: 'change'; pad?: string }
@@ -645,7 +645,7 @@ export interface CommandContext {
    * Take the pages no one follows (`workpad listen --unfollowed`), as `agent`, until `signal`
    * aborts: listen on each, and hand the reader's answers there that no other agent received to
    * `onEvent`, as handOut does (received by `agent` unless `mark` is false). A page drops out once someone follows it and
-   * joins when its last follower goes; new pages join. Under the shared server they are the pages
+   * joins when its last follower goes; new pages join. Under the root's server they are the pages
    * of every project of this one's entry, and `from` says where each answer is (its project's
    * folder, its page's address); else null. Resolves once the server holds it.
    */
@@ -847,7 +847,7 @@ export interface FolderSource extends StoredBase {
   entries: { name: string; dir: boolean }[]
 }
 
-/** A page, as the shared server's index gives it (/api/wp/index, the overview). */
+/** A page, as the root's server's index gives it (/api/wp/index, the overview). */
 export interface FirstAnchors {
   /** the first open question: `form:<name>` */
   question: string | null
@@ -930,7 +930,7 @@ export interface IndexChat {
   hears: string[]
 }
 
-/** A project, as the shared server's index gives it (/api/wp/index, the overview). */
+/** A project, as the root's server's index gives it (/api/wp/index, the overview). */
 export interface IndexProject {
   /** which server it is of: `root` (this server's own folders) or a remote's name */
   server: string
@@ -971,7 +971,7 @@ export interface PadsSource extends StoredBase {
   /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages; `first`: the anchor of the first of them (FirstAnchors.any) */
   pads: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null; firstView?: Record<string, string> }[]
   /**
-   * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its root and remotes,
+   * The root's server's overview at `/` (see Entries in DESIGN.md): every project of its root and remotes,
    * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the
    * server's version).
    */
@@ -1029,7 +1029,7 @@ export interface RenderContext {
    * `<base>/_/sandbox/<hash>.html` (src/pages/sandbox.ts); a build writes it beside its pages.
    */
   sandboxUrl?(doc: string, pad: string): string
-  /** under a shared server: the server the project is of (IndexProject.server), and how the project is known in it (`worktrees › cmux`) */
+  /** under a server of the root: the server the project is of (IndexProject.server), and how the project is known in it (`worktrees › cmux`) */
   server?: { name: string; label?: string }
 }
 

@@ -15,7 +15,7 @@ import { failure } from '../routes.ts'
 import type { ServerContext } from './context.ts'
 
 export interface ListeningDeps {
-  /** a page of the project changed, or its log grew: the shared server's overview follows it */
+  /** a page of the project changed, or its log grew: the root's server's overview follows it */
   onChange?: () => void
   /** the project's pages, the served files the log names among them (site.ts) */
   pages(events: WpEvent[]): PadsSource['pads']
@@ -176,7 +176,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
     }
   }
 
-  // who listens shows on this project's pages, and, under a shared server, on the others' (onChange)
+  // who listens shows on this project's pages, and, under a server of the root, on the others' (onChange)
   registry.onChange(() => {
     tell({ type: 'listeners' })
     deps.onChange?.()

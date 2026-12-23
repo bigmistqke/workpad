@@ -9,7 +9,7 @@ or another machine as well as from the project's folder.
 ```ts
 import { connect } from '@bigmistqke/workpad/api'
 
-const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the shared server's path for it), else the shared server
+const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the root's server's path for it), else the root's server
 // or: connect('/path/to/project'), connect('http://localhost:4777'),
 //     connect('https://workpad.local/develop'), connect({ root: true, agent: 'mini' })
 
@@ -23,7 +23,7 @@ for await (const e of wp.live({ kind: ['answer', 'chat'] }))
   console.log(e.project, e.pad, e.type, e.data)
 ```
 
-Connected to the shared server, the lists cover every project it serves,
+Connected to the root's server, the lists cover every project it serves,
 each item with its project's path (`project`: `/develop`; `''` on a
 project's own server); name one with `project` (its path, folder or name).
 A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
@@ -31,7 +31,7 @@ A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 
 | call | what it gives or does |
 | --- | --- |
-| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `server` (which of the shared server's: `root` or a remote's name; null on a project's own server) |
+| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `server` (which of the root's server's: `root` or a remote's name; null on a project's own server) |
 | `pads(scope?)` | each pad: `pad` (its id), `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
 | `forms({ project?, pad?, state?, name? })` | each question: `pad`, `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, not-received, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
@@ -70,7 +70,7 @@ commands: {
 
 The client is a thin layer on the server's endpoints, which any language
 can call. A project's are at its path (`/develop/api/wp/…` under the
-shared server); the shared server answers the lists and the stream at its
+root's server); the root's server answers the lists and the stream at its
 root for every project. A server answers only at `localhost`,
 `127.0.0.1`, `[::1]`, its own address and the names in the machine
 config's `origins` and `url`: a script that reaches it by another name

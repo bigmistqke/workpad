@@ -33,15 +33,16 @@ agents; -C wins over it. \`-C <host>:<path>\` (as scp names a folder: \`-C mini:
 command on that machine's project, by its own workpad over ssh; a file named with --file or
 --text-file goes to it as standard input, and \`show\` and \`url\` print its URLs.
 A project needs no config: .workpad/config.ts only says what differs from
-the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
-A project the machine config's root includes (${machineDir()}/config.json) is served by the one shared
-server instead, under its path (/<folder>, the folder's own name), with an index of every project at /. A remote
-{ "type": "ssh", "host": "mini", "localPort": 4779 } (the machine config's remotes) is another
-machine's server (a remote): the shared server keeps an ssh tunnel to it open at localhost:4779, and its overview
-lists that remote's projects; a remote { "type": "local", "path": "<glob of folders>" } lists the
-servers of those folders the same way, with no tunnel. It is started
-outside the agents' sandboxes (\`workpad serve\` outside any project, or a login service), and
-\`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
+the defaults (markdown with the built-in plugins). A server serves the project; its port is in .workpad/server.json.
+A project the machine config's root includes (${machineDir()}/config.json) is served by the root's
+server instead, with every other project of the root, under its path (/<folder>, the folder's own name),
+with an index of every project at /. The root's server is started outside the agents' sandboxes
+(\`workpad serve\` outside any project, or a login service), and \`serve\` takes an older one over;
+commands never start it. A wait without a server waits for one. A remote { "type": "ssh", "host":
+"mini", "localPort": 4779 } (in the machine config's remotes, or a project config's) is another
+machine's server: the server keeps an ssh tunnel to it open at localhost:4779, relays its pads
+(\`--pad mini:<path>\`, see listen) and lists its projects; a remote { "type": "local", "path":
+"<glob of folders>" } lists the servers of those folders the same way, with no tunnel.
 A pad appends events {id, ts, pad, type, action, data} to .workpad/events.ndjson;
 which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
 can add commands and routes of their own (\`workpad fetch <plugin>/<path>\`): \`workpad help\`

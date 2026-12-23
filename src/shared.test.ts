@@ -1,4 +1,4 @@
-// The command line with the shared server, as processes: a throwaway machine folder (WORKPAD_HOME)
+// The command line with the root's server, as processes: a throwaway machine folder (WORKPAD_HOME)
 // and projects, `workpad` run in them.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -45,7 +45,7 @@ const health = async (port: number) => {
 
 /**
  * A machine folder with the root over `root/jobs/*`, two projects in it, and one outside. `more`: other
- * fields of its config, from its port (the shared server's).
+ * fields of its config, from its port (the root's server's).
  */
 async function machine(more: (port: number) => Record<string, unknown> = () => ({})) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-shared-')))
@@ -84,7 +84,7 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   after(async () => {
     await stopChildren(children)
     const pids: number[] = []
-    // the servers the commands started: the shared one, and a project's own
+    // the servers the commands started: the root's server, and a project's own
     for (const file of [
       path.join(home, 'state', 'server.json'),
       ...dirs.map(d => path.join(d, '.workpad', 'server.json')),
@@ -103,10 +103,10 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   return { root, home, port, env, make, cli, run, runSync, children }
 }
 
-/** Start the shared server as a person does: `workpad serve` outside any project. */
+/** Start the root's server as a person does: `workpad serve` outside any project. */
 async function serve(m: Awaited<ReturnType<typeof machine>>) {
   const child = m.run(m.root, 'serve')
-  await until('the shared server', async () => (await health(m.port))?.hub)
+  await until("the root's server", async () => (await health(m.port))?.hub)
   return child
 }
 
@@ -120,7 +120,7 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   assert.ok(!fs.existsSync(path.join(m.home, 'state', 'server.json')))
   // url only finds one
   assert.throws(() => m.cli(a, 'url', 'plan'), /the server of the machine's root is not running/)
-  // nor does show: the shared server is started outside the agents' sandboxes
+  // nor does show: the root's server is started outside the agents' sandboxes
   assert.throws(() => m.cli(a, 'show', 'plan'), /the server of the machine's root is not running/)
   assert.equal(await health(m.port), null, 'no server started')
   await serve(m)
@@ -156,7 +156,7 @@ test('two projects of an entry share one server; one outside the includes runs i
   assert.ok(fs.existsSync(path.join(outside, '.workpad', 'server.json')))
 })
 
-test("with the config's url the shared server records it, and the commands reach it there and print it", async () => {
+test("with the config's url the root's server records it, and the commands reach it there and print it", async () => {
   // 127.0.0.1 is where the server listens, but not what a command would say without the url
   const m = await machine(port => ({ url: `http://127.0.0.1:${port}` }))
   const a = m.make('jobs/a')
@@ -178,7 +178,7 @@ test("$WORKPAD_URL: a project's own server records it, and its commands print it
   assert.equal(record.port, Number(m.env.WORKPAD_PORT))
 })
 
-/** A stand-in for a shared server of another version: its health, and /api/wp/shutdown. */
+/** A stand-in for a server of the root of another version: its health, and /api/wp/shutdown. */
 function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir: string) {
   const script = `
     const http = require('node:http'), fs = require('node:fs')
@@ -206,7 +206,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
   return child
 }
 
-test("a newer workpad's serve takes an older shared server over; its show only uses it", async () => {
+test("a newer workpad's serve takes an older root's server over; its show only uses it", async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const old = fakeShared(m, '0.0.1', a)
@@ -225,7 +225,7 @@ test("a newer workpad's serve takes an older shared server over; its show only u
   assert.equal(JSON.parse(fs.readFileSync(path.join(m.home, 'state', 'server.json'), 'utf8')).version, VERSION)
 })
 
-test('an older workpad never replaces a newer shared server: it uses it', async () => {
+test("an older workpad never replaces a newer root's server: it uses it", async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const newer = fakeShared(m, '999.0.0', a)
@@ -283,7 +283,7 @@ test('a listen without --pad in a project of an entry listens on every page of t
   )
 })
 
-test('the shared server writes only its state folder; its config is read, never written', async () => {
+test("the root's server writes only its state folder; its config is read, never written", async () => {
   const m = await machine()
   m.make('jobs/a')
   const before = fs.readFileSync(path.join(m.home, 'config.json'), 'utf8')
@@ -298,7 +298,7 @@ test('the shared server writes only its state folder; its config is read, never 
   assert.equal(fs.readFileSync(path.join(m.home, 'config.json'), 'utf8'), before)
 })
 
-test('paths: what a sandbox wrapper grants the shared server', async () => {
+test("paths: what a sandbox wrapper grants the root's server", async () => {
   const m = await machine()
   m.make('jobs/a')
   // made by paths itself: a sandbox grants only folders that exist
@@ -432,7 +432,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   assert.ok(receivedBy(c, onC.id))
 })
 
-test("a session's channel moves between two projects of the shared server with `workpad -C <folder> agent ping`", async () => {
+test("a session's channel moves between two projects of the root's server with `workpad -C <folder> agent ping`", async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const b = m.make('jobs/b')

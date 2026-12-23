@@ -17,7 +17,7 @@ export interface SshStandIn {
   env: NodeJS.ProcessEnv
   /** the remote's home folder */
   home: string
-  /** write the remote's shared server's record (`~/.local/state/workpad/server.json`) */
+  /** write the remote's root's server's record (`~/.local/state/workpad/server.json`) */
   record(value: unknown): void
   /** the processes still running whose command line names this stand-in's folder */
   running(): string[]

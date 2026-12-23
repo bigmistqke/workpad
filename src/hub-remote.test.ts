@@ -1,4 +1,4 @@
-// An ssh remote on the shared server: a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the
+// An ssh remote on the root's server: a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the
 // tunnel's port to a stand-in for the other machine's server, whose index and stream the test
 // writes. The overview lists that board's projects under the entry, links them to the tunnel's
 // port, says how it stands, and keeps its last index, marked, while it can't be reached.
@@ -207,7 +207,7 @@ test("while it can't be reached, the overview keeps its last index, marked, and 
   await until(index, x => x.length === 1 && x[0]!.unreachable === undefined)
 })
 
-test('an ssh remote taken out of the config ends its tunnel, and the shared server closing ends the rest', async () => {
+test("an ssh remote taken out of the config ends its tunnel, and the root's server closing ends the rest", async () => {
   const pid = await until(tunnelPid, p => p !== null && alive(p))
   config({})
   hub.rescan()

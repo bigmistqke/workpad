@@ -13,7 +13,7 @@ import type { IndexChat } from '../define.ts'
 
 
 /**
- * A chat, and the project it is in where projects mix (the shared server's overview); `remote`:
+ * A chat, and the project it is in where projects mix (the root's server's overview); `remote`:
  * the ssh entry it is of, when its project is another machine's (render.ts remoteOf).
  */
 type Row = IndexChat & { project?: string; base?: string; remote?: string }

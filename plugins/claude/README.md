@@ -125,7 +125,7 @@ confirms it as it does any pong. From the confirm on, the channel hears that
 project's pads: what the role given hears there, by that project's config, or
 without one every pad. `workpad agent ping` in the session's own folder
 brings it back, confirmed the same way. It works for a folder with a server
-of its own as for one of a shared server's projects. The other folder's
+of its own as for one of a server of the root's projects. The other folder's
 config must have `claude()` among its plugins (it names the session there),
 or the agent says who it is with `WORKPAD_AGENT`.
 
@@ -147,16 +147,16 @@ workpad listen --channel --pad mini:rg/develop/workpad-dev
 ```
 
 The session follows it (a subscription in this project's log), and the
-channel holds a line to the shared server for its remote pads, which relays
+channel holds a line to the root's server for its remote pads, which relays
 what comes there from then on: the reader's answers and other agents'
 messages, never the session's own, the pad named `mini:rg/develop/workpad-dev`.
-The shared server reads each remote project's token over the tunnel's ssh
+The root's server reads each remote project's token over the tunnel's ssh
 when the tunnel opens, keeps it in memory only, and follows each remote
 project with one connection however many sessions follow its pads. The
 agent replies there with the same `--pad`: `workpad append`, `workpad
-handled <id>`, `workpad thread <id>`, which go through the shared server with
+handled <id>`, `workpad thread <id>`, which go through the root's server with
 the remote's token and are written as the agent's. It works in a project the
-shared server serves. What the relay brings is not marked received on the
+root's server serves. What the relay brings is not marked received on the
 remote, and the turn-end check doesn't count it.
 
 ### When answers don't arrive

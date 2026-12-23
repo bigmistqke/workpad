@@ -2,7 +2,7 @@
  * Keeps which port is whose on this machine.
  *
  * Which port is whose, on this machine. A port belongs to the first server that took it: a project's
- * own server (its owner is the project's .workpad folder) or the shared server (its state folder).
+ * own server (its owner is the project's .workpad folder) or the root's server (its state folder).
  * A server starting up takes only a port that is its own or nobody's, also when another's is free
  * at that moment (that server is stopped, or still starting): a tab of that project at that port
  * would otherwise show this one's pages. Without this, two projects swapped ports on every restart:

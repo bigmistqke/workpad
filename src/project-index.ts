@@ -3,7 +3,7 @@
  *
  * A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
  * what waits on each and the task lists running on it, and its conversations (src/conversations.ts).
- * The shared server's overview has one per project it serves; a project's own server has its own at
+ * The root's server's overview has one per project it serves; a project's own server has its own at
  * `/`, a board of one.
  */
 import fs from 'node:fs'

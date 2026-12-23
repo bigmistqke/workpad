@@ -1,5 +1,5 @@
 // The "new" marker, fuzzed: random edits to a live page (headings, paragraphs, lists, grids of
-// cards and of form cards) and to the shared server's overview (pages changing, coming, going,
+// cards and of form cards) and to the root's server's overview (pages changing, coming, going,
 // moving between its columns), each checked by the probe (new-marker.ts) once patched in:
 // only what is new is marked, what is new is, and the bar neither slides nor lands on anything else.
 //

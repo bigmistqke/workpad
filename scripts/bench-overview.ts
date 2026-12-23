@@ -1,12 +1,12 @@
 /**
- * Measures what one render of the shared server's overview costs with many projects; not part of the test suites.
+ * Measures what one render of the root's server's overview costs with many projects; not part of the test suites.
  *
  *   node scripts/bench-overview.ts [--projects 40] [--pads 10] [--events 3000] [--rounds 5] [--from <project dir>]
  *
  * Makes a throwaway machine whose root has `--projects` projects, each with `--pads` pads and a log
  * of `--events` events, copied from a real project (`--from`, default this repository): its pads
  * with the most events, and the last events of its log with their pads mapped onto those. Starts
- * the shared server in this process (createHub) and times `GET /api/wp/render?pad=` (the overview):
+ * the root's server in this process (createHub) and times `GET /api/wp/render?pad=` (the overview):
  * the first render, then each round one render alone and three at once (three open tabs after one
  * change), after an event is appended to one project's log, as a job session's would be.
  * Run it with `node --cpu-prof` to see where a render spends its time.

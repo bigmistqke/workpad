@@ -45,7 +45,7 @@ reporting them.
   good; use it only with something that reports each printed line as it
   comes (a monitor), and restart that when it expires.
 - Without `--pad`, `listen` listens on every pad; in a project of the
-  user's shared server, on every project served with it (all their
+  user's root's server, on every project served with it (all their
   worktrees and job folders), each line saying where it is from: `project`
   (its folder) and `url`; act on it in that folder. Use it only when asked
   to look after every pad, and with a confirmed channel, take

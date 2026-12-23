@@ -6,6 +6,16 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Agents
 
+- **Remotes in a project's config:** `defineConfig({ remotes: { mini: { type: 'ssh', host, localPort } } })`;
+  the server that serves the project relays them, whether it serves that one project or the root.
+- **`workpad listen --pad mini:<path>` without a channel:** it brings what waits there for you (the
+  reader's answers, not old talk between agents), marks it received there, then waits for what comes.
+- **Remote errors are said:** a remote no config names (`no remote named …; remotes are configured in …`)
+  and one too old for the relay end the command instead of timing out.
+- **`workpad status` says when you follow a remote's pad** and nothing listens on it.
+- **One server:** a server of one project and the root's server are the same server; the API's
+  `connect({ shared: true })` is now `connect({ root: true })`, and `workpad serve` on a project
+  already served exits 0.
 - **Choices as list items:** in a form, `- ( ) label` is a radio choice and `- [ ] label` a checkbox
   choice, each sending its label; `(x)` / `[x]` preselects it. A list's radios are one group named
   after the form (`<form>-2` for a second list). `:radio` and `:checkbox` stay for `recommended`,

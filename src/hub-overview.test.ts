@@ -1,4 +1,4 @@
-// What the shared server's overview costs: tabs asking at once share one render of what it lists,
+// What the root's server's overview costs: tabs asking at once share one render of what it lists,
 // and the changes its tabs are told are paced by what that render took.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'

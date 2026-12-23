@@ -1,4 +1,4 @@
-// A local remote on the shared server: stand-ins for two worktrees' servers, each on a free port with
+// A local remote on the root's server: stand-ins for two worktrees' servers, each on a free port with
 // a `.workpad/server.json`. The overview lists their projects under the remote's name and the
 // folder's, links them to their own ports (no tunnel), leaves out a server that isn't running, and
 // lists it once it starts.

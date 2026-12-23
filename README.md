@@ -98,7 +98,7 @@ pad, a worker its job's pads and its own.
 ## How it works
 
 A project is a folder with a `.workpad/` folder in it. Everything workpad keeps of a project is there; outside a project it
-writes only the shared server's state, when you run one
+writes only the root's server's state, when you run one
 ([guide](guide/projects.md#many-projects-one-server)).
 
 ```

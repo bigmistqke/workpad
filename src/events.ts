@@ -157,7 +157,7 @@ export function parseLines(text: string): WpEvent[] {
 
 /**
  * The events in the log, as `read` gives them. A server reads a log many times a second (each
- * project's on every render of the shared server's overview), and it mostly only grows: so what was
+ * project's on every render of the root's server's overview), and it mostly only grows: so what was
  * parsed is kept, by the file and its size and time, and of a log that grew only the lines appended
  * are parsed. A log written anew (pruned, edited: a new file, or its bytes before the end not
  * as they were) is parsed whole again. Each call has a list of its own; the events are shared.

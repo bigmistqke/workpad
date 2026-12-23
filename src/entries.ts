@@ -1,7 +1,7 @@
 /**
- * Finds the projects one shared server serves, from the machine config.
+ * Finds the projects one server of the root serves, from the machine config.
  *
- * The machine's root: the projects one shared server serves itself, found from include and exclude globs
+ * The machine's root: the projects one server of the root serves itself, found from include and exclude globs
  * in the machine config (`config.json` in the machine folder, see machineDir).
  *
  *   { "port": 4777,
@@ -49,7 +49,7 @@ export interface RootConfig {
 
 /**
  * Another machine's board, over ssh: `host` is the machine as `ssh` takes it (a name of
- * ~/.ssh/config, or user@host), its shared server; with a `path`, the folder there as -C takes it,
+ * ~/.ssh/config, or user@host), its root's server; with a `path`, the folder there as -C takes it,
  * the server of that one project. `localPort` is where this machine serves it, the tunnel's local
  * end at localhost, and so the address its pages have in the browser.
  */
@@ -89,19 +89,19 @@ function literalStart(glob: string, home: string): string {
   return wild < 0 ? parts.join('/') : parts.slice(0, wild).join('/') || '/'
 }
 
-/** Where an ssh remote's board is: the machine, and the project's folder there (null: its shared server). */
+/** Where an ssh remote's board is: the machine, and the project's folder there (null: its root's server). */
 export function sshRemote(remote: SshRemote): { host: string; path: string | null } {
   return { host: remote.host, path: remote.path ?? null }
 }
 
-/** The machine config: the shared server's port, its root and its remotes. */
+/** The machine config: the root's server's port, its root and its remotes. */
 export interface MachineConfig {
   port?: number
   /** the address the servers listen on (see listenHost) */
   host?: string
   /** the origins besides localhost a page may be at, to open its live channel and use its token */
   origins?: string[]
-  /** where the shared server is reached, when not at http://localhost:<port> (see serverUrl) */
+  /** where the root's server is reached, when not at http://localhost:<port> (see serverUrl) */
   url?: string
   /** the folders this server serves itself */
   root: RootConfig
@@ -129,7 +129,7 @@ export interface RootProject {
 
 /**
  * The machine folder: the machine config, `config.json`. `$WORKPAD_HOME`, else
- * `$XDG_CONFIG_HOME/workpad`, else `~/.config/workpad`. The shared server only reads it: what
+ * `$XDG_CONFIG_HOME/workpad`, else `~/.config/workpad`. The root's server only reads it: what
  * runs in the server (any project's plugins) must not change which folders it serves, nor how it is
  * started (see Entries in DESIGN.md).
  */
@@ -140,7 +140,7 @@ export function machineDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * The shared server's own folder, which it writes: its record (`server.json`), its log, the lock of
+ * The root's server's own folder, which it writes: its record (`server.json`), its log, the lock of
  * a start, and the overview's project. `$WORKPAD_STATE`, else `state/` in `$WORKPAD_HOME`
  * when that is set (a throwaway machine, in tests), else `$XDG_STATE_HOME/workpad`, else
  * `~/.local/state/workpad`.
@@ -225,7 +225,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     const code = (err as NodeJS.ErrnoException).code
     if (code === 'ENOENT' || code === 'ENOTDIR') return null
     // there, but not to be read: most likely a sandbox without a grant for it. Taken for absent, a
-    // command would start a server of the project's own beside the shared one that serves it
+    // command would start a server of the project's own beside the root's server that serves it
     if (code === 'EPERM' || code === 'EACCES')
       throw new Error(
         `cannot read ${file} (${code}): if this runs in a sandbox, it needs a read grant for ${dir}. Without it, workpad can't tell which server serves this project`,
@@ -301,7 +301,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
 }
 
 /**
- * The address a server listens on, the shared one and a project's own: `$WORKPAD_HOST`, else the
+ * The address a server listens on, the root's server and a project's own: `$WORKPAD_HOST`, else the
  * machine config's `host`, else 127.0.0.1, this machine alone. A server in a container listens on
  * 0.0.0.0, for the container's own network to reach it.
  */
@@ -310,7 +310,7 @@ export const listenHost = (config: MachineConfig | null, env: NodeJS.ProcessEnv 
 
 /**
  * Where a server is reached, when not at http://localhost:<port>: `$WORKPAD_URL`, else the
- * machine config's `url` (pass the config for the shared server alone: a project's own server has a
+ * machine config's `url` (pass the config for the root's server alone: a project's own server has a
  * port of its own, so one URL for all of them can't be). A server in a container, with no port on
  * this machine, is at an address of its own (`https://workpad.local`). The server records it,
  * and the command line reaches it there. Null: at localhost, the default.
@@ -587,7 +587,7 @@ export function followRoot(
 
 /**
  * The folders the root's projects can be in: each include up to its first wildcard (all of it
- * when it has none), without those inside another. What the shared server must be able to write,
+ * when it has none), without those inside another. What the root's server must be able to write,
  * whatever folders appear below them later.
  */
 export function rootFolders(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): string[] {
@@ -601,7 +601,7 @@ export function rootFolders(config: MachineConfig, { home = os.homedir() }: { ho
 }
 
 /**
- * What the shared server needs of the disk, for whatever boxes it in (a sandbox wrapper, see
+ * What the root's server needs of the disk, for whatever boxes it in (a sandbox wrapper, see
  * `workpad paths`): `write`, the root's folders and its own state folder; `read`, the machine
  * config and workpad itself, and with an ssh remote `~/.ssh`, where the ssh it runs for the tunnel
  * finds its config, its keys and the hosts it knows.

@@ -60,7 +60,7 @@ export interface WorkpadServer {
   conversations(page?: string | null): Promise<{ statuses: PadStatus[]; chats: IndexChat[] }>
   /**
    * A list the API answers with (state.ts), as GET /api/wp/<what> gives it: `projects`, `pads`,
-   * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
+   * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The root's server asks
    * each project for its own and puts them together.
    */
   read(what: ApiList, query: Record<string, string>): Promise<unknown[]>
@@ -74,7 +74,7 @@ export interface WorkpadServer {
   /** a static site of some pages (`workpad build`); options over the config's `build` */
   build(options?: BuildConfig): Promise<BuildResult>
   /**
-   * Hold a listener that is not a connection to this server: the shared server's listen over a
+   * Hold a listener that is not a connection to this server: the root's server's listen over a
    * whole entry, which covers every page of each of its projects. Pages are told, as for any
    * listener. @returns what removes it
    */
@@ -96,7 +96,7 @@ export interface WorkpadServer {
   filter(): Promise<FileFilter>
   /** tell the open overviews (`/`) that what they list changed */
   touch(): void
-  /** tell the open pages that what waits in another project of the shared server changed */
+  /** tell the open pages that what waits in another project of the root's server changed */
   elsewhere(): void
   /** stop watching and end the live connections; the server answers nothing after */
   close(): void
@@ -104,15 +104,15 @@ export interface WorkpadServer {
 
 export { API_LISTS, type ApiList }
 
-/** How a server is mounted: on a port of its own (the default), or under a path of a shared server. */
+/** How a server is mounted: on a port of its own (the default), or under a path of a server of the root. */
 export interface ServerOptions {
   /** the path every URL it makes starts with, without a trailing slash: '' (its own port) or `/rg/develop` */
   base?: string
-  /** the entry of a shared server the project is in */
+  /** the entry of a server of the root the project is in */
   entry?: string
   /** how the project is known in its entry: `worktrees › cmux` (default: its name) */
   label?: string
-  /** what the project is called, over its folder's or config's name (the shared server's own: workpad) */
+  /** what the project is called, over its folder's or config's name (the root's server's own: workpad) */
   name?: string
   /** serve and watch the project's files, over the config's `files` */
   files?: boolean
@@ -120,9 +120,9 @@ export interface ServerOptions {
   filesDefault?: boolean | FilesConfig
   /** watch the project's files folder by folder, not recursively (default: by platform, WATCH_BY_FOLDER) */
   watchByFolder?: boolean
-  /** the overview at / lists these instead of the project's pages (the shared server's own project) */
+  /** the overview at / lists these instead of the project's pages (the root's server's own project) */
   overview?: () => Promise<Pick<PadsSource, 'projects' | 'remotes' | 'note'>>
-  /** a page of the project changed, or its log grew: the shared server's overview follows it */
+  /** a page of the project changed, or its log grew: the root's server's overview follows it */
   onChange?: () => void
   /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */
   origins?: () => readonly string[]

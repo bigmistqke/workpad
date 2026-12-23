@@ -68,7 +68,7 @@ its own.
 - **Light or dark follows the system**, not the pad's theme button: the
   frame can't see the pad.
 - **`@workpad/…` works in any `href` or `src`** and points at where the
-  pad loads it from (under a shared server's path, or beside a built
+  pad loads it from (under a server of the root's path, or beside a built
   site). `workpad check` names one that isn't there.
 - **The HTML is taken as written**, not as markdown: blank lines, `*`,
   `:` and indentation are yours. A fragment gets a doctype; a whole

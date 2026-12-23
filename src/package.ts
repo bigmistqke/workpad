@@ -43,7 +43,7 @@ export const FROM_SOURCE = fileURLToPath(import.meta.url).endsWith('.ts')
 /** A built-in plugin's public folder: its built browser modules and copied styles (build.ts). */
 export const builtinPublic = (name: string): string => packagePath('dist', 'plugins', name, 'public')
 
-/** This package's version, from its package.json: what a shared server records, and its takeover compares. */
+/** This package's version, from its package.json: what a server of the root records, and its takeover compares. */
 export const VERSION: string = JSON.parse(fs.readFileSync(path.join(PACKAGE_DIR, 'package.json'), 'utf8')).version
 
 /** Compare two versions, x.y.z with an optional -pre: < 0 when a is older, 0 when the same, > 0 when newer. */

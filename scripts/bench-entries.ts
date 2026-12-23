@@ -1,19 +1,19 @@
 /**
- * Measures what the shared server costs at rest with many projects; not part of the test suites.
+ * Measures what the root's server costs at rest with many projects; not part of the test suites.
  *
- * What the shared server costs at rest with many projects: not part of the test suites.
+ * What the root's server costs at rest with many projects: not part of the test suites.
  *
  *   node scripts/bench-entries.ts [--seconds 60] [--native] [--repos 12] [--jobs 72]
  *
  * Makes a throwaway machine shaped like a server that follows ~180 checkouts (worktrees of a dozen
  * repositories, and job folders), ~130 of them projects with a `.workpad/` of pages, page folders,
- * an archive, assets, a plugin's folder and a log. Starts the shared server in this process as
+ * an archive, assets, a plugin's folder and a log. Starts the root's server in this process as
  * `workpad serve --shared` does (startShared, from the build), opens the overview once (which loads every project,
  * as an open board does), then counts over the idle seconds: the file system calls made (folder
  * listings, stats; those made looking for projects apart), the file watches open, and the CPU time
  * the process used.
  *
- * The watches are counted as Linux makes them, where the shared server runs in a container: there
+ * The watches are counted as Linux makes them, where the root's server runs in a container: there
  * a recursive fs.watch is Node's own walk (internal/fs/recursive_watch), a watch on every folder
  * and every file below, and the server watches the projects' files folder by folder
  * (WORKPAD_WATCH=folders). So a recursive watch here goes through that walk too; `--native` keeps

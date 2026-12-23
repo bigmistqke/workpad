@@ -47,9 +47,9 @@ An `ssh` remote is another machine's server, reached over ssh:
 ```
 
 `host` is the machine as `ssh` takes it (a name of `~/.ssh/config`, or
-`user@host`), and the remote is its shared server; add `"path": "~/rg/develop"`
+`user@host`), and the remote is its root's server; add `"path": "~/rg/develop"`
 and it is that one project's own server there. `localPort` is where this machine
-serves it. The shared server keeps an ssh tunnel open from
+serves it. The root's server keeps an ssh tunnel open from
 `localhost:<localPort>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
 over ssh, and starts it again when it drops or the machine wakes. That server's
@@ -73,13 +73,16 @@ line prints the link (`workpad -C mini:~/rg/develop terminal <pad>`); open it
 with its address swapped for the tunnel's, `https://workpad.local/develop/_/auth?…`
 as `http://localhost:4779/develop/_/auth?…`.
 
-A project outside the root runs the same server as the shared one, with its
-folder as the whole root: `workpad serve` and `workpad show` start it on a port
-of its own, the project at `/` with no folder in its address. Every route the
-shared server has answers there too (`/api/wp/index`, `stream`, `listen`, the
-lists), so what reads one reads the other; its health says `"hub": true`, with
-the project's `dir` and `"base": ""`. It has no remotes, no overview of its own
-and no `/api/wp/shutdown`.
+A project outside the root is served by the same server, serving that one
+project: `workpad serve` and `workpad show` start it on a port of its own, the
+project at `/` with no folder in its address. Every route the root's server
+has answers there too (`/api/wp/index`, `stream`, `listen`, the lists, the
+remotes' relay, `/api/wp/shutdown` with the project's token), so what reads
+one reads the other; its health says `"hub": true`, with the project's `dir`
+and `"base": ""`. The project at `/` has `/` to itself: there is no overview
+of every project. Its remotes are those its config names
+([Configuration](configuration.md#remotes-another-machines-pads)); the root's
+server relays the machine config's and those of each project it serves.
 
 A `local` remote is the same for servers on this machine, without the tunnel:
 
@@ -92,7 +95,7 @@ A `local` remote is the same for servers on this machine, without the tunnel:
 `path` is a glob of folders (`~`, `*` and `**` as the includes have them).
 Each folder it matches that has a `.workpad/server.json` whose server answers
 is listed on the overview as `dev: <folder>`, whether it is a project's own
-server (`workpad serve`, `workpad show`) or a shared one, and its links open its pads at
+server (`workpad serve`, `workpad show`) or the root's, and its links open its pads at
 its own port, so they are that server's own, running that folder's code. A
 match whose server isn't running is left out, and appears when its server
 starts. There is no sign-in to ask for: what runs code asks for the token on
@@ -159,7 +162,7 @@ that server, as always.
   lists the other projects of the root too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
   `listen`, `append`, `events`, `status` act on their own project and find the
-  shared server. Events stay in each project's own `.workpad/events.ndjson`.
+  root's server. Events stay in each project's own `.workpad/events.ndjson`.
   A project outside every include runs its own server, as without the config.
 - **A listen without a pad covers the whole root.** `workpad listen`
   without `--pad` in a project of the root listens on every pad of each of
@@ -167,7 +170,7 @@ that server, as always.
   answer is from (`project`, its folder, and the pad's `url`). So an agent
   overseeing the others runs `workpad listen` once (it runs on) and hears
   everything, also what the others hear.
-- **Commands never start the shared server.** `show` without it says so; a
+- **Commands never start the root's server.** `show` without it says so; a
   `listen` waits for it to appear, and the answers in the log reach it either
   way; `status` and `docs` answer without it. A project outside every include
   still starts its own, with `show`.
@@ -194,21 +197,21 @@ that server, as always.
   server over: it asks it to exit and starts in its place. A command from a
   newer workpad uses an older server and says to restart it; an older one
   never replaces a newer one.
-- **In a container.** A shared server in a container (Docker, OrbStack),
+- **In a container.** A server of the root in a container (Docker, OrbStack),
   with every folder mounted at its own path, is reached from outside it.
   These fields of the config say how; each one left out keeps the default:
   - `"host": "0.0.0.0"` (or `$WORKPAD_HOST`): the address the servers
-    listen on, the shared one and a project's own. By default `127.0.0.1`:
+    listen on, the root's server and a project's own. By default `127.0.0.1`:
     this machine alone.
   - `"origins": ["https://workpad.local"]`: the other addresses the
-    servers are reached at, the shared one and a project's own. A server
+    servers are reached at, the root's server and a project's own. A server
     answers that name, and a pad there may follow its changes and use the
     project's token (the terminal). By default only the names below.
     Reached over https (an `https://` origin, or a proxy that says so),
     the token's cookie is `Secure`: the browser never sends it over plain
     http.
   - `"url": "https://workpad.local"` (or `$WORKPAD_URL`): where the
-    shared server is reached, when not at `http://localhost:<port>`: a
+    root's server is reached, when not at `http://localhost:<port>`: a
     scheme, a host and a port, no path. The server records it in its
     `server.json`, and the commands reach it there and print it (`show`,
     `url --full`). `$WORKPAD_URL` does the same for a project's own server
@@ -218,7 +221,7 @@ that server, as always.
     }` leaves out what nothing needs to show. A pad's own folder is watched
     besides, once it is opened, so a pad in a folder made and written into
     at once (which a container's mount may say nothing of) still goes live.
-- **Only the names it is known by.** A server, the shared one and a
+- **Only the names it is known by.** A server, the root's server and a
   project's own, answers only at `localhost`, `127.0.0.1`, `[::1]`, the
   address it was reached at (its IP, when it listens on the network), and
   the names in the machine config's `origins` and `url` (or

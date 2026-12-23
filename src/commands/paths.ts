@@ -1,4 +1,4 @@
-/** The `workpad paths` command: prints the folders the shared server needs. */
+/** The `workpad paths` command: prints the folders the root's server needs. */
 import fs from 'node:fs'
 import { read } from '../events.ts'
 import { PACKAGE_DIR } from '../package.ts'
@@ -8,7 +8,7 @@ import type { Ctx } from './context.ts'
 export default async function (c: Ctx): Promise<number | void> {
   const { opts } = c
 
-  // what the shared server needs of the disk, from the machine config: for whatever boxes it in
+  // what the root's server needs of the disk, from the machine config: for whatever boxes it in
   // (a sandbox wrapper: `safehouse --add-dirs="$(workpad paths --write)" …`)
   const config = readMachineConfig()
   if (!config) throw new Error(`no machine config: ${machineDir()}/config.json`)

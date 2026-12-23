@@ -1,4 +1,4 @@
-// The API onto workpad's state: each endpoint of a project's server and of the shared server, and
+// The API onto workpad's state: each endpoint of a project's server and of the root's server, and
 // the client library (`@bigmistqke/workpad/api`) on them, in-process: throwaway projects, their
 // servers on free ports, and the client connected by URL.
 import { after, test } from 'node:test'
@@ -393,7 +393,7 @@ test('the client: connect to a project folder with no server says so', async () 
   }
 })
 
-// ---- the shared server: every project at once ----------------------------------------------------
+// ---- the root's server: every project at once ----------------------------------------------------
 
 const a = makeProject('x/a', { plan: PLAN })
 const b = makeProject('x/b', { other: '# Other\n\n:::form{name=ok}\n**OK?**\n:button[Yes]\n:::\n' })
@@ -406,7 +406,7 @@ const hubBase = await listen(
   () => hub.close(),
 )
 
-test('the shared server: the lists across projects, each with its project; writes go to a project', async () => {
+test("the root's server: the lists across projects, each with its project; writes go to a project", async () => {
   const projects = (await (await fetch(`${hubBase}/api/wp/projects`)).json()) as {
     base: string
     dir: string
@@ -440,7 +440,7 @@ test('the shared server: the lists across projects, each with its project; write
   const statuses = await wp.status()
   assert.deepEqual(statuses.map(s => s.project).toSorted(), [baseOf(a), baseOf(b)].toSorted())
 
-  // connected to one project under the shared server, by its address
+  // connected to one project under the root's server, by its address
   const one = await connect(`${hubBase}${baseOf(a)}`)
   assert.equal(await one.url(), `${hubBase}${baseOf(a)}`)
   assert.deepEqual(
@@ -450,7 +450,7 @@ test('the shared server: the lists across projects, each with its project; write
   await one.release('plan#merge').catch(() => {})
 })
 
-test('the shared server: one stream of every project, each event with its project', async () => {
+test("the root's server: one stream of every project, each event with its project", async () => {
   const wp = await connect(hubBase)
   const got: LiveEvent[] = []
   const stop = new AbortController()

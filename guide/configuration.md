@@ -26,8 +26,35 @@ export default defineConfig({
     coordinator: { hears: '*' },
     worker: { hears: ['jobs/{job}/', 'own'] },
   },
+  remotes: {                     // other machines' servers whose pads its agents reach (see Remotes)
+    mini: { type: 'ssh', host: 'user@mini.local', localPort: 4781 },
+  },
 })
 ```
+
+## Remotes: another machine's pads
+
+`remotes` names other machines' servers, in the shape the machine config's
+`remotes` has them ([Many projects, one server](projects.md)): an `ssh`
+remote is `{ type: 'ssh', host, localPort, path? }`. The server that serves
+the project keeps an ssh tunnel to it open at `localhost:<localPort>` and
+relays its pads to the project's agents, each named by the remote, a colon
+and its path there: `mini:rg/develop/workpad-dev` is pad `workpad-dev` of
+the project the mini serves at `/rg/develop`.
+
+```sh
+workpad listen --wait --pad mini:rg/develop/workpad-dev     # what waits there for you, else the first to come
+workpad append --pad mini:rg/develop/workpad-dev --type chat:message --data '{"chat":"pad"}' --text-file -
+workpad handled <id> --pad mini:rg/develop/workpad-dev
+```
+
+The first listen brings the reader's answers not handled, not the old talk
+between agents; each is marked received there, as a local listen marks it.
+A remote no config names, or one running a workpad older than 0.31.0, ends
+the command saying so. `workpad status` says when you follow a remote's pad
+and nothing listens on it. A server of the machine's root relays the
+remotes of its machine config and of each project it serves; a name two
+configs give is the first's.
 
 ## Roles: who hears what
 

@@ -110,7 +110,7 @@ test('iframe: a fragment gets a doctype and its charset, and nothing else; a who
 
 test("iframe: @workpad/ in an href or src points at workpad's file, the project's base included", async () => {
   const body = `<link rel="stylesheet" href="@workpad/theme.css">\n<link rel=stylesheet href='@workpad/base.css?v=1'>\n<img alt="x" src=@workpad/theme.css>`
-  // under a shared server's base, as render.ts hands it on
+  // under a server of the root's base, as render.ts hands it on
   const { html, problems } = await render(`:::iframe\n${body}\n:::\n`, name =>
     ['theme.css', 'base.css'].includes(name) ? `/rg/develop/_/${name}` : null,
   )

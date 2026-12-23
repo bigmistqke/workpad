@@ -203,7 +203,7 @@ export function subscribe(proj: Project, page: string, agent: string | null, dat
   if (!already) appendEvent(proj.eventsFile, { pad: page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
-/** Where an answer on an unfollowed page is, under the shared server: its project's folder, and its page's address. */
+/** Where an answer on an unfollowed page is, under the root's server: its project's folder, and its page's address. */
 export interface From {
   project: string
   url: string

@@ -8,7 +8,7 @@
  * (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.
  *
  * Everything a project's server answers carries `project`: the path the project is served under,
- * '' for a server of its own, `/rg/develop` under the shared server. That is how the shared server's
+ * '' for a server of its own, `/rg/develop` under the root's server. That is how the root's server's
  * answers across projects say whose each is, and where to send what is asked of it next.
  */
 import type { FormState, Listener, PadStatus, WpEvent } from './define.ts'
@@ -24,7 +24,7 @@ export { kindOf, type EventKind }
 
 /** A project a server serves (GET /api/wp/projects). */
 export interface ProjectInfo {
-  /** where it is served, the path its URLs start with: '' for a server of its own, `/rg/develop` under the shared one */
+  /** where it is served, the path its URLs start with: '' for a server of its own, `/rg/develop` under the root's server */
   base: string
   /** what it is called (its config's name, else its folder's) */
   name: string
@@ -32,7 +32,7 @@ export interface ProjectInfo {
   label: string
   /** its folder */
   dir: string
-  /** which of the shared server's it is of (IndexProject.server); null for a server of its own */
+  /** which of the root's server's it is of (IndexProject.server); null for a server of its own */
   server: string | null
 }
 

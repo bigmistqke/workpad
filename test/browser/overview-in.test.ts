@@ -1,7 +1,7 @@
 // The overview narrowed to a path (`?in=`): the board shows only what is in the projects at that path
 // or under it, by whole names (a root's project is its folder's name: `x` is not `xy`), as an `in:`
 // token in the search, together with the labels picked; its ×, and Backspace in the empty field, take
-// it off, and the address with it. `in:<path>` typed and Enter makes it. A shared server in-process
+// it off, and the address with it. `in:<path>` typed and Enter makes it. A server of the root in-process
 // (src/hub.ts) over a throwaway machine folder.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

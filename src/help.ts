@@ -115,7 +115,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<pad|file> [<anchor>] [--dock <window>]',
     summary: "start this project's server if needed, print the pad's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the pad there; one the pad doesn't have exits 1. With `--dock task:<id>` or `--dock chat:<name>`, the URL opens the pad with that task list's or chat's window docked (`?dock=…`). Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the pad, as one that made it with `workpad new` does: it says so on standard error (`you follow <pad>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
+      "Any file of the project renders too (README.md). Under a server of the root that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the pad there; one the pad doesn't have exits 1. With `--dock task:<id>` or `--dock chat:<name>`, the URL opens the pad with that task list's or chat's window docked (`?dock=…`). Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the pad, as one that made it with `workpad new` does: it says so on standard error (`you follow <pad>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
   },
   url: {
     usage: '<pad|file> [<anchor>] [--dock <window>] [--full]',
@@ -398,11 +398,16 @@ confirmed follows nothing. A pad drops out while someone follows it, and joins w
 follower goes, as do new pads. What it hands out counts as received by you. With --channel your
 confirmed channel takes these pads on (none becomes yours) and it exits.
 
-A pad of an ssh remote of the machine config is named by the remote, a colon and its path on that
-server: \`--channel --pad mini:rg/develop/workpad-dev\` (pad workpad-dev of the project the mini
-serves at /rg/develop, \`mini: develop\` on the overview). The shared server relays what comes there
-from then on to your channel, the pad named so; reply there with append, handled and thread, each
-with that --pad. Only with --channel, in a project the shared server serves.`,
+A pad of an ssh remote is named by the remote, a colon and its path on that server: \`--pad
+mini:rg/develop/workpad-dev\` (pad workpad-dev of the project the mini serves at /rg/develop, \`mini:
+develop\` on the overview). The remotes are those the project's config names (\`remotes\`), or for a
+project of the machine's root its config's; the server that serves the project relays them. The pad
+becomes yours, as one of the project would: first what waits there for you (the reader's answers
+not handled; of other agents' messages only those after you first followed it), then what comes,
+each received there by you; with --channel your channel takes it on instead. A remote no config
+names, or one too old for the relay, ends the listen saying so; one being reached is waited for.
+\`workpad status\` says when you follow a remote's pad and nothing listens on it. Reply there with
+append, handled and thread, each with that --pad.`,
   },
   append: {
     usage: '--pad <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]',
@@ -430,21 +435,21 @@ A chat message or a comment's reply is checked as \`workpad new\` checks a pad, 
 show: one with problems (a diagram that doesn't parse, a link to a place that isn't there) prints
 them and appends nothing (exit 1). Without a server running, one is started to render it.
 On a remote's pad (\`--pad mini:rg/develop/workpad-dev\`, see listen) it is appended there, as you,
-through the shared server; not with --settles.`,
+through the server that serves the project; not with --settles.`,
   },
   handled: {
     usage: '<event id> [<event id>…] [--pad <remote pad>]',
     summary:
       'you are done with these answers: handled, so no listen hands them out again and nothing reminds you of them',
     details:
-      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), and it is handled there, through the shared server.",
+      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), and it is handled there, through the server that serves the project.",
   },
   thread: {
     usage: '<event id> [--pad <remote pad>]',
     summary:
       'an answer or chat message with its question: the form as written, the chosen options marked, its answers and its chat',
     details:
-      "For acting on an answer you were handed (a listen, the channel) without piecing the question together from the pad and the log. Reads the pad and the log: no server needed. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), read there through the shared server.",
+      "For acting on an answer you were handed (a listen, the channel) without piecing the question together from the pad and the log. Reads the pad and the log: no server needed. An answer on a remote's pad: --pad names it (`--pad mini:rg/develop/workpad-dev`, see listen), read there through the server that serves the project.",
   },
   status: {
     usage: '[--pad <p>]',
@@ -454,7 +459,7 @@ through the shared server; not with --settles.`,
   serve: {
     usage: '',
     summary:
-      "run this project's server in the foreground; outside a project or for a project of the machine's root, the shared server",
+      "run this project's server in the foreground; outside a project or for a project of the machine's root, the root's server",
   },
   migrate: {
     usage: '[--diff] [--write | --undo] [--root]',
@@ -482,7 +487,7 @@ Without --write, nothing is written: per step, what it would change, counted.
   skill: { usage: '[dir]', summary: 'print where the agent skill is, or link it into a skills folder' },
   paths: {
     usage: '[--write|--read]',
-    summary: 'the folders the shared server needs, for a sandbox wrapper to grant',
+    summary: "the folders the root's server needs, for a sandbox wrapper to grant",
     details: `  --write              the root's folders and the server's state
   --read               the machine config and workpad itself`,
   },

@@ -979,7 +979,7 @@ main:has(~ .wp-frame-gone:not([hidden])) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* under a shared server, the other projects' pages, under each project's name */
+/* under a server of the root, the other projects' pages, under each project's name */
 .wp-elsewhere-group {
   padding: var(--space-sm) var(--space-lg) var(--space-xs);
   overflow: hidden;
@@ -1732,7 +1732,7 @@ form[data-wp-changing] .wp-form-decided-quote {
 .wp-documents .wp-board-meta code {
   font-size: 0.95em;
 }
-/* the shared server's overview (/, src/pages/board.ts): columns side by side, scrolled sideways,
+/* the root's server's overview (/, src/pages/board.ts): columns side by side, scrolled sideways,
    the page as wide as the window. A column per state or per project, the switch shows one
    (client/page/board.ts, on <html>); projects without pages fold into a last column. No heading:
    the top bar names it, and its switch and columns start right under that bar. */
@@ -2704,7 +2704,7 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
   font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-/* a project's files in its column (the shared server's overview): rows like its pages above them,
+/* a project's files in its column (the root's server's overview): rows like its pages above them,
    the fold and its folders a quiet row each, none of a details' band or indent */
 .wp-folded-documents,
 .wp-folded-documents .wp-folder {

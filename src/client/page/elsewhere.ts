@@ -40,7 +40,7 @@ function open(yes: boolean) {
 
 let current = ''
 
-/** A page with something waiting, in a group of the menu (its project, under a shared server). */
+/** A page with something waiting, in a group of the menu (its project, under a server of the root). */
 interface Waiting {
   /** the page's address, without a hash */
   href: string
@@ -74,7 +74,7 @@ async function here(): Promise<Waiting[]> {
 }
 
 /**
- * Under a shared server (see Entries in DESIGN.md): the other projects of this one's entry, by
+ * Under a server of the root (see Entries in DESIGN.md): the other projects of this one's entry, by
  * project, as the server's index has them; empty on a server of its own, or when it can't say.
  */
 async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
@@ -197,7 +197,7 @@ export function trackElsewhere(root: HTMLElement, handle: PadHandle, core: Api) 
   core.listeners.on(reload)
   handle.onChange(reload)
   load()
-  // another project's pages, log or listeners changed: the shared server says so on the live
+  // another project's pages, log or listeners changed: the root's server says so on the live
   // channel (and the channel opening again may have missed some)
   if (base) document.addEventListener('wp-elsewhere', reload)
 }

@@ -71,7 +71,7 @@ test(
     )
     assert.deepEqual(columns.slice(0, 4), ['Waiting for you', 'Active', 'Quiet', 'Chats'])
     await becomes(async () => /just now|s ago/.test((await page.textContent('.wp-convo .wp-convo-side time'))!), true)
-    // a long project label (the shared server's overview) in a narrow column: the label gives way, the
+    // a long project label (the root's server's overview) in a narrow column: the label gives way, the
     // title keeps a few words' room and the pill stays inside the row
     await page.setViewportSize({ width: 700, height: 800 })
     const fit = await page.evaluate(() => {

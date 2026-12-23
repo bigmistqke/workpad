@@ -40,7 +40,7 @@ export async function nameFound(origin: string): Promise<boolean> {
 }
 
 /**
- * What to say about `who` (the server, the shared server) at `origin` when its health check got no
+ * What to say about `who` (the server, the root's server) at `origin` when its health check got no
  * answer because its name is still being looked up; null when it isn't. Such a server may well run:
  * it is not said to be not running.
  */

@@ -9,9 +9,9 @@ changes, change it here in the same commit.
 - **Project:** a folder with `.workpad/` in it: its pads, its events log, its token. `workpad init`
   makes one.
 - **Config:** a workpad config, wherever it lives. `~/.config/workpad/config.json` (or under
-  `$XDG_CONFIG_HOME` or `$WORKPAD_HOME`) is one per machine and holds a shared server's port, its
-  root and its remotes. A project's `.workpad/config.ts` holds what that project does differently
-  from the defaults: its plugins, roles and `files`. A project needs none.
+  `$XDG_CONFIG_HOME` or `$WORKPAD_HOME`) is one per machine and holds the port of the server of its
+  root, the root and its remotes. A project's `.workpad/config.ts` holds what that project does
+  differently from the defaults: its plugins, roles, `files` and remotes. A project needs none.
 - **Token:** `.workpad/token`, the project's secret. A write over HTTP, and a plugin route that
   doesn't say `auth: false`, needs it, sent as the `x-workpad-token` header or as the cookie a sign-in
   sets.
@@ -31,13 +31,14 @@ changes, change it here in the same commit.
 - **Block:** any piece of a pad's syntax that a plugin draws: a form, a chat, a `::task`, a
   `:badge`, a code fence. A named block, or a heading's section, has an **anchor** (`#form:<name>`,
   `#chat:<name>`), by which commands (`get`, `set`, `remove`, `move`) find it.
-- **Server:** the process that serves a project's pads to the browser and its events to agents.
-  Each project runs its own (`workpad serve`).
-- **Shared server:** one server for several projects, set up in a machine config. Not used on this
-  machine.
-- **Root:** the folders a config in `~/.config/workpad/` names, whose projects a shared server
+- **Server:** the process that serves projects' pads to the browser and their events to agents. One
+  kind: it serves one project (`workpad serve` in it), or every project of the machine's root (the
+  **root's server**). Say "the server", and how many projects it serves only where that matters;
+  never "shared server".
+- **Root:** the folders a config in `~/.config/workpad/` names, whose projects the root's server
   serves. Nothing else is called root.
-- **Remote:** another machine's server, reached over ssh. Only a shared server shows remotes.
+- **Remote:** another machine's server, reached over ssh, named in the machine config or a project's
+  config (`remotes`). The server that serves a project relays its remotes' pads.
 - **Overview:** the pad at the server's address, with a row for each pad.
 
 ## The reader and their answers

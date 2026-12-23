@@ -1,7 +1,7 @@
 /**
- * Shows another server's board on the shared server's overview: an ssh remote's through its tunnel, a local one's at its own port.
+ * Shows another server's board on the root's server's overview: an ssh remote's through its tunnel, a local one's at its own port.
  *
- * Another machine's board on the shared server's overview: an ssh remote (see entries.ts) kept
+ * Another machine's board on the root's server's overview: an ssh remote (see entries.ts) kept
  * reachable by its tunnel (tunnel.ts), and its projects as that board's own server lists them, its
  * `/api/wp/index` asked through the tunnel, again whenever its `/api/wp/stream` says something
  * happened, and every 30 s for what no event tells (a page written, a project come). Its projects

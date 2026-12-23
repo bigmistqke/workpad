@@ -60,7 +60,7 @@ interface Content {
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 
-// before the stylesheets, so the page never flashes the wrong theme, nor the shared server's
+// before the stylesheets, so the page never flashes the wrong theme, nor the root's server's
 // overview the wrong columns (client/page/board.ts). A plain string, not part of an
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
@@ -130,7 +130,7 @@ function headingText(source: string): string | null {
 
 function crumbs(id: string, name: string, base: string, entry?: RenderContext['server']) {
   const parts = id ? id.split('/') : []
-  // under a shared server, the overview of every project comes first, by its own name
+  // under a server of the root, the overview of every project comes first, by its own name
   const above = entry ? html`<a href="/">workpad</a> / ` : ''
   return html`${above}<a href="${base}/">${name}</a
     >${parts.map((p, i) => html` / <a href="${base}/${parts.slice(0, i + 1).join('/')}">${p}</a>`)}`
@@ -272,8 +272,8 @@ const run = promisify(execFile)
 
 /**
  * The files fold of a project without pages, listed when the reader opens it (GET /api/wp/files on the
- * shared server): documentsIn's list, but off the event loop. A checkout holds thousands of
- * markdown files, and listing them on each render froze the shared server for many seconds.
+ * root's server): documentsIn's list, but off the event loop. A checkout holds thousands of
+ * markdown files, and listing them on each render froze the root's server for many seconds.
  * `filter`: which of its files the project serves (its config's include and exclude).
  */
 export async function filesFold(
@@ -348,7 +348,7 @@ function documentList(ctx: RenderContext) {
 
 /**
  * A project's documents by the folder they are in, each folder a fold with how many it holds, the
- * top folder's own documents first: the shared server's overview, where a repository's many
+ * top folder's own documents first: the root's server's overview, where a repository's many
  * documents would otherwise be one long list. A folder holding only one folder is shown as one
  * (`docs/adr/`), so the tree is no deeper than what tells folders apart.
  */
@@ -418,7 +418,7 @@ function documentFolders(docs: Doc[], dir: string, base: string, urlFor: (abs: s
 
 /**
  * A project's documents, as its overview lists them: from its folder, linked where it serves them.
- * `folded`: in a fold that says how many (the shared server's overview, where each project has them).
+ * `folded`: in a fold that says how many (the root's server's overview, where each project has them).
  */
 function documentsOf(
   dir: string,
@@ -684,7 +684,7 @@ function emptyColumn(projects: BoardProject[]) {
  * (what waits for you, what changed lately, the rest), a column per project, or a column per label
  * (the reader's own kanban: a label is a word, with no meaning to the core); the reader switches
  * between them (board.ts in the page), all are here. Projects without pages are folded at the end
- * of each. The shared server's has every project; a project's own server's has that one, whose
+ * of each. The root's server's has every project; a project's own server's has that one, whose
  * cards don't repeat its name. With labels in use, Labels ▾ picks the labels whose pages it shows;
  * with a remote listed, Servers ▾ picks the servers (the root, each remote) whose projects it shows.
  */
@@ -1093,7 +1093,7 @@ export function createRender(
         // stands for, and a flag on that page's name would take the name from `workpad new`
         return markdown(page.body, page.id, page.file, ctx, page.file !== '')
       case 'pads': {
-        // the overview as a board: the shared server's of every project, a project's own of its pages;
+        // the overview as a board: the root's server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
         const footer = html`<div class="wp-meta">${parts(
           [

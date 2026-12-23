@@ -1,5 +1,5 @@
 // The overview's context menu on a page's card: Archive or Delete… open a dialog that confirms
-// that one, listing what still waits on the page, and archives it or deletes it for good. A shared server in-process (src/hub.ts)
+// that one, listing what still waits on the page, and archives it or deletes it for good. A server of the root in-process (src/hub.ts)
 // over a throwaway machine folder with one project.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

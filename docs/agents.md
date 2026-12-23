@@ -76,7 +76,7 @@ pad nobody follows reaches nobody. Take it on yourself (`workpad listen
 `workpad listen --unfollowed` is for a coordinator, so no pad swallows
 an answer: it takes only the pads no live session follows (its
 session gone, parked, or with a channel never confirmed), across the
-shared server's projects, and hands out the user's answers there that no
+root's server's projects, and hands out the user's answers there that no
 other agent received. A pad drops out while its own session listens again
 and joins when it goes; new pads join. What you get counts as received;
 act on it in its project, or hand it on. It takes `--wait` (re-run it after

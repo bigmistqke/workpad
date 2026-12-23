@@ -337,7 +337,7 @@ export const remoteLine = (e: WpEvent) =>
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
- * as answerLine, and under the shared server, the project it is in, where its commands run.
+ * as answerLine, and under the root's server, the project it is in, where its commands run.
  */
 export const unfollowedLine = (
   e: WpEvent,

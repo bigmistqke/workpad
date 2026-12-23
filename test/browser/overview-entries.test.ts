@@ -4,7 +4,7 @@
 // choice is the address's `?servers=` and kept in the browser for the next visit, an address that
 // names servers winning. Another machine's card has `mini:`, in its remote's colour,
 // before its project, and `in:mini:<path>` narrows to that machine's path, never a local one. A
-// shared server in-process over a throwaway machine folder: two of the root's folders and an ssh remote
+// root's server in-process over a throwaway machine folder: two of the root's folders and an ssh remote
 // through a stand-in ssh (test/ssh-stand-in.ts) to a stand-in for the other machine's server.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

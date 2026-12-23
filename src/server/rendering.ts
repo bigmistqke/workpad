@@ -23,7 +23,7 @@ import type { FileFilter } from '../files.ts'
 import type { ServerContext } from './context.ts'
 
 export interface RenderingDeps {
-  /** the entry of a shared server the project is in, and how the project is known in it */
+  /** the entry of a server of the root the project is in, and how the project is known in it */
   entry?: string
   label?: string
   /** whether it serves its files, and which (watching.ts) */

@@ -60,7 +60,7 @@ reader opens it from its row; opening an ended one there is seeing it, as its
 own card's ✕ is, so it leaves. With one left, it has its own card again.
 
 `workpad status` lists the running ones, and the
-shared server's overview shows each pad's on its card: a click on that
+root's server's overview shows each pad's on its card: a click on that
 line opens the pad with its window docked
 (`<pad>?dock=task:<id>`). From three on, the card says them together, as
 the shared card does: one line with a bar of all their steps across the

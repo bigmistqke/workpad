@@ -336,7 +336,7 @@ test("the root's folders: each include up to its wildcard, none inside another",
   )
 })
 
-test('what the shared server reads: ~/.ssh too once a remote is an ssh one, for the tunnel', () => {
+test("what the root's server reads: ~/.ssh too once a remote is an ssh one, for the tunnel", () => {
   const env = { WORKPAD_HOME: path.join(home, 'machine'), WORKPAD_STATE: path.join(home, 'state') }
   const local = serverPaths({ root: { include: ['~/w'] } }, { home, packageDir: '/pkg', env })
   assert.equal(local.read.includes(path.join(home, '.ssh')), false)
@@ -394,7 +394,7 @@ test('origins: a list of origins, kept as a browser sends them', () => {
   }
 })
 
-test("url: where the shared server is reached, from $WORKPAD_URL, else the config's url, else at localhost", () => {
+test("url: where the root's server is reached, from $WORKPAD_URL, else the config's url, else at localhost", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-machine-'))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const write = (url: unknown) => fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ url }))

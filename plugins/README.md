@@ -324,7 +324,7 @@ notes), `chat(name, { source })` for a chat headless, to draw one of its
 own (below), the `theme`, and `url(path)`: the address of one of the
 project's server routes as this pad requests it (`api.url('/api/votes/count')`).
 Ask for the plugin's routes through it rather than writing `/api/…`: under a
-shared server a project is served below a path (`/rg/develop`). Every value
+root's server a project is served below a path (`/rg/develop`). Every value
 that changes is called for what it
 is now and has `.on(fn)` for each change: `api.events()`,
 `api.events.on(draw)`, `pad.frontmatter.on(…)`. Files beside a browser module that are browser

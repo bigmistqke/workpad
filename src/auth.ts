@@ -165,7 +165,7 @@ export function createAuth(wp: string, base = '', origins: () => readonly string
     }
     const to = typeof q.to === 'string' && q.to.startsWith('/') && !q.to.startsWith('//') ? q.to : '/'
     res.writeHead(302, {
-      // under a shared server, each project's token is sent only to its own path; Secure over https
+      // under a server of the root, each project's token is sent only to its own path; Secure over https
       'set-cookie': `${COOKIE}=${token}; Path=${base || '/'}; HttpOnly; SameSite=Lax; Max-Age=31536000${overHttps(req) ? '; Secure' : ''}`,
       location: base + to,
     })

@@ -5,7 +5,7 @@
  * channel) holds a connection to /api/wp/listen for as long as it runs: that connection is the
  * listener, gone when it is. Any number listen on a page, and each hears every answer there: who
  * they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
- * registry; the shared server adds a `listen` without a page in one of an entry's projects to the
+ * registry; the root's server adds a `listen` without a page in one of an entry's projects to the
  * registry of each project of the entry.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -58,11 +58,11 @@ export function createRegistry(): Registry {
   }
 }
 
-/** A project a `listen` over a whole entry covers (the shared server names them). */
+/** A project a `listen` over a whole entry covers (the root's server names them). */
 export interface Followed {
   /** the project's folder */
   dir: string
-  /** where the server serves it: `/rg/develop` under the shared one */
+  /** where the server serves it: `/rg/develop` under the root's server */
   base: string
 }
 
@@ -153,7 +153,7 @@ export function heldStream(
 }
 
 /**
- * Hold a listen of the shared server's (/api/wp/listen?server, ?unfollowed) open as an event
+ * Hold a listen of the root's server's (/api/wp/listen?server, ?unfollowed) open as an event
  * stream (with a ping, so nothing between closes it as idle). `send` writes an event on it; `onEnd`
  * runs once, when the agent goes or `end` is called.
  */

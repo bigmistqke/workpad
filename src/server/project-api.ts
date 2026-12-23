@@ -52,7 +52,7 @@ import type { createRendering } from './rendering.ts'
 const APPENDED_KEPT = 1000
 
 export interface ProjectApiDeps {
-  /** the entry of a shared server the project is in, and how the project is known in it */
+  /** the entry of a server of the root the project is in, and how the project is known in it */
   entry?: string
   label?: string
   /** pages rendered, their questions and status (rendering.ts) */
@@ -311,7 +311,7 @@ export function createProjectApi({ project, base, projectName, config }: ServerC
    * POST /api/wp/append: { pad, type, data, agent, session? } → the event as appended, as `workpad
    * append` writes it: the agent's (`from: cli`, by `agent`), so it reads as the agent's on the page
    * and a wait of the agent's leaves it out. For an agent whose commands don't run on this machine
-   * (another machine's shared server relaying its reply, remote-relay.ts). Only on a page that exists.
+   * (another machine's root's server relaying its reply, remote-relay.ts). Only on a page that exists.
    */
   async function agentAppend(body: Record<string, unknown>, by: string | null) {
     const { pad: page, type, session } = body

@@ -34,7 +34,7 @@ beforeEach(() => {
   delete process.env.WORKPAD_TIMERS
 })
 
-/** A shared server's health on a port of its own, every request on a new connection. */
+/** A server of the root's health on a port of its own, every request on a new connection. */
 async function server(): Promise<{ port: number; requests: () => number; close(): Promise<void> }> {
   let requests = 0
   const s = http.createServer((req, res) => {
@@ -137,8 +137,8 @@ test('a lookup longer than its wait is said as such, not as a server not running
   const origin = `http://slow.test:${s.port}`
   assert.equal(await recordedServer(path.dirname(record(origin))), null)
   assert.match(
-    slowLookup(origin, 'the shared server') ?? '',
-    new RegExp(`^the shared server at ${origin} didn't answer within 0\\.1s: looking up its name slow\\.test has taken 0\\.\\ds and goes on`),
+    slowLookup(origin, "the root's server") ?? '',
+    new RegExp(`^the root's server at ${origin} didn't answer within 0\\.1s: looking up its name slow\\.test has taken 0\\.\\ds and goes on`),
   )
   // once it is looked up, it answers, and nothing more is said
   await serverName('slow.test')

@@ -2,7 +2,7 @@
 // popover), the sandbox keeps it from the page (its document, its cookies), also opened on its own,
 // its scripts run under the page's policy, it looks like the page when it links
 // @workpad/theme.css (and is a blank document when it doesn't), on a server of its own and under a
-// shared server's base, and editing it updates the frame. With WORKPAD_SHOTS set, screenshots of it,
+// root's server's base, and editing it updates the frame. With WORKPAD_SHOTS set, screenshots of it,
 // light and dark, go in that folder.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -146,7 +146,7 @@ test(
 )
 
 test(
-  "iframe sketch: under a shared server, @workpad/theme.css is under the project's base",
+  "iframe sketch: under a server of the root, @workpad/theme.css is under the project's base",
   { timeout: 60000 },
   async t => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-sketch-')))

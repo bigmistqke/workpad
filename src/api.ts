@@ -215,7 +215,7 @@ async function locate(options: ConnectOptions): Promise<Target> {
   return { origin: server.origin, base: null }
 }
 
-/** What a server at `url` is: the shared one (all its projects), or a project's, at its path. */
+/** What a server at `url` is: the root's server (all its projects), or a project's, at its path. */
 export async function probe(url: string): Promise<Target> {
   const clean = url.replace(/\/+$/, '')
   let health: { hub?: boolean; base?: string }
@@ -294,7 +294,7 @@ export function client(
   /** A project's own route. */
   const at_ = async (p: ProjectInfo, route: string) => `${(await where()).origin}${p.base}${route}`
 
-  /** A list: of the project named or connected to, else of every project (the shared server puts them together). */
+  /** A list: of the project named or connected to, else of every project (the root's server puts them together). */
   async function list<T>(what: string, q: Record<string, unknown>, project?: string): Promise<T[]> {
     const p = await projectOf(project)
     const t = await where()

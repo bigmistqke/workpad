@@ -229,7 +229,7 @@ export default async function (c: Ctx): Promise<number | void> {
   /**
    * `workpad listen --unfollowed`: the reader's answers on the pages no one follows, one line each, as
    * they come; with --wait all there are, or with none the first to come, and it stops. Under the
-   * shared server each line says where it is (`project`, `url`).
+   * root's server each line says where it is (`project`, `url`).
    */
   async function unfollowedListen(proj: Project, type: string | null, agent: string | null) {
     if (opts.timeout && opts.wait)

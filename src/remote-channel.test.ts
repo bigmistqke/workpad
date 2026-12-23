@@ -1,7 +1,7 @@
-// An ssh remote's pages on a session's channel, relayed by the shared server (src/remote-relay.ts):
+// An ssh remote's pages on a session's channel, relayed by the root's server (src/remote-relay.ts):
 // a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the tunnels; `mini` is a real shared
 // server of this workpad, in this process, for another machine folder; `old` stands for a workpad
-// older than the relay takes (OLDEST_REMOTE), a one-project server with no token. The laptop's shared server
+// older than the relay takes (OLDEST_REMOTE), a one-project server with no token. The laptop's root's server
 // runs in this process too, recorded where the commands find it; the commands and the Claude
 // channel run as processes.
 import { after, test } from 'node:test'
@@ -70,7 +70,7 @@ const logOf = (dir: string): WpEvent[] =>
     .filter(Boolean)
     .map(l => JSON.parse(l))
 
-// ---- the mini: a shared server of this workpad, its project `develop` at /develop ----
+// ---- the mini: a server of the root of this workpad, its project `develop` at /develop ----
 const miniDir = project(path.join(root, 'mini', 'develop'), {
   'workpad-dev': '# Workpad development\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n::chat{name=talk}\n',
 })
@@ -139,7 +139,7 @@ const oldPort = await listenOn(
 )
 fs.writeFileSync(path.join(oldDir, '.workpad', 'server.json'), JSON.stringify({ port: oldPort, pid: 1 }))
 
-// ---- the laptop: its shared server, with both as ssh remotes, and a project of its root ----
+// ---- the laptop: its root's server, with both as ssh remotes, and a project of its root ----
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
 const here = project(path.join(root, 'laptop', 'here'), { notes: '# Notes\n' }, CONFIG)
 const machine = path.join(root, 'machine')

@@ -1,4 +1,4 @@
-// A hidden overview tab renders again only once it is shown: the shared server's overview costs
+// A hidden overview tab renders again only once it is shown: the root's server's overview costs
 // seconds to render with many projects, and a tab nobody looks at needn't ask for it at each change.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

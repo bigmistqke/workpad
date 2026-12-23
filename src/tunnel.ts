@@ -1,17 +1,17 @@
 /**
- * Keeps an ssh tunnel to another machine's workpad server for the shared server's overview.
+ * Keeps an ssh tunnel to another machine's workpad server for the root's server's overview.
  *
- * An ssh remote's tunnel (see entries.ts): the shared server keeps `localhost:<port>` forwarded to
+ * An ssh remote's tunnel (see entries.ts): the root's server keeps `localhost:<port>` forwarded to
  * another machine's workpad server, so the browser opens that board's pages there and the overview
  * reads its index through it.
  *
  *   1. read where the remote's server is: its record, over ssh (`~/.local/state/workpad/server.json`
- *      for its shared server, `<folder>/.workpad/server.json` for one project's), as the remote's
+ *      for its root's server, `<folder>/.workpad/server.json` for one project's), as the remote's
  *      own command line finds it;
  *   2. `ssh -N -L 127.0.0.1:<port>:<its host>:<its port> <machine>`, kept running: started again
  *      when it ends (a wait that doubles, to a minute), and at once after the machine slept.
  *
- * Over the same ssh the shared server reads the remote projects' tokens (readTokens), which it relays
+ * Over the same ssh the root's server reads the remote projects' tokens (readTokens), which it relays
  * a channel's pages and an agent's replies with (remote-relay.ts).
  *
  * The forward listens on 127.0.0.1 only. ssh's processes are this one's children: each is ended on

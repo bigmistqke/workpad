@@ -1,7 +1,7 @@
 /**
- * The shared server's overview in the browser.
+ * The root's server's overview in the browser.
  *
- * The shared server's overview as columns (src/pages/board.ts): every layout is on the page, a
+ * The root's server's overview as columns (src/pages/board.ts): every layout is on the page, a
  * column per state, a column per project and a column per label, and the reader's choice (a select) shows one.
  * The choice is the page's address (`?columns=project`, `?columns=label`), so a link keeps it; the
  * bare address shows the columns by state. It lives on <html>, outside what a live update writes

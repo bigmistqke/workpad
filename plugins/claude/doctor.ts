@@ -261,7 +261,7 @@ export async function doctor(ctx: CommandContext) {
   const server = await ctx.running().catch(err => ((stuckWhy = (err as Error).message), null))
   const { pin, installed } = pinned(dir)
   if (stuckWhy) lines.push({ mark: 'fail', text: stuckWhy, fix: 'restart the server' })
-  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'workpad show <pad> starts it; a shared server is started outside the sandboxes (workpad serve)' })
+  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'workpad show <pad> starts it; a server of the root is started outside the sandboxes (workpad serve)' })
   else {
     const expected = installed ?? ctx.version
     lines.push(

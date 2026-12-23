@@ -2,7 +2,7 @@
  * Logs what a running server says about its own health, to find out when it stops answering.
  *
  * What a running server says about its own health, in its log (standard error: server.log for a
- * project's server, the login service's log for the shared one). A server that accepts connections
+ * project's server, the login service's log for the root's server). A server that accepts connections
  * but stops answering left no trace before: these lines are what to look for when it happens.
  *
  * - the event loop blocked: nothing is answered while it is, so a stall over a second is logged

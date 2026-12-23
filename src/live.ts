@@ -13,7 +13,7 @@
  * - `style`: a stylesheet changed; `reload`: browser code changed;
  * - `files`: files beside the pages that are no pages changed ({ urls }, their addresses);
  * - `created`: a pad was made ({ pad, title }), told to the tabs on other pages;
- * - `elsewhere`: under a shared server, what waits in another project changed;
+ * - `elsewhere`: under a server of the root, what waits in another project changed;
  * - `attention`: what waits for the reader on the page, `{ items, upTo }` (PadStatus.attention),
  *   after a change, events or listeners, when it is not what the tab was sent last.
  *

@@ -40,7 +40,7 @@ export const ENGINE_WATCHED = !FROM_SOURCE ? [] : [ENGINE_BUILD, ...['plugins'].
  * A watch added drops what the others hadn't told yet: on macOS a process's watches share one stream
  * of the system's file events, and adding one starts that stream afresh, so a change made a moment
  * before (a config written just as a page opens) is never told. Each server in this process (one, or
- * the shared server's many) registers here how to catch up: after any watch is added, each looks at
+ * the root's server's many) registers here how to catch up: after any watch is added, each looks at
  * what its watches cover against what it last knew, and acts on a difference as if a watch had told
  * it. Twice, as the stream is started afresh a moment after the watch is asked for.
  */
@@ -72,7 +72,7 @@ export interface WatchingDeps {
   watchByFolder: boolean
   /** how long a page's file is gone before its events are archived, in ms (gone.ts) */
   goneGrace?: number
-  /** a page of the project changed, or its log grew: the shared server's overview follows it */
+  /** a page of the project changed, or its log grew: the root's server's overview follows it */
   onChange?: () => void
   /** the plugins' own folders in .workpad/ (plugins.ts): changes in them reload nothing */
   pluginDirs: ReadonlySet<string>

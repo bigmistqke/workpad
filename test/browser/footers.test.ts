@@ -1,7 +1,7 @@
 // Footers are one line, and the parts of a line are laid out, not separated: the overview's footer
 // (version, boxed, config path), a project's page list and its folder listing. At 900px wide and at
 // 420px, every part of a footer sits on the one line, the path being what is cut; no mark between parts.
-// A shared server in-process (src/hub.ts) over a throwaway machine folder with a long path.
+// A server of the root in-process (src/hub.ts) over a throwaway machine folder with a long path.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

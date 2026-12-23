@@ -45,7 +45,7 @@
  *
  * A project's server is made when the project is found and closed when it goes, so a project
  * appears and disappears without a restart. Each keeps its own state, config and log, as it would
- * on a port of its own: the shared server only routes.
+ * on a port of its own: the root's server only routes.
  *
  * A remote of the machine config is another server's board (remote-board.ts): an ssh one's tunnel
  * is kept open while the config names it, a local one's servers are found by its glob; its projects
@@ -117,7 +117,7 @@ export interface HubOptions {
   env?: NodeJS.ProcessEnv
 }
 
-/** A project the shared server serves: where, and its own server. */
+/** A project the root's server serves: where, and its own server. */
 interface Served extends RootProject {
   project: Project
   server: WorkpadServer
@@ -340,7 +340,7 @@ export function createHub({
     void syncRemotes()
   }
 
-  // the overview at /: a project of the shared server's own, in the machine folder, whose overview
+  // the overview at /: a project of the root's server's own, in the machine folder, whose overview
   // lists every project's pages; rendered and live like any project's, so it looks like one
   // (none when a project is at /: it has / to itself)
   const overviewDir = path.join(state, 'overview')

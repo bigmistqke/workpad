@@ -109,7 +109,7 @@ conversation; the pad holds overview, detail and decisions.
 A project is a folder (usually a repository) with a `.workpad/` folder.
 Everything workpad keeps of a project is in that `.workpad/` folder;
 outside any project are only the machine folder, which says which projects
-one shared server serves, and that server's state folder (see Entries):
+one server of the root serves, and that server's state folder (see Entries):
 
 ```
 <repo>/.workpad/
@@ -157,10 +157,15 @@ already do. A server started outside that sandbox lets an agent reach past
 it, through the config alone. No setting in the project can be the boundary,
 because an agent can change the project.
 
-A project outside the root runs the shared server's own code with its folder as
-the whole root (`createHub({ solo: project })` in `src/hub.ts`, served at `/`
-with no folder in its address): one server, set up differently, not a second
-shape, so every route exists once. `workpad show` starts it in the
+**One server.** A project outside the root is served by the same server,
+serving that one project (`createHub({ project })` in `src/hub.ts`, served at
+`/` with no folder in its address): not a second kind, so every route and
+feature exists once. Whatever differs between serving one project and serving
+the root follows from what it serves, never from a mode: a project at `/` has
+`/` to itself, so there is no overview; only a server of the root reads the
+machine config. Its state folder (record, lock, port claim, tunnels) is the
+project's `.workpad/`, or the machine's state folder for the root, and one
+start (`start(serves)` in `src/serve.ts`) runs either. `workpad show` starts it in the
 background when it is not running: it takes its own port, else 4777
 (`$WORKPAD_PORT`), else the next free one, and records it in `server.json`,
 which keeps the port when the server stops. The command line checks that the
@@ -172,7 +177,7 @@ Unless the machine config gathers them under one server: see Entries.
 ports: a server whose port was taken fell back to 4777, the other's, and a tab
 open at a port showed another project's pads. So a port, once a server took
 it, is that project's: a file per port in the claims folder names its owner
-(the project's `.workpad/`, or the shared server's state folder), made only
+(the project's `.workpad/`, or the root's server's state folder), made only
 when absent, so of two servers starting at once one gets it. A server starting
 up takes its own port, or one nobody has; never another project's, also when
 that one is free at the moment (its server stopped, or still starting). When
@@ -211,7 +216,7 @@ folder two includes match is the first one's. The root's `files: false` is the d
 `files` of its projects (`createServer(project, { filesDefault })`), which a
 project's own config overrides: in a large folder, or on a mount whose file
 events cost, its projects watch only `.workpad/`. Finding them is one function of
-the config and the disk (`discover` in `src/entries.ts`). What the shared
+the config and the disk (`discover` in `src/entries.ts`). What the root's
 server writes is apart from it, in its state folder (`$WORKPAD_STATE`, else
 `$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`): its record
 `server.json`, its log, the lock of a start, and the overview's project. The
@@ -225,7 +230,7 @@ config only says what the server serves, and so what boxes it may be given
   name or by `api`, `_` or `-` (the server's own): one rule for every clash,
   rather than an error for some of them, since a folder's name is the disk's to
   choose and not the config's.
-- **The shared server only routes** (`createHub` in `src/hub.ts`). For each
+- **The root's server only routes** (`createHub` in `src/hub.ts`). For each
   project it makes the project's own server (`createServer(project, { base })`)
   and hands it the request without the project's path, so a project's config,
   plugins, listeners and log are its own, exactly as on a port of its own.
@@ -247,7 +252,7 @@ config only says what the server serves, and so what boxes it may be given
 - **The overview at `/`** is where the reader starts: every project's pads,
   as columns side by side that scroll sideways, the pad as wide as the
   window, laid out like a kanban (but nothing is dragged). It is a
-  project's overview, of a project of the shared server's
+  project's overview, of a project of the root's server's
   own (`overview/` in its state folder, `createServer` with `overview`):
   rendered by the same core, in the same pad around them, live through the same
   channel, which each project's server tells when its pads or log change
@@ -282,7 +287,7 @@ config only says what the server serves, and so what boxes it may be given
 - **A project's own overview is laid out the same,** of its own pads
   (`src/project-index.ts` gives a project as the overview takes it, for both
   servers): the same columns, so a project looks the same whether its own
-  server serves it or the shared one does, and what waits is in its first
+  server serves it or the root's server does, and what waits is in its first
   column rather than marked down a list. Its rows leave out the project's
   name, the one project there is; its documents and where it is stay under
   the overview. A project without pads keeps the plain "No pads yet".
@@ -299,7 +304,7 @@ config only says what the server serves, and so what boxes it may be given
   shows where the talk stopped. An archived pad has left the pads and the
   log, so its chats are gone too. A folder's overview lists its own folder's.
 - **What waits elsewhere, by project.** A pad's menu of other pads with
-  something waiting (`src/client/page/elsewhere.ts`) asks the shared server
+  something waiting (`src/client/page/elsewhere.ts`) asks the root's server
   for the root (`/api/wp/index?entry=root`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
   by its folder, under the overview (`workpad / cmux / review`).
@@ -314,7 +319,7 @@ config only says what the server serves, and so what boxes it may be given
   its own (`data-wp-remote`), else of the root. A remote can't be named `root`.
 - **Another machine's server, over ssh.** A remote `{ "type": "ssh", "host":
   "mini", "localPort": 4779 }` (with `"path": "~/rg/develop"`, one project's own server). The
-  shared server keeps `localhost:<port>` forwarded to that server
+  root's server keeps `localhost:<port>` forwarded to that server
   (`src/tunnel.ts`: its record read over ssh, `ssh -N -L` restarted when it
   ends or the machine wakes, its pid kept in the state folder) and lists that
   server's `/api/wp/index` on its overview, read again on its `/api/wp/stream`
@@ -324,6 +329,13 @@ config only says what the server serves, and so what boxes it may be given
   by, so its pads there are its own origin. A port of its own was chosen over a path of this server's,
   which would have needed the remote to honour a prefix or this one to rewrite
   what comes back.
+- **Remotes in a project's config.** A project's config takes `remotes` in the
+  same shape. Every server follows the machine config's remotes (when it serves
+  the root) and those of each project it serves, the first config naming a
+  remote keeping it; its relay (`src/remote-relay.ts`, `/api/wp/remote/*`)
+  passes those pads to the project's agents, a channel's or a listen's, so
+  dropping the root's server takes no remote away from a project that names its
+  own.
 - **A server on this disk, without the tunnel.** A remote `{ "type": "local",
   "path": "~/rg/develop/.claude/worktrees/*" }` is the ssh remote minus the
   tunnel (`followLocal` in `src/remote-board.ts`): each folder the glob
@@ -342,20 +354,20 @@ config only says what the server serves, and so what boxes it may be given
   for it on that server, as for an ssh remote.
 - **The command line is the same.** It finds its project as before; when the
   project is in the root (`matchesRoot`: the globs against its
-  folder, no disk walk), the shared server is its server, at its path, and
-  every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the shared one that serves it, and nobody learned why.
+  folder, no disk walk), the root's server is its server, at its path, and
+  every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the root's server that serves it, and nobody learned why.
 - **A listen without a pad covers the whole root.** `workpad listen`
   without `--pad` in a project of the root listens on every pad of every
   project of the root: one agent overseeing the others runs one and hears everything. The command reads each project's
   log, with `project` (the folder) and the pad's `url` added to each event,
   so the agent knows where to answer; its received marks go to that
-  project's log. The shared server holds it as a listener in the registry of
+  project's log. The root's server holds it as a listener in the registry of
   every project of the root (`/api/wp/listen?entry=root`), also ones that appear
   later, so their pads say who listens; any number run. Its stream is told
   the root's projects, also when they come or go. It was once a
   *fallback*, taking only what no other listener would, one per group; with
   any number of listeners on a pad (see Listeners) that rule went.
-- **Commands never start the shared server.** It serves every project of
+- **Commands never start the root's server.** It serves every project of
   the root and runs their plugins, so where it runs is a boundary (see
   One trust domain below), and an agent's command runs inside that agent's
   sandbox: a server it started would be boxed in with it and miss the other
@@ -368,10 +380,10 @@ config only says what the server serves, and so what boxes it may be given
   hooks behind them, which run on every prompt, ask a server made in the
   command's own process for that one question when none runs; it has no
   listeners, since nothing could have registered one. `url` and `scroll` say
-  none runs. The first design had `show` start the shared server and take
+  none runs. The first design had `show` start the root's server and take
   over an older one, as it does a project's; that put it in whichever agent's
   sandbox got there first.
-- **Versions.** The shared server records its version in `server.json` in
+- **Versions.** The root's server records its version in `server.json` in
   its state folder and says it at `/api/wp/health` and on the overview. `serve`
   from a newer workpad takes it over: it posts its version to
   `/api/wp/shutdown`, which the server accepts only from a newer version, not
@@ -381,11 +393,11 @@ config only says what the server serves, and so what boxes it may be given
   newer workpad uses an older server and says to restart it; nothing older
   replaces a newer one. A workpad from before entries knows nothing of the
   machine folder and keeps starting a server per project, as it did.
-- **One trust domain.** The shared server imports every project's config
+- **One trust domain.** The root's server imports every project's config
   and plugins into one process, so whatever one project's config can do, it
   can do to all of them; and the projects share one origin, so a script on
   one project's pad can reach another's routes. The projects of a machine
-  config are one boundary (see Security above). So the shared server is
+  config are one boundary (see Security above). So the root's server is
   boxed on its own, by whatever starts it: a wrapper of the person's, as
   their agent has one (an alias around a sandbox), run by hand or by a login
   service. Then its plugins can reach what the agents together can, and no
@@ -976,7 +988,7 @@ its own, which took nothing in and could only poll.
   the server watches and counts (`workpad scroll`'s and `workpad new`'s
   tabs). Subscribed per socket, not per setup: a config loaded anew sets
   the plugins up again, and a socket opened before keeps hearing. Both are
-  arguments, not imports: the shared server runs several projects in one
+  arguments, not imports: the root's server runs several projects in one
   process, and an import couldn't tell whose server it is.
 - **The core is a plugin too: `workpad`** (`src/core.ts`, its live channel
   in `src/live.ts`), its routes at `/api/wp/…`, written with what any
@@ -990,10 +1002,10 @@ its own, which took nothing in and could only poll.
   through the context every plugin gets. The writes need the token, as any
   route that doesn't say `auth: false`; the reads, the browser's events and
   the streams are open, as pads are. The old paths (`/api/forms`,
-  `/api/events`, …) answer nothing: no shim. The shared server's own
+  `/api/events`, …) answer nothing: no shim. The root's server's own
   endpoints moved alike (`/api/wp/index`, its lists, stream and
   listens), written by hand still, since it has no plugins. So are
-  `/api/wp/health` and the shared server's `/api/wp/shutdown`; the
+  `/api/wp/health` and the root's server's `/api/wp/shutdown`; the
   old `/api/health` and `/api/shutdown` answer nothing either.
 - **One URL.** The command line asks `workpad fetch 'feed/latest?n=5'`
   (`/api/feed/latest?n=5`), with curl's flags (`-X`, `-d`, `-H`), which are
@@ -1611,10 +1623,10 @@ plugin's route (`src/live.ts`, `src/ws.ts`), each message `{ event, data }`: `ch
 grew by an event of its pad, or of a pad it lists), `status` (the log grew
 by other pads' events only: its inbox of what waits elsewhere reloads, the
 pad doesn't), `listeners`, `style` (a stylesheet changed: reloaded in place),
-`reload` (browser code changed: the pad reloads) and, under a shared
-server, `elsewhere` (what waits in another project changed: pushed, so no pad
+`reload` (browser code changed: the pad reloads) and, under a server of
+several projects, `elsewhere` (what waits in another project changed: pushed, so no pad
 polls every project). Not server-sent events: a browser keeps six HTTP/1.1
-connections to an origin, every tab of the shared server is on the same one,
+connections to an origin, every tab of the root's server is on the same one,
 and a stream per tab left none for a seventh tab to load or a form to send.
 
 Each message only says that something changed; what changed the pad reads
@@ -2233,7 +2245,7 @@ src/pages/        the markdown engine behind one interface: markdown.ts, render.
 src/client/       the core in the browser: the runtime, named forms
 src/client/page/  the pad in the browser: morphing, islands, new-content marks, theme, waiting and folding
 src/loader.ts     the config loader: the plugins, checked, and the pads made from their blocks
-src/entries.ts    the machine config and its root's projects; src/hub.ts the shared server
+src/entries.ts    the machine config and its root's projects; src/hub.ts the root's server
 plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude, opencode
 bin/              the `workpad` command
 solid/            ./solid: write block clients as Solid 2 components
@@ -2287,7 +2299,7 @@ module in `dist/` sits at another depth than its source.
   starts on every Claude Code hook and every agent's command, and tests
   start it by the hundreds, so what it loads on the way is paid each
   time. Where a light path would pull in a heavy module through a shared
-  one, split the shared one rather than load the heavy one. A test guards
+  one, split the root's server rather than load the heavy one. A test guards
   the light paths (which modules `workpad --version` and a hook load).
 - **Static imports.** `import`, and `import type` for types, at the top;
   never an inline `import('node:http').IncomingMessage`. A dynamic
@@ -2320,19 +2332,19 @@ module in `dist/` sits at another depth than its source.
 
 - `<repo>/.workpad/`: a project (see Projects).
 - The machine folder (`$WORKPAD_HOME`, else `$XDG_CONFIG_HOME/workpad`,
-  else `~/.config/workpad`): `config.json`, the root, the remotes and the shared
+  else `~/.config/workpad`): `config.json`, the root, the remotes and the root's
   server's port, which the server only reads (see Entries).
-- The shared server's state folder (`$WORKPAD_STATE`, else
+- The root's server's state folder (`$WORKPAD_STATE`, else
   `$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`):
   `server.json`, `server.log`, `server.lock` and `overview/`, the overview's
   project; with `$WORKPAD_STATE` or `$WORKPAD_HOME` set, also `ports/`.
 - The claims of ports (see Projects): `workpad-<uid>/ports/` in the user's
   temp folder, a file per port naming its owner. There are no other files.
 - `$WORKPAD_PORT` (default 4777): the port a project's server tries first,
-  and the shared server when its config names none.
+  and the root's server when its config names none.
 - `$WORKPAD_HOST` (else the machine config's `host`, else 127.0.0.1): the
   address the servers listen on; a server in a container takes 0.0.0.0.
-- `$WORKPAD_URL` (else, for the shared server, the machine config's `url`):
+- `$WORKPAD_URL` (else, for the root's server, the machine config's `url`):
   where a server is reached when not at `http://localhost:<port>`, recorded
   in its `server.json` (as `url`, beside `port`) for the command line.
   With the machine config's `origins`, it names what a server answers
@@ -2344,4 +2356,4 @@ module in `dist/` sits at another depth than its source.
   process ends. The tests set it to their own process
   (`test/servers.ts`), so a run killed before its cleanup leaves no server
   behind. A server also leaves when its folder is gone (a project's, or the
-  shared server's state folder).
+  root's server's state folder).

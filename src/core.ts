@@ -114,7 +114,7 @@ export interface Core {
   move(body: Record<string, unknown>, by: string | null): unknown
   /** archive or destroy a page, as `workpad archive` and `destroy` do (remove.ts) */
   remove(how: 'archive' | 'destroy', body: Record<string, unknown>): Promise<unknown>
-  /** the path the project is served under: '' on its own port, `/rg/develop` under the shared server */
+  /** the path the project is served under: '' on its own port, `/rg/develop` under the root's server */
   base: string
   /** keep a held connection's `end` until the function it gives is called: the server stopping ends it */
   hold(end: () => void): () => void
@@ -400,7 +400,7 @@ export function workpadPlugin(core: Core): Plugin {
           core.handled(body, by),
         ),
         // what `workpad append` writes, for an agent whose commands run on another machine (its
-        // shared server relays the reply): the agent's own, by `agent`
+        // root's server relays the reply): the agent's own, by `agent`
         'POST /append': write(
           "append an agent's event, as `workpad append` does: { pad, type, data, agent, session? } → the event",
           (body, by) => core.agentAppend(body, by),

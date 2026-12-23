@@ -484,7 +484,7 @@ const reloadWhenUp = async () => {
 // to it this page's: the page stops its live channel and says so, rather than reloading into
 // another project or showing it as if it were this one.
 let stray = false
-// (the shared server's own health, at /, names the project there as `overview`)
+// (the root's server's own health, at /, names the project there as `overview`)
 const ownServer = (health: { dir?: string; overview?: string } | null) =>
   !handoff.project || (health?.overview ?? health?.dir) === handoff.project
 
@@ -536,7 +536,7 @@ const onLive: Record<string, (data: unknown) => void> = {
   // another page's events only: what waits elsewhere changed (the page's inbox listens), not this page
   status: () => document.dispatchEvent(new Event('wp-status')),
   listeners: () => loadListeners(),
-  // under a shared server: what waits in another project changed (the page's menu of it listens)
+  // under a server of the root: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
   // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told. A
   // quiet toast, as a task list's: the page's surface and its line, not the accent

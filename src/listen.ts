@@ -3,7 +3,7 @@
  *
  * A listen registers at its project's server first and only then reads the log, so from its first
  * answer on the server knows it listens. A listen without a page in a project of the machine's
- * entries covers the whole entry: the shared server names its projects (listeners.ts), at once and
+ * entries covers the whole entry: the root's server names its projects (listeners.ts), at once and
  * on every change, and the listen hands out from each project's log.
  */
 import http from 'node:http'
@@ -232,7 +232,7 @@ export function holdChannel(
   }
 }
 
-/** What a channel's line to an ssh remote's pages does with what the shared server relays (holdRemote). */
+/** What a channel's line to an ssh remote's pages does with what the root's server relays (holdRemote). */
 export interface RemoteHandlers {
   /** an event on one of the pages, its page named as here (`mini:rg/develop/workpad-dev`) */
   onEvent(event: WpEvent): void
@@ -241,9 +241,9 @@ export interface RemoteHandlers {
 }
 
 /**
- * Hold a channel's line to an ssh remote's pages at the shared server (/api/wp/remote/channel,
+ * Hold a channel's line to an ssh remote's pages at the root's server (/api/wp/remote/channel,
  * src/remote-relay.ts) for `session`, for as long as the process runs, and again after the server
- * restarts, until close(). `at`: the shared server's origin; `token`: a project's of it.
+ * restarts, until close(). `at`: the root's server's origin; `token`: a project's of it.
  */
 export function holdRemote(
   at: () => Promise<string | null>,

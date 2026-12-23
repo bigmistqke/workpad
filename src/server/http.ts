@@ -54,9 +54,9 @@ export interface HttpDeps {
   auth: ReturnType<typeof createAuth>
   /** the origins besides localhost its pages may be at, asked each time */
   origins(): readonly string[]
-  /** the entry of a shared server the project is in */
+  /** the entry of a server of the root the project is in */
   entry?: string
-  /** the overview at / lists these instead of the project's pages (the shared server's own project) */
+  /** the overview at / lists these instead of the project's pages (the root's server's own project) */
   overview?: () => Promise<Pick<PadsSource, 'projects' | 'remotes' | 'note'>>
   plugins: Pick<ReturnType<typeof createPlugins>, 'pluginHooks' | 'routeHooks' | 'routeTable' | 'routeContext' | 'noteSelf'>
   browserFiles: Pick<

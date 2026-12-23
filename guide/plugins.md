@@ -64,7 +64,7 @@ with the project:
   started or stopped waiting), `{ type: 'style' }`, `{ type: 'reload' }`
   (browser code changed), `{ type: 'files', urls }` (files beside the pads
   changed), `{ type: 'created', pad, title }` (`workpad new` made a pad) and
-  `{ type: 'elsewhere' }` (under a shared server, another project's). A
+  `{ type: 'elsewhere' }` (under a server of the root, another project's). A
   route that pushes to its pad subscribes when its socket opens and stops
   when it closes, so it needs no polling.
 - `ctx.follow(pad, { dir })` says a tab shows `pad` (with `dir`, the pads

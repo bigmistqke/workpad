@@ -1,4 +1,4 @@
-// The shared server, in-process: a throwaway machine folder and projects, createHub, and requests
+// The root's server, in-process: a throwaway machine folder and projects, createHub, and requests
 // through a plain HTTP server on a free port.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -199,7 +199,7 @@ test('a held question waits for no one: not open in the index, its page not in t
   assert.equal(await waiting(), true)
 })
 
-test("the shared server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
+test("the root's server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
   for (const path of ['health', 'index', 'files?base=/develop', 'pads', 'forms', 'stream', 'listen?server=root'])
     for (const prefix of ['', 'workpad/'])
       assert.equal((await fetch(`${base}/api/${prefix}${path}`)).status, 404, `/api/${prefix}${path}`)

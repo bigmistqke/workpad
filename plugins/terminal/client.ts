@@ -38,7 +38,7 @@ interface Session {
   exited: number | null
 }
 
-// the path the project is served under (a shared server serves it below one: see Entries)
+// the path the project is served under (a server of the root serves it below one: see Entries)
 const BASE: string = (() => {
   try {
     return JSON.parse(document.getElementById('wp-page')?.textContent ?? '{}').base ?? ''

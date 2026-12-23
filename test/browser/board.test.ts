@@ -1,6 +1,6 @@
-// The shared server's overview as columns: a column per state (what waits for you, what changed
+// The root's server's overview as columns: a column per state (what waits for you, what changed
 // lately, the rest) or, switched, a column per project; projects without pages folded at the end.
-// A shared server in-process (src/hub.ts) over a throwaway machine folder with several projects.
+// A server of the root in-process (src/hub.ts) over a throwaway machine folder with several projects.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
