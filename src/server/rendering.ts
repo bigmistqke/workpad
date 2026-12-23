@@ -93,10 +93,10 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     for (const p of out.problems ?? []) notices.push(p)
     // a chat its markdown draws, rendered for the first time: its birth in the log (chat-new.ts), once.
     // Only a page on disk (`mtime`), not a source rendered before it is written nor the page that
-    // says a page isn't there
+    // says a page isn't there. Its chats from what is kept of its file (questionsOf), not parsed again
     if (rendered && pages && page.kind === 'pad' && page.mtime != null) {
       try {
-        chatNew(project.eventsFile, page.id, pages.asks(page).chats, DOCUMENT)
+        chatNew(project.eventsFile, page.id, questionsOf(pages, page.id, page.file).chats ?? [], DOCUMENT)
       } catch (err) {
         console.error('chat:new:', err)
       }
@@ -112,11 +112,14 @@ export function createRendering({ project, base, projectName, config }: ServerCo
    * picked-up marks take.
    */
   // Each page's questions and title, kept while its file and the config stay as they are: parsing
-  // every page's markdown on each ask was most of what a status cost.
+  // every page's markdown on each ask was most of what a status cost. All of it is dropped when the
+  // config loads afresh (another renderer): what was kept was made by the old one.
+  let askedOf: unknown = null
   const asked = new Map<
     string,
     {
       file: string
+      ino: number
       mtime: number
       size: number
       renderer: unknown
@@ -151,10 +154,15 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     } catch {
       return { title: path.basename(id), badges: Promise.resolve(''), labels: [], asks: [], details: [] }
     }
+    if (askedOf !== renderer) {
+      asked.clear()
+      askedOf = renderer
+    }
     const kept = asked.get(id)
     if (
       kept &&
       kept.file === file &&
+      kept.ino === stat.ino &&
       kept.mtime === stat.mtimeMs &&
       kept.size === stat.size &&
       kept.renderer === renderer
@@ -183,6 +191,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const badges = (heading && renderer?.titleBadges(heading, { page: id, file })) || Promise.resolve('')
     const now = {
       file,
+      ino: stat.ino,
       mtime: stat.mtimeMs,
       size: stat.size,
       renderer,

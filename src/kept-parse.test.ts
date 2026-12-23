@@ -54,6 +54,15 @@ test('an unchanged pad is not parsed again; a changed one is', async () => {
   assert.deepEqual(parsed(), ['two'], 'only the changed pad parsed again')
 })
 
+test('rendering a pad takes its chats from the kept parse', async () => {
+  await status()
+  parsed()
+  const res = await fetch(`${base}/api/wp/render?pad=one`)
+  assert.ok(res.ok)
+  // its render goes through the plugins' ends once, as it draws the page; the kept parse isn't redone
+  assert.deepEqual(parsed(), ['one'])
+})
+
 test("a tunnel's pid file leaves the config and the kept parse as they are", async () => {
   await status()
   parsed()
