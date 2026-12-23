@@ -509,10 +509,16 @@ function strayed() {
   })
 }
 
+// the overview changed while its tab was hidden: rendered again when it is shown (onLive.change)
+let changedHidden = false
+
 /** What the server says on the live channel, by its name. */
 const onLive: Record<string, (data: unknown) => void> = {
+  // a hidden overview renders again once it is shown, not at each change meanwhile: its render
+  // costs the server seconds with many projects (a page's is cheap, and a hidden page is kept current)
   change: () => {
-    for (const fn of changeListeners) fn()
+    if (page === '' && document.visibilityState === 'hidden') changedHidden = true
+    else for (const fn of changeListeners) fn()
   },
   events: () => loadEvents(),
   // what waits for the reader on the page, worked out anew (read.ts)
@@ -627,7 +633,12 @@ function connect() {
 }
 // back at once: a tab shown again (a browser may have let its connection go), the network back
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !socket) connect()
+  if (document.visibilityState !== 'visible') return
+  if (!socket) connect()
+  if (changedHidden) {
+    changedHidden = false
+    for (const fn of changeListeners) fn()
+  }
 })
 addEventListener('online', () => {
   if (!socket) connect()
