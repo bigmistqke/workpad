@@ -240,8 +240,9 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${file}: must be an object`)
   const port = raw.port == null ? undefined : Number(raw.port)
-  if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
-    throw new Error(`${file}: port must be a port number`)
+  // 0: any free port the system gives at each start, recorded in server.json (what the tests use)
+  if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536))
+    throw new Error(`${file}: port must be a port number, or 0 for any free one`)
   if (raw.entries != null)
     throw new Error(
       `${file}: entries is gone: the folders this server serves itself are root: { "include": [...], "exclude": [...] }, and the servers it lists are remotes`,

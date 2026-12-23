@@ -2,6 +2,14 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### Agents
+
+- **`"port": 0` in the machine config, or `WORKPAD_PORT=0`, takes any free port** at each start,
+  recorded in `server.json` where the commands find it: no port is chosen and let go before the
+  server binds it.
+
 ## 0.31.1
 
 ### For readers
