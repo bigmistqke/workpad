@@ -211,7 +211,7 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
   const proj = await project({
     config: CONFIG,
     pages: { p: `# Figures\n\n${long(1)}\n\n![A wide figure](wide.svg)\n\n${long(2)}\n` },
-    files: { '.workpad/pages/wide.svg': wide },
+    files: { '.workpad/pads/wide.svg': wide },
   })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {

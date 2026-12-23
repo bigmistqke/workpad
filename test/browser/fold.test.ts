@@ -22,13 +22,13 @@ Which logger do we use?
 
 Storage: one log per project.
 
-::chat{name=page}
+::chat{name=pad}
 
 Not the last block, so the page's chat keeps its glimpse.
 `
 
 const say = (proj: Project, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const shown = (page: Page, selector: string) => page.locator(selector).first().isVisible()
 // the form's question: its body, in its fold (its chat, after the fold, stays)
@@ -44,11 +44,11 @@ test(
       await b.close()
       await proj.close()
     })
-    say(proj, 'page', 'Hello there.')
+    say(proj, 'pad', 'Hello there.')
     await page.setViewportSize({ width: 1000, height: 900 })
     await page.goto(proj.url('p'))
     const form = page.locator('form[name=pick]')
-    const chat = page.locator('.wp-chat-window[data-chat=page]')
+    const chat = page.locator('.wp-chat-window[data-chat=pad]')
     await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
     await until('the chat drawn', () => chat.locator('.wp-chat-message').count())
     const formChevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
@@ -78,15 +78,15 @@ test(
     )
     await becomes(() => form.locator(':scope > .wp-fold > .wp-form-bar').isVisible(), true)
     const state = await form.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
-    assert.equal(state, '"● unanswered"')
+    assert.equal(state, '"● open"')
     await becomes(async () => await form.getAttribute('data-wp-open') !== null, true, 'still open')
     await until('still waiting', async () => (await page.title()).startsWith('(!') || null)
 
     // a click on the chat's title folds it; its unread badge stays in the bar
     await chat.locator(':scope > .wp-window-bar .wp-window-title').click()
     await becomes(() => folded(chat), true)
-    await becomes(() => shown(page, '.wp-chat-window[data-chat=page] > .wp-chat-home'), false)
-    say(proj, 'page', 'One more thing.')
+    await becomes(() => shown(page, '.wp-chat-window[data-chat=pad] > .wp-chat-home'), false)
+    say(proj, 'pad', 'One more thing.')
     await until('its badge', () =>
       chat
         .locator(':scope > .wp-window-bar .wp-unread-badge')
@@ -101,7 +101,7 @@ test(
     }
 
     // in the page's address; across a reload and an update of the page
-    await becomes(() => page.evaluate(() => location.search), '?fold=form:pick,chat:page')
+    await becomes(() => page.evaluate(() => location.search), '?fold=form:pick,chat:pad')
     await page.reload()
     await until('folded again', () => folded(chat).then(v => v || null))
     await becomes(() => folded(form), true)
@@ -136,7 +136,7 @@ test(
     // and the chat's chevron unfolds it again
     await chatChevron.click()
     await becomes(() => folded(chat), false)
-    await becomes(() => shown(page, '.wp-chat-window[data-chat=page] > .wp-chat-home'), true)
+    await becomes(() => shown(page, '.wp-chat-window[data-chat=pad] > .wp-chat-home'), true)
 
     // the bar is a control the keyboard reaches: Enter folds and unfolds
     await form.locator(':scope > .wp-fold > .wp-form-bar').focus()
@@ -214,7 +214,7 @@ test('a form in a chat message folds as one on the page does, kept across a relo
     await b.close()
     await proj.close()
   })
-  say(proj, 'page', 'One question:\n\n:::form[Which level?]{name=level}\n:radio[info]{name=x} :radio[debug]{name=x}\n:::\n')
+  say(proj, 'pad', 'One question:\n\n:::form[Which level?]{name=level}\n:radio[info]{name=x} :radio[debug]{name=x}\n:::\n')
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const asked = page.locator('#wp-main .wp-chat-message form.wp-form').first()
@@ -267,7 +267,7 @@ Quokkas decide this.
 
 Between.
 
-::chat{name=page}
+::chat{name=pad}
 
 The end.
 `
@@ -280,12 +280,12 @@ test('a #fragment into a folded window opens it, by the browser, and it stays op
     await proj.close()
   })
   const said = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: 'Wombats here.' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'pad', text: 'Wombats here.' })),
   )
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const form = page.locator('form[name=pick]')
-  const chat = page.locator('.wp-chat-window[data-chat=page]')
+  const chat = page.locator('.wp-chat-window[data-chat=pad]')
   await until('the chat drawn', () => chat.locator('.wp-chat-message').count())
   const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
   /** Go to `hash` as a link does, and whether the browser had opened `fold` by then, before the page heard of it. */
@@ -323,7 +323,7 @@ test('a #fragment into a folded window opens it, by the browser, and it stays op
   await becomes(() => page.locator('#why-ask').isVisible(), true)
 
   // the same into the folded chat: a message in it
-  assert.equal(await go(`#message:${said.id}`, '.wp-chat-window[data-chat=page]'), true, 'by the browser')
+  assert.equal(await go(`#message:${said.id}`, '.wp-chat-window[data-chat=pad]'), true, 'by the browser')
   await until('the chat unfolds', () => folded(chat).then(v => !v || null))
   await becomes(() => chat.locator('.wp-chat-message').first().isVisible(), true)
   await page.evaluate(() => history.replaceState(null, '', location.pathname + location.search))

@@ -11,6 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { alive } from './running.ts'
 import { stopChildren } from '../test/servers.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -59,7 +60,7 @@ async function machine() {
   })
   const make = (name: string) => {
     const dir = path.join(root, name)
-    fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+    padsFolder(dir)
     return dir
   }
   /** Start the project's server and wait until it serves; its port. */

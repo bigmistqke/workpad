@@ -21,7 +21,7 @@ const PAGE = `# Grid
 
 test('maximized: a window in a wide grid fills the view, not the grid', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { g: PAGE } })
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/shot.svg`, TALL)
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/shot.svg`, TALL)
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

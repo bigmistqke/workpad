@@ -61,7 +61,7 @@ test(
       ['keep'],
     )
     const status = async () =>
-      (await (await fetch(proj.url('api/wp/status?page=dash'))).json()) as { open: string[]; asks: string[] }[]
+      (await (await fetch(proj.url('api/wp/status?pad=dash'))).json()) as { open: string[]; asks: string[] }[]
     assert.deepEqual((await status())[0].open, ['keep'])
     assert.deepEqual((await status())[0].asks, ['keep'])
 
@@ -103,12 +103,12 @@ test(
     assert.equal(page.url(), proj.url('dash'), 'the form is not submitted as a page would be')
 
     // a listen gets them as answers, with data and where they were pressed; --type takes one action's
-    const only = lines(proj.cli('listen', '--wait', '--page', 'dash', '--type', 'redeploy'))
+    const only = lines(proj.cli('listen', '--wait', '--pad', 'dash', '--type', 'redeploy'))
     assert.deepEqual(
       only.map(e => e.type),
       ['redeploy'],
     )
-    const listened = proj.run(['listen', '--wait', '--page', 'dash'])
+    const listened = proj.run(['listen', '--wait', '--pad', 'dash'])
     const got = lines(listened.stdout)
     assert.deepEqual(
       got.filter(e => e.type === 'investigate').map(e => [e.data.call, e.at.item]),
@@ -118,8 +118,8 @@ test(
         ['c-5', 'Call 5'],
       ],
     )
-    assert.doesNotMatch(listened.stderr, /still unanswered on dash: .*investigate/)
-    assert.doesNotMatch(listened.stderr, /still unanswered on dash: .*redeploy/)
+    assert.doesNotMatch(listened.stderr, /still open on dash: .*investigate/)
+    assert.doesNotMatch(listened.stderr, /still open on dash: .*redeploy/)
 
     // the button says where its press went: received, then handled
     const line = page.locator('button[data-wp-action=investigate] + .wp-action-status').first()

@@ -56,7 +56,7 @@ test(
       const s = await status(page)
       return s?.state === 'unfollowed' ? s : null
     })
-    assert.equal(nobody.text, 'not received: no one follows this page — it waits until an agent listens')
+    assert.equal(nobody.text, 'not received: no one follows this pad — it waits until an agent listens')
     assert.equal(nobody.kind, null, 'quiet: muted, not a warning')
     await becomes(() => page.locator('[data-toast=sent]').count(), 0, 'no toast besides')
     await shoot(page, 'unfollowed-form', 'form[name=pick]')
@@ -74,7 +74,7 @@ test(
     // an agent that named itself takes them: received by it, by its name
     const as = { WORKPAD_AGENT: 'helper-1', CLAUDE_CODE_SESSION_ID: '' }
     proj.cliWith(as, 'agent', 'name', 'Helper')
-    const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
+    const wait = proj.spawnWith(as, 'listen', '--wait', '--pad', 'q')
     await until('the wait got them', () => wait.output(), START)
     await until('the folded form says who received it', () =>
       page.evaluate(
@@ -106,7 +106,7 @@ test(
     await until('the chat says handled', async () => (await chatLine.textContent()) === 'handled' || null)
     // a quiet message of the agent's (a tool call, a status line) is no answer: the line stays
     const tool = proj.logged(
-      proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'Read q.md' }), '--quiet'),
+      proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'Read q.md' }), '--quiet'),
     )
     await page.waitForSelector(`[data-wp-message="${tool.id}"]`, { state: 'attached' })
     await still()
@@ -114,7 +114,7 @@ test(
     // and once the agent answers in the chat, the answer says it all: no line
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -141,12 +141,12 @@ test(
     proj.cliWith(job, 'agent', 'name', 'Job')
     const made = proj.run(['new', 'q', '--file', '-'], { input: PAGE, env: job })
     assert.equal(made.status, 0, made.stderr)
-    assert.match(made.stderr, /^you follow q; nothing of yours listens on it here: `workpad listen --wait --page \.workpad\/pages\/q\.md`/)
-    const other = proj.spawnWith({ WORKPAD_AGENT: '', CLAUDE_CODE_SESSION_ID: '' }, 'listen', '--page', 'q', '--type', 'talk')
+    assert.match(made.stderr, /^you follow q; nothing of yours listens on it here: `workpad listen --wait --pad \.workpad\/pads\/q\.md`/)
+    const other = proj.spawnWith({ WORKPAD_AGENT: '', CLAUDE_CODE_SESSION_ID: '' }, 'listen', '--pad', 'q', '--type', 'talk')
     t.after(() => void other.kill())
     await until(
       'the other listen runs',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=q'))).json()).length === 1 || null,
       START,
     )
     await page.goto(proj.url('q'))
@@ -157,11 +157,11 @@ test(
         unheard: d.hasAttribute('data-wp-unheard'),
         title: d.getAttribute('title'),
       }))
-    await becomes(dot, { agent: false, unheard: true, title: "Live · Job isn't listening; answers wait unreceived" })
+    await becomes(dot, { agent: false, unheard: true, title: "Live · Job isn't listening; answers are not received" })
     await page.click('.wp-live')
     await becomes(
       () => page.locator('.wp-listeners:popover-open p').first().textContent(),
-      "Job isn't listening on this page: what you send waits unreceived until it listens.",
+      "Job isn't listening on this pad: what you send is not received until it listens.",
     )
     await page.keyboard.press('Escape')
     await shoot(page, 'unheard-dot', 'header')
@@ -172,10 +172,10 @@ test(
     await becomes(async () => (await status(page))?.text ?? null, "not received: Job isn't listening — it waits until an agent listens")
 
     // the job listens: the dot is green, its answer reaches it
-    const listen = proj.spawnWith(job, 'listen', '--page', 'q')
+    const listen = proj.spawnWith(job, 'listen', '--pad', 'q')
     t.after(() => void listen.kill())
     await until('the job got it', () => listen.output(), START)
-    await becomes(dot, { agent: true, unheard: false, title: 'Live · 2 listen on this page' })
+    await becomes(dot, { agent: true, unheard: false, title: 'Live · 2 listen on this pad' })
     await until('received', async () => (await page.$('form[name=pick][data-wp-received]')) || null)
     assert.deepEqual(errors, [])
   },
@@ -211,7 +211,7 @@ test(
       const s = await status(page)
       return s?.state === 'late' ? s : null
     })
-    assert.equal(late.text, 'not received after 10 min, and no one follows this page')
+    assert.equal(late.text, 'not received after 10 min, and no one follows this pad')
     assert.equal(late.kind, 'warn')
     const colours = await page.evaluate(() => {
       const probe = document.body.appendChild(document.createElement('i'))
@@ -228,7 +228,7 @@ test(
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/late-page.png` })
 
     // an agent receives it after all: no longer late, no longer counted
-    const wait = proj.spawn('listen', '--wait', '--page', 'q')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'q')
     await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=pick][data-wp-received]')) || null)
     await toast.waitFor({ state: 'hidden' })

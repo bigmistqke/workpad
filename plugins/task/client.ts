@@ -10,12 +10,9 @@
  * (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
  * or a row of the list, opens the task list's window, docked (window.ts).
  */
-import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
-import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, type TaskList } from './state.ts'
+import type { PadHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
+import { SHARED_FROM, STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, together, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
-
-/** From how many task lists on a page they share one card: fewer have a card each. */
-export const SHARED_FROM = 3
 
 /** A task list's name: its plan's title, else its id. */
 const titleOf = (p: TaskList) => p.plan?.title || p.id
@@ -74,7 +71,7 @@ function toastOf(
   }
 }
 
-const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
+const mount: PluginMount = (root: HTMLElement, page: PadHandle, api) => {
   if (!page.live) return
   const staleAfter =
     Number(document.querySelector<HTMLMetaElement>('meta[name=wp-task]')?.dataset.staleAfter) || STALE_AFTER
@@ -225,20 +222,15 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     const failed = shown.filter(p => p.state === 'failed')
     const ended = shown.filter(p => p.state !== 'running').length
     const running = shown.length - ended
-    const text = `${shown.length} task lists`
+    // what they say together, as the overview's row says it (state.ts together)
+    const { text, done, total, newest } = together(shown)
     const meta: ToastPart[] = [running && `${running} running`, ended && `${ended} ended`]
       .filter(Boolean)
       .map(text => ({ text: text as string, chip: true }))
-    // the one moved last; moved in the same millisecond, the later in the log
-    const newest = shown.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a))
     const sub: ToastSub = failed.length
       ? { text: `${failed.map(titleOf).join(', ')} failed`, tone: 'bad' }
       : { text: `newest: ${titleOf(newest)}`, lead: ago(now - Date.parse(newest.ts)) }
     const kind = failed.length ? 'alert' : 'quiet'
-    // how far they are together: the steps done of all the steps of those with a count
-    const counted = shown.filter(p => p.total)
-    const total = counted.reduce((sum, p) => sum + p.total!, 0)
-    const done = counted.reduce((sum, p) => sum + (p.state === 'done' ? p.total! : (p.n ?? 0)), 0)
     const bar: ToastBar = { value: total ? done / total : null, tone: 'accent' }
     if (!shared) {
       const panel = document.createElement('div')
@@ -286,7 +278,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
 
   function draw() {
     const now = Date.now()
-    const list = taskListsOn(api.events(), api.page)
+    const list = taskListsOn(api.events(), api.pad)
     drawnFrom = JSON.stringify(list)
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
@@ -315,17 +307,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   }
 
   draw()
-  windows.sync(taskListsOn(api.events(), api.page))
+  windows.sync(taskListsOn(api.events(), api.pad))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
   // answer, a message leave the toasts as they are); the open window when its task list's did
   api.events.on(events => {
-    const list = taskListsOn(events, api.page)
+    const list = taskListsOn(events, api.pad)
     if (JSON.stringify(list) !== drawnFrom) draw()
     windows.sync(list)
   })
   setInterval(() => draw(), 10_000)
   // the page's address changed by a link followed on the page (src/client/destination.ts): the window it docks
-  document.addEventListener('wp-view', () => windows.sync(taskListsOn(api.events(), api.page)))
+  document.addEventListener('wp-view', () => windows.sync(taskListsOn(api.events(), api.pad)))
 }
 
 export default mount

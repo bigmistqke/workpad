@@ -17,12 +17,12 @@ async function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-prune-'))
   const file = path.join(dir, 'events.ndjson')
   const say = (page: string, chat: string) =>
-    appendEvent(file, { page, type: 'chat:message', data: { chat, text: 'hi' } })
+    appendEvent(file, { pad: page, type: 'chat:message', data: { chat, text: 'hi' } })
   for (const chat of ['keep', 'a', 'b']) say('q', chat)
   say('q', 'a')
   say('r', 'a')
-  appendEvent(file, { page: 'q', type: 'a/pick', data: { x: 1 } })
-  appendEvent(file, { page: 'q', type: 'keep/pick', data: { x: 1 } })
+  appendEvent(file, { pad: 'q', type: 'a/pick', data: { x: 1 } })
+  appendEvent(file, { pad: 'q', type: 'keep/pick', data: { x: 1 } })
   const server = http.createServer((_req, res) => {
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ html: '', data: { islands: { 1: { block: 'chat-thread', props: { chat: 'keep' } } } } }))
@@ -42,7 +42,7 @@ async function setup() {
         positionals,
         options,
         eventsFile: file,
-        page: (p: string) => p,
+        pad: (p: string) => p,
         server: async () => base,
       } as unknown as CommandContext)
     } finally {
@@ -50,7 +50,7 @@ async function setup() {
     }
     return lines
   }
-  const left = () => read(file).events.map(e => `${e.page}:${e.type}`)
+  const left = () => read(file).events.map(e => `${e.pad}:${e.type}`)
   return { run, left }
 }
 

@@ -14,12 +14,12 @@ Attributes: `open` (start expanded).
 
 ```markdown
 :::details[Why remark-directive instead of MDX?]
-MDX fails the **whole page** on one stray `<` or `{`. Directives that no
+MDX fails the **whole pad** on one stray `<` or `{`. Directives that no
 block handles still render as plain markdown.
 :::
 ```
 
 :::details[Why remark-directive instead of MDX?]
-MDX fails the **whole page** on one stray `<` or `{`. Directives that no
+MDX fails the **whole pad** on one stray `<` or `{`. Directives that no
 block handles still render as plain markdown.
 :::

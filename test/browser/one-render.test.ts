@@ -46,7 +46,7 @@ test('an update that adds a form draws its chat in the same frame: no frame show
 test('a first load shows the content once whole: its chats drawn and its answered question in its box, nothing moving after', { timeout: 90000 }, async t => {
   const proj = await project({ pages: { p: PAGE + `\n:::form[Which last?]{name=last}\n- :radio[E]{name=e}\n- :radio[F]{name=e}\n:::\n` } })
   proj.cli('settle', 'p', 'first')
-  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'last', text: 'A **message** to render.' }))
+  proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'last', text: 'A **message** to render.' }))
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

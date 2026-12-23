@@ -12,9 +12,9 @@ export default async function (c: Ctx): Promise<number | void> {
   const [target, ...rest] = positionals
   const reason = rest.length > 1 ? rest.at(-1)! : ''
   const forms = rest.slice(0, -1)
-  if (!target || !forms.length || !reason.trim()) throw new Error('usage: workpad hold <page|file> <form>… "<reason>"')
+  if (!target || !forms.length || !reason.trim()) throw new Error('usage: workpad hold <pad|file> <form>… "<reason>"')
   const p = await pageStatus(proj, target)
   holdForms(proj.eventsFile, p, forms, reason, await whoAmI(proj))
-  console.log(`held on ${p.page}: ${forms.join(', ')} (${reason.trim()})`)
+  console.log(`held on ${p.pad}: ${forms.join(', ')} (${reason.trim()})`)
   return
 }

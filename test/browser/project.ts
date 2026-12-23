@@ -12,7 +12,7 @@ import { Writable } from 'node:stream'
 import { isDeepStrictEqual } from 'node:util'
 import assert from 'node:assert/strict'
 import { run } from '../../src/cli.ts'
-import { after } from 'node:test'
+import { after, beforeEach } from 'node:test'
 import type { Answer as HostAnswer, Request as HostRequest } from './server-host.ts'
 import {
   chromium,
@@ -217,7 +217,8 @@ async function startServerHost(): Promise<ServerHost> {
   })
   child.on('exit', (code, signal) => {
     serverHost = undefined
-    for (const p of pending.values()) p.reject(new Error(`the server host ended (${code ?? signal}); its log:\n${logged()}`))
+    for (const p of pending.values())
+      p.reject(new Error(`the server host ended (${code ?? signal}); its log:\n${logged()}`))
     pending.clear()
   })
   return {
@@ -356,7 +357,12 @@ const CHANGES = () => {
       () => (pending = false),
     )
   }
-  new MutationObserver(notify).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  new MutationObserver(notify).observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  })
   for (const type of ['scroll', 'resize', 'load', 'toggle', 'transitionend', 'animationend'])
     addEventListener(type, notify, { capture: true, passive: true })
 }
@@ -428,20 +434,34 @@ function loggedIn(all: Record<string, any>[], output: string): Record<string, an
  * server with it.
  */
 export function project(options: Parameters<typeof makeProject>[0] = {}): Promise<Project> {
-  return timed('project()', () => makeProject(options))
+  return timed('project()', async () => {
+    // registered before anything can throw, so that a project that failed to start, or a test that
+    // fails before the line that registers its close(), is stopped all the same (see leftOpen)
+    const left: Left = { close: async () => {}, kill() {} }
+    leftOpen.add(left)
+    try {
+      return await makeProject(options, left)
+    } catch (error) {
+      await left.close()
+      throw error
+    }
+  })
 }
 
-async function makeProject({
-  config,
-  pages = {},
-  files = {},
-  ownServer = false,
-}: {
-  config?: string
-  pages?: Record<string, string>
-  files?: Record<string, string>
-  ownServer?: boolean
-} = {}): Promise<Project> {
+async function makeProject(
+  {
+    config,
+    pages = {},
+    files = {},
+    ownServer = false,
+  }: {
+    config?: string
+    pages?: Record<string, string>
+    files?: Record<string, string>
+    ownServer?: boolean
+  } = {},
+  left: Left,
+): Promise<Project> {
   // started now, to load while the project is made
   const host = ownServer ? null : hosted()
   // short: the terminal's socket lives in it
@@ -455,6 +475,9 @@ async function makeProject({
   delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
   let unwatch = () => {}
+  let closing: Promise<void> | undefined
+  left.close = close
+  left.kill = killNow
   const cli = (...args: string[]) => commandOutput(args, dir, env)
   // in this process: every test makes a project, and a process for each command takes long
   const inProcess = async (...args: string[]) => {
@@ -470,7 +493,7 @@ async function makeProject({
     fs.writeFileSync(path.join(dir, file), text, { mode: 0o755 })
   }
   const page = (name: string, source: string) => {
-    const file = path.join(dir, '.workpad', 'pages', `${name}.md`)
+    const file = path.join(dir, '.workpad', 'pads', `${name}.md`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, source)
     return file
@@ -542,7 +565,21 @@ async function makeProject({
     },
     close: () => timed('close', close),
   }
-  async function close() {
+  /** Stop what is left, at once and without waiting: the test process is ending (see leftOpen). */
+  function killNow() {
+    unwatch()
+    for (const c of children) if (c.pid && c.exitCode === null && c.signalCode === null) signal(c.pid, 'SIGKILL')
+    const pid = serverPid(dir)
+    // a server in the host ends with the host
+    if (pid && pid !== process.pid) signal(pid, 'SIGKILL', true)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+  }
+  // idempotent: the test's own close() and the sweep of what it left may both run
+  function close(): Promise<void> {
+    return (closing ??= stop().finally(() => leftOpen.delete(left)))
+  }
+  async function stop() {
     unwatch()
     // each waited for: a server among them (a `workpad serve` of the test's) still writing to the
     // folder could make it again after it is removed
@@ -556,15 +593,66 @@ async function makeProject({
       }
     const pid = serverPid(dir)
     // the host's: only this project's server stops, the host goes on serving the others
-    const h = host && (await host)
+    const h = host && (await host.catch(() => null))
     if (h && pid === h.pid)
       await h.ask({ op: 'close', dir }).catch(() => {
         /* the host ended: its servers with it */
       })
-    else if (pid) await stopProcess(pid)
+    else if (pid) {
+      // its group too: a server `workpad show` started leads one of its own
+      signal(pid, 'SIGTERM', true)
+      await stopProcess(pid)
+    }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     fs.rmSync(state, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
+}
+
+/** A project a test made and hasn't closed: how to stop it (see leftOpen). */
+interface Left {
+  close(): Promise<void>
+  /** at once, without waiting: the process is ending */
+  kill(): void
+}
+
+/**
+ * The projects a test made and hasn't closed yet. A test that fails (or times out) before the line
+ * that registers its close(), or whose project() itself failed, would leave its server running: for
+ * a project of its own (`ownServer`) a process that lives until the test process ends, which in a
+ * lane of many files (scripts/browser-pool.ts, --test-isolation=none) is minutes later. So each
+ * test starts by closing what the ones before it left, and the process's end kills what is left
+ * (also on SIGTERM and SIGINT, which run no exit handler by themselves). The test's own teardown
+ * (t.after) runs after its afterEach hooks, so nothing is closed at the end of the test itself.
+ */
+const leftOpen = new Set<Left>()
+
+function signal(pid: number, sig: NodeJS.Signals, group = false) {
+  // a detached server leads a group of its own: its terminal host and the like go with it
+  for (const target of group ? [-pid, pid] : [pid])
+    try {
+      process.kill(target, sig)
+    } catch {
+      /* gone already, or not a group leader */
+    }
+}
+
+if (process.env.NODE_TEST_CONTEXT || process.execArgv.includes('--test')) {
+  beforeEach(async () => {
+    await Promise.all([...leftOpen].map(p => p.close()))
+  })
+  after(async () => {
+    await Promise.all([...leftOpen].map(p => p.close()))
+  })
+  const sweep = () => {
+    for (const p of leftOpen) p.kill()
+    leftOpen.clear()
+  }
+  process.on('exit', sweep)
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
+    process.on(sig, () => {
+      sweep()
+      process.exit(128 + { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }[sig])
+    })
 }
 
 /**

@@ -13,6 +13,7 @@ import { createServer } from './server.ts'
 import { createHub } from './hub.ts'
 import { appendEvent } from './events.ts'
 import { connect, WorkpadError, type FormInfo, type LiveEvent } from './api.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const PLAN = `# Plan
 
@@ -36,9 +37,9 @@ after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function makeProject(rel: string, pages: Record<string, string>) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${name}.md`), text)
   return dir
 }
 
@@ -68,15 +69,15 @@ const log = proj.eventsFile
 const message = appendEvent(
   log,
   {
-    page: 'plan',
+    pad: 'plan',
     type: 'chat:message',
     data: { chat: 'merge', text: 'Checks pass.\n\n:::form{name=check}\n**Ready to merge?**\n\n:button[Yes]\n:::\n' },
   },
   'cli',
   'lead',
 )
-appendEvent(log, { page: '', type: 'workpad:name', data: { name: 'Lead' } }, 'cli', 'lead')
-appendEvent(log, { page: 'plan', type: 'workpad:subscribe' }, 'cli', 'lead')
+appendEvent(log, { pad: '', type: 'workpad:name', data: { name: 'Lead' } }, 'cli', 'lead')
+appendEvent(log, { pad: 'plan', type: 'workpad:subscribe' }, 'cli', 'lead')
 
 const get = async (route: string) => {
   const res = await fetch(`${base}${route}`)
@@ -93,7 +94,7 @@ const post = async (route: string, body: unknown, withToken = true) => {
 
 test('GET /api/wp/projects: the one project a server of its own serves', async () => {
   const { body } = await get('/api/wp/projects')
-  assert.deepEqual(body, [{ base: '', name: 'own', label: 'own', dir, entry: null }])
+  assert.deepEqual(body, [{ base: '', name: 'own', label: 'own', dir, server: null }])
 })
 
 test('GET /api/wp/forms: each question with its text, options, buttons, anchor, when asked, state', async () => {
@@ -105,9 +106,9 @@ test('GET /api/wp/forms: each question with its text, options, buttons, anchor, 
   const [merge, scope, check] = body as [FormInfo, FormInfo, FormInfo]
   assert.equal(merge.question, 'Merge !2152?')
   assert.deepEqual(merge.options, [
-    { field: 'go', label: 'Yes, merge', value: 'yes', kind: 'radio', recommended: true, other: false },
-    { field: 'go', label: 'Not yet', value: 'no', kind: 'radio', recommended: false, other: false },
-    { field: 'go', label: 'Other', value: '', kind: 'radio', recommended: false, other: true },
+    { field: 'go', label: 'Yes, merge', value: 'yes', kind: 'radio', recommended: true, other: false, line: null },
+    { field: 'go', label: 'Not yet', value: 'no', kind: 'radio', recommended: false, other: false, line: null },
+    { field: 'go', label: 'Other', value: '', kind: 'radio', recommended: false, other: true, line: null },
   ])
   assert.deepEqual(merge.buttons, ['Send'])
   assert.equal(merge.anchor, 'form:merge')
@@ -141,15 +142,15 @@ test('GET /api/wp/forms: each question with its text, options, buttons, anchor, 
 })
 
 test('POST /api/wp/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
-  assert.equal((await post('/api/wp/forms/hold', { page: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
-  const wrong = await post('/api/wp/forms/hold', { page: 'plan', forms: ['nope'], reason: 'x' })
+  assert.equal((await post('/api/wp/forms/hold', { pad: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
+  const wrong = await post('/api/wp/forms/hold', { pad: 'plan', forms: ['nope'], reason: 'x' })
   assert.equal(wrong.status, 400)
   assert.match(wrong.body.error, /no form nope on plan: its questions are merge, scope, merge\/check/)
-  assert.equal((await post('/api/wp/forms/hold', { page: 'plan', forms: ['merge'] })).status, 400)
-  assert.equal((await post('/api/wp/forms/hold', { page: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
+  assert.equal((await post('/api/wp/forms/hold', { pad: 'plan', forms: ['merge'] })).status, 400)
+  assert.equal((await post('/api/wp/forms/hold', { pad: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
 
   const held = await post('/api/wp/forms/hold', {
-    page: 'plan',
+    pad: 'plan',
     forms: ['merge'],
     reason: 'waits for !2145',
     agent: 'lead',
@@ -161,61 +162,71 @@ test('POST /api/wp/forms/hold and /release: the token needed, refusals said, the
   assert.equal(merge.state, 'held')
   assert.equal(merge.hold?.reason, 'waits for !2145')
   assert.equal(merge.hold?.by, 'lead')
-  const status = (await get('/api/wp/status?page=plan')).body[0]
+  const status = (await get('/api/wp/status?pad=plan')).body[0]
   assert.ok(!status.open.includes('merge'))
   assert.deepEqual(
     status.held.map((h: { name: string }) => h.name),
     ['merge'],
   )
 
-  assert.equal((await post('/api/wp/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
+  assert.equal((await post('/api/wp/forms/release', { pad: 'plan', forms: ['merge'] })).status, 200)
   assert.equal(((await get('/api/wp/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
-  const again = await post('/api/wp/forms/release', { page: 'plan', forms: ['merge'] })
+  const again = await post('/api/wp/forms/release', { pad: 'plan', forms: ['merge'] })
   assert.equal(again.status, 400)
   assert.match(again.body.error, /merge isn't held on plan/)
 })
 
-test('POST /api/wp/page: writes a page (the token needed), a page made subscribed to by its writer', async () => {
-  assert.equal((await post('/api/wp/page', { page: 'notes/new', markdown: '# New\n' }, false)).status, 403)
-  assert.equal((await post('/api/wp/page', { page: '../escape', markdown: 'x' })).status, 400)
-  const made = await post('/api/wp/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
+test('POST /api/wp/pad: writes a page (the token needed), a page made subscribed to by its writer', async () => {
+  assert.equal((await post('/api/wp/pad', { pad: 'notes/new', markdown: '# New\n' }, false)).status, 403)
+  assert.equal((await post('/api/wp/pad', { pad: '../escape', markdown: 'x' })).status, 400)
+  const made = await post('/api/wp/pad', { pad: 'notes/new', markdown: '# New\n', agent: 'writer' })
   assert.deepEqual(made.body, {
-    page: 'notes/new',
-    file: path.join(dir, '.workpad/pages/notes/new.md'),
+    pad: 'notes/new',
+    file: path.join(dir, '.workpad/pads/notes/new.md'),
     url: '/notes/new',
     created: true,
   })
   assert.equal(fs.readFileSync(made.body.file, 'utf8'), '# New\n')
-  const again = await post('/api/wp/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
+  const again = await post('/api/wp/pad', { pad: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
   assert.equal(again.body.created, false)
   const subs = (await get('/api/wp/subscriptions?agent=writer')).body
   assert.deepEqual(
-    subs.map((s: { page: string }) => s.page),
+    subs.map((s: { pad: string }) => s.pad),
     ['notes/new'],
   )
-  const pages = (await get('/api/wp/pages')).body as { page: string; title: string; forms: string[]; url: string }[]
-  assert.deepEqual(pages.map(p => [p.page, p.title]).toSorted(), [
+  const pages = (await get('/api/wp/pads')).body as { pad: string; title: string; forms: string[]; url: string }[]
+  assert.deepEqual(pages.map(p => [p.pad, p.title]).toSorted(), [
     ['notes/new', 'Newer'],
     ['plan', 'Plan'],
   ])
-  assert.deepEqual(pages.find(p => p.page === 'plan')!.forms, ['merge', 'scope', 'merge/check'])
-  fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
+  assert.deepEqual(pages.find(p => p.pad === 'plan')!.forms, ['merge', 'scope', 'merge/check'])
+  // ?pad= narrows the list; the old ?page= is not read
+  assert.deepEqual(((await get('/api/wp/pads?pad=plan')).body as { pad: string }[]).map(p => p.pad), ['plan'])
+  assert.equal((await get('/api/wp/pads?page=plan')).body.length, 2)
+  fs.rmSync(path.join(dir, '.workpad/pads/notes'), { recursive: true })
+})
+
+test("the old names answer nothing: /api/wp/page and /api/wp/pages are gone", async () => {
+  assert.equal((await fetch(`${base}/api/wp/pages`)).status, 404)
+  assert.equal((await fetch(`${base}/api/wp/page?pad=plan`)).status, 404)
+  assert.equal((await post('/api/wp/page', { page: 'old', markdown: '# Old\n' })).status, 404)
+  assert.ok(!fs.existsSync(path.join(dir, '.workpad/pads/old.md')))
 })
 
 test('POST /api/wp/archive and /destroy: the token needed, archived kept in archive/, destroyed gone with its events', async () => {
-  const pages = path.join(dir, '.workpad/pages')
+  const pages = path.join(dir, '.workpad/pads')
   fs.writeFileSync(path.join(pages, 'old.md'), '# Old\n\n:::form{name=why}\n:text[Why]{name=why}\n:::\n')
   fs.writeFileSync(path.join(pages, 'spent.md'), '# Spent\n')
-  appendEvent(log, { page: 'old', type: 'why', data: { why: 'kept' } })
-  appendEvent(log, { page: 'spent', type: 'chat:message', data: { chat: 'page', text: 'gone' } })
+  appendEvent(log, { pad: 'old', type: 'why', data: { why: 'kept' } })
+  appendEvent(log, { pad: 'spent', type: 'chat:message', data: { chat: 'pad', text: 'gone' } })
 
   // without the token, or from another site with it: refused, nothing touched
-  assert.equal((await post('/api/wp/archive', { page: 'old' }, false)).status, 403)
-  assert.equal((await post('/api/wp/destroy', { page: 'spent' }, false)).status, 403)
+  assert.equal((await post('/api/wp/archive', { pad: 'old' }, false)).status, 403)
+  assert.equal((await post('/api/wp/destroy', { pad: 'spent' }, false)).status, 403)
   const crossSite = await fetch(`${base}/api/wp/destroy`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': token, origin: 'https://elsewhere.example' },
-    body: JSON.stringify({ page: 'spent' }),
+    body: JSON.stringify({ pad: 'spent' }),
   })
   assert.equal(crossSite.status, 403)
   await crossSite.body?.cancel()
@@ -223,11 +234,11 @@ test('POST /api/wp/archive and /destroy: the token needed, archived kept in arch
 
   // what is no page
   assert.equal((await post('/api/wp/archive', {})).status, 400)
-  assert.equal((await post('/api/wp/destroy', { page: '../plan' })).status, 400)
-  assert.equal((await post('/api/wp/destroy', { page: '-/README.md' })).status, 400)
-  assert.equal((await post('/api/wp/archive', { page: 'nothing' })).status, 404)
+  assert.equal((await post('/api/wp/destroy', { pad: '../plan' })).status, 400)
+  assert.equal((await post('/api/wp/destroy', { pad: '-/README.md' })).status, 400)
+  assert.equal((await post('/api/wp/archive', { pad: 'nothing' })).status, 404)
 
-  const archived = await post('/api/wp/archive', { page: 'old' })
+  const archived = await post('/api/wp/archive', { pad: 'old' })
   assert.equal(archived.status, 200)
   assert.equal(archived.body.how, 'archive')
   assert.equal(archived.body.file, true)
@@ -235,26 +246,26 @@ test('POST /api/wp/archive and /destroy: the token needed, archived kept in arch
   assert.equal(path.dirname(archived.body.archive), path.join(dir, '.workpad/archive'))
   assert.match(fs.readFileSync(archived.body.archive, 'utf8'), /# Old[\s\S]*# Archived[\s\S]*why: kept/)
   assert.ok(!fs.existsSync(path.join(pages, 'old.md')), 'its file left the pages')
-  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"old"'), 'its events left the log')
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"pad":"old"'), 'its events left the log')
 
-  const destroyed = await post('/api/wp/destroy', { page: 'spent' })
+  const destroyed = await post('/api/wp/destroy', { pad: 'spent' })
   assert.equal(destroyed.status, 200)
-  assert.deepEqual(destroyed.body, { page: 'spent', how: 'destroy', file: true, archive: null, events: 1 })
+  assert.deepEqual(destroyed.body, { pad: 'spent', how: 'destroy', file: true, archive: null, events: 1 })
   assert.ok(!fs.existsSync(path.join(pages, 'spent.md')))
-  assert.ok(!fs.readFileSync(log, 'utf8').includes('"page":"spent"'))
+  assert.ok(!fs.readFileSync(log, 'utf8').includes('"pad":"spent"'))
   assert.ok(!fs.readdirSync(path.join(dir, '.workpad/archive')).some(f => f.startsWith('spent')), 'nothing kept')
   assert.ok(fs.existsSync(path.join(pages, 'plan.md')), 'the other page stays')
   fs.rmSync(path.join(dir, '.workpad/archive'), { recursive: true })
 })
 
 test('GET /api/wp/anchors, /api/wp/agents, /api/wp/chats', async () => {
-  const anchors = (await get('/api/wp/anchors?page=plan')).body as { id: string }[]
+  const anchors = (await get('/api/wp/anchors?pad=plan')).body as { id: string }[]
   assert.ok(anchors.some(a => a.id === 'form:merge'))
-  assert.equal((await get('/api/wp/anchors?page=gone')).status, 404)
+  assert.equal((await get('/api/wp/anchors?pad=gone')).status, 404)
 
   // someone listening now: seen now, listening on its page
   const stop = new AbortController()
-  const listening = await fetch(`${base}/api/wp/listen?page=plan&agent=bob`, { signal: stop.signal })
+  const listening = await fetch(`${base}/api/wp/listen?pad=plan&agent=bob`, { signal: stop.signal })
   try {
     const agents = (await get('/api/wp/agents')).body as {
       id: string
@@ -268,14 +279,14 @@ test('GET /api/wp/anchors, /api/wp/agents, /api/wp/chats', async () => {
     assert.deepEqual(lead.subscribed, ['plan'])
     assert.deepEqual(lead.listening, [])
     const bob = agents.find(a => a.id === 'bob')!
-    assert.deepEqual(bob.listening, [{ page: 'plan', type: null }])
+    assert.deepEqual(bob.listening, [{ pad: 'plan', type: null }])
     assert.ok(Date.now() - Date.parse(bob.lastSeen) < 5000)
   } finally {
     stop.abort()
     await listening.body?.cancel().catch(() => {})
   }
 
-  const chats = (await get('/api/wp/chats?page=plan')).body as {
+  const chats = (await get('/api/wp/chats?pad=plan')).body as {
     chat: string
     messages: { id: string }[]
     awaitingReply: boolean
@@ -328,7 +339,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'scope', data: { what: ['Pages'] } }),
+      body: JSON.stringify({ pad: 'plan', type: 'scope', data: { what: ['Pages'] } }),
     })
   ).json()
   await reading
@@ -350,7 +361,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   }
   assert.equal(replay[0]?.id, answer.id)
 
-  assert.equal((await wp.form('plan#scope'))?.state, 'pending')
+  assert.equal((await wp.form('plan#scope'))?.state, 'not-received')
   assert.deepEqual((await wp.form('plan#scope'))?.answer?.data, { what: ['Pages'] })
   const done = await wp.handled(got[0]!)
   assert.deepEqual(
@@ -363,7 +374,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   // settle; status with its project
   const settled = await wp.settle('plan#merge')
   assert.deepEqual(settled.forms, ['merge'])
-  const [plan] = await wp.status({ page: 'plan' })
+  const [plan] = await wp.status({ pad: 'plan' })
   assert.equal(plan!.project, '')
   assert.deepEqual(plan!.open, ['merge/check'])
 })
@@ -399,9 +410,9 @@ test('the shared server: the lists across projects, each with its project; write
   const projects = (await (await fetch(`${hubBase}/api/wp/projects`)).json()) as {
     base: string
     dir: string
-    entry: string
+    server: string
   }[]
-  assert.deepEqual(projects.map(p => [p.dir, p.entry]).toSorted(), [
+  assert.deepEqual(projects.map(p => [p.dir, p.server]).toSorted(), [
     [a, 'root'],
     [b, 'root'],
   ])
@@ -410,7 +421,7 @@ test('the shared server: the lists across projects, each with its project; write
   const wp = await connect(hubBase)
   const open = await wp.forms({ state: 'open' })
   assert.deepEqual(
-    open.map(f => [f.project, f.page, f.name]).toSorted(),
+    open.map(f => [f.project, f.pad, f.name]).toSorted(),
     [
       [baseOf(a), 'plan', 'merge'],
       [baseOf(a), 'plan', 'scope'],
@@ -423,7 +434,7 @@ test('the shared server: the lists across projects, each with its project; write
   assert.equal((await wp.forms({ project: b })).length, 1)
   // a write needs the project: a form from the list says it; the token is read from its folder
   await wp.hold(ok, 'waits for a')
-  assert.equal((await wp.form({ project: baseOf(b), page: 'other', name: 'ok' }))?.state, 'held')
+  assert.equal((await wp.form({ project: baseOf(b), pad: 'other', name: 'ok' }))?.state, 'held')
   await assert.rejects(wp.hold('other#ok', 'x'), /name the project/)
   // per-project routes, put together
   const statuses = await wp.status()
@@ -450,8 +461,8 @@ test('the shared server: one stream of every project, each event with its projec
     }
   })()
   await new Promise(r => setTimeout(r, 300))
-  appendEvent(path.join(a, '.workpad', 'events.ndjson'), { page: 'plan', type: 'merge', data: { go: 'yes' } })
-  appendEvent(path.join(b, '.workpad', 'events.ndjson'), { page: 'other', type: 'ok', data: {} })
+  appendEvent(path.join(a, '.workpad', 'events.ndjson'), { pad: 'plan', type: 'merge', data: { go: 'yes' } })
+  appendEvent(path.join(b, '.workpad', 'events.ndjson'), { pad: 'other', type: 'ok', data: {} })
   await reading
   stop.abort()
   const projects = (await wp.projects()).map(p => [p.dir, p.base])

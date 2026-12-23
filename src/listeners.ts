@@ -34,7 +34,7 @@ export function createRegistry(): Registry {
     list: (page = null) =>
       [...listeners]
         .filter(l => page == null || covers(l, page))
-        .map(({ page, type, agent, unfollowed }) => ({ page, type, agent, ...(unfollowed && { unfollowed }) })),
+        .map(({ pad, type, agent, unfollowed }) => ({ pad, type, agent, ...(unfollowed && { unfollowed }) })),
     add(l) {
       listeners.add(l)
       changed()
@@ -49,8 +49,8 @@ export function createRegistry(): Registry {
     move(from, to) {
       let moved = false
       for (const l of listeners)
-        if (l.page === from) {
-          l.page = to
+        if (l.pad === from) {
+          l.pad = to
           moved = true
         }
       if (moved) changed()
@@ -73,7 +73,7 @@ export interface Snapshot {
 
 /** The listener a /api/wp/listen request asks for. */
 export const listenerOf = (q: URLSearchParams): Listener => ({
-  page: q.get('page') || '',
+  pad: q.get('pad') || '',
   type: q.get('type') || null,
   agent: q.get('agent') || null,
   ...(q.has('unfollowed') && { unfollowed: true as const }),
@@ -89,12 +89,12 @@ export const listenerOf = (q: URLSearchParams): Listener => ({
 export const follows = (l: Listener, page: string): boolean => !l.unfollowed && !l.type && covers(l, page)
 
 /**
- * What a listen on the unfollowed pages (`workpad listen --unfollowed`) is told (`event: pages`), at
+ * What a listen on the unfollowed pages (`workpad listen --unfollowed`) is told (`event: pads`), at
  * once and whenever it changes: per project, the pages no one follows now; a project with none is
  * left out.
  */
 export interface Unfollowed {
-  projects: (Followed & { pages: string[] })[]
+  projects: (Followed & { pads: string[] })[]
 }
 
 /** What a held stream's `open` gets: write an event (`event`, its data as JSON, and its `id` if any). */
@@ -153,7 +153,7 @@ export function heldStream(
 }
 
 /**
- * Hold a listen of the shared server's (/api/wp/listen?entry, ?unfollowed) open as an event
+ * Hold a listen of the shared server's (/api/wp/listen?server, ?unfollowed) open as an event
  * stream (with a ping, so nothing between closes it as idle). `send` writes an event on it; `onEnd`
  * runs once, when the agent goes or `end` is called.
  */

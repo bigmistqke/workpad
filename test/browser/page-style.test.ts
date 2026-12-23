@@ -8,7 +8,7 @@ test('a page brings its own stylesheet, last; a page without one is unaffected',
     config: "export default { style: new URL('./site.css', import.meta.url) }\n",
     files: {
       '.workpad/site.css': 'body { background: rgb(1, 2, 3) }',
-      '.workpad/pages/own.css':
+      '.workpad/pads/own.css':
         '[data-wp-frame="header"] { display: none } body { outline: 3px solid rgb(255, 0, 0); background: rgb(9, 9, 9) }',
     },
     pages: {

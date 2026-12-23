@@ -41,8 +41,8 @@ function tempLog(): string {
 }
 
 /** What the reader sends (a form submit) and what an agent writes (through the command line). */
-const reader = (log: string, page: string, type = 'pick') => appendEvent(log, { page, type, data: {} })
-const agent = (log: string, page: string, type = 'chat:message') => appendEvent(log, { page, type, data: {} }, 'cli')
+const reader = (log: string, page: string, type = 'pick') => appendEvent(log, { pad: page, type, data: {} })
+const agent = (log: string, page: string, type = 'chat:message') => appendEvent(log, { pad: page, type, data: {} }, 'cli')
 
 /** Hand out without following, collecting what is handed. */
 async function backlog(log: string, filter = {}, options = {}) {
@@ -82,7 +82,7 @@ test('follow gets new events in order, and a line written in two parts once, who
   const got: string[] = []
   const stop = follow(log, read(log).end, e => got.push(e.id), FAST)
   const b = reader(log, 'p')
-  fs.appendFileSync(log, '{"id":"c","ts":"","page":"p","type":"x","action":null,')
+  fs.appendFileSync(log, '{"id":"c","ts":"","pad":"p","type":"x","action":null,')
   await sleep(30)
   fs.appendFileSync(log, '"data":{}}\n')
   await sleep(30)
@@ -102,7 +102,7 @@ test("receivedIds counts only the command line's marks", () => {
   const log = tempLog()
   const e = reader(log, 'p')
   // a browser could append an event of this type; it must not count
-  appendEvent(log, { page: 'p', type: 'workpad:received', data: { event: e.id } })
+  appendEvent(log, { pad: 'p', type: 'workpad:received', data: { event: e.id } })
   assert.equal(receivedIds(readEvents(log)).has(e.id), false)
   receive(log, e)
   assert.equal(receivedIds(readEvents(log)).has(e.id), true)
@@ -129,7 +129,7 @@ test('hands out the backlog, and marks it taken; again, marked so, until it is h
 test('handled: acknowledged, or the agent replied after it, in its chat (for a form in a message, the one it is in; for a comment, the chat born about it) or to it', () => {
   const log = tempLog()
   const at = (data: Record<string, unknown>, type = 'chat:message', from?: 'cli') =>
-    appendEvent(log, { page: 'p', type, data }, from)
+    appendEvent(log, { pad: 'p', type, data }, from)
   const form = at({ choice: 'A' }, 'pick')
   const question = at({ chat: 'talk', text: '?' })
   const comment = at({ text: 'odd' }, 'comments:new')
@@ -151,8 +151,8 @@ test('handled: acknowledged, or the agent replied after it, in its chat (for a f
   )
   // a reply before the answer doesn't handle it
   const early = tempLog()
-  appendEvent(early, { page: 'p', type: 'chat:message', data: { chat: 'x', text: 'hi' } }, 'cli')
-  const after = appendEvent(early, { page: 'p', type: 'chat:message', data: { chat: 'x', text: '?' } })
+  appendEvent(early, { pad: 'p', type: 'chat:message', data: { chat: 'x', text: 'hi' } }, 'cli')
+  const after = appendEvent(early, { pad: 'p', type: 'chat:message', data: { chat: 'x', text: '?' } })
   assert.equal(handledIds(readEvents(early)).has(after.id), false)
 })
 
@@ -175,8 +175,8 @@ test('a batch: all there is at once; with nothing there, the first to come', asy
 test('an agent is handed the reader’s events and other agents’, never its own, nor an unsigned one', async () => {
   const log = tempLog()
   const unsigned = agent(log, 'p')
-  const mine = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'a')
-  const theirs = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'b')
+  const mine = appendEvent(log, { pad: 'p', type: 'chat:message', data: {} }, 'cli', 'a')
+  const theirs = appendEvent(log, { pad: 'p', type: 'chat:message', data: {} }, 'cli', 'b')
   const answer = reader(log, 'p')
   const got = (await backlog(log, {}, { agent: 'a', forAgent: forAgent(new Set(['chat:message'])) })).map(e => e.id)
   assert.deepEqual(got, [theirs.id, answer.id])
@@ -188,7 +188,7 @@ test('its own is also what it wrote under another id: named by WORKPAD_AGENT in 
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
   const say = (by: string, session: string | null = null) =>
-    appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text: 'on it' } }, 'cli', by, session)
+    appendEvent(log, { pad: 'p', type: 'chat:message', data: { chat: 'c', text: 'on it' } }, 'cli', by, session)
   // WORKPAD_AGENT=coord in session s1: both ids written down
   const named = say('coord', 's1')
   assert.equal(named.by, 'coord')
@@ -207,7 +207,7 @@ test('its own is also what it wrote under another id: named by WORKPAD_AGENT in 
 test('another agent’s message is handed out once; the reader’s answer again until it is handled', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
-  const theirs = appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text: 'done' } }, 'cli', 'worker')
+  const theirs = appendEvent(log, { pad: 'p', type: 'chat:message', data: { chat: 'c', text: 'done' } }, 'cli', 'worker')
   const answer = reader(log, 'p')
   const got = async (options: object = {}) =>
     (await backlog(log, {}, { agent: 'lead', forAgent: chat, ...options })).map(e => e.id)
@@ -223,8 +223,8 @@ test('another agent’s message is handed out once; the reader’s answer again 
 test('a reply settles what it answers: no listen hands it out again', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message', 'comments:new']))
-  const said = (type: string, data: Record<string, unknown>) => appendEvent(log, { page: 'p', type, data })
-  const reply = (type: string, data: Record<string, unknown>) => appendEvent(log, { page: 'p', type, data }, 'cli', 'a')
+  const said = (type: string, data: Record<string, unknown>) => appendEvent(log, { pad: 'p', type, data })
+  const reply = (type: string, data: Record<string, unknown>) => appendEvent(log, { pad: 'p', type, data }, 'cli', 'a')
   const inChat = said('chat:message', { chat: 'c', text: 'go?' })
   const comment = said('comments:new', { text: 'odd' })
   const form = said('pick', { choice: 'A' })
@@ -262,12 +262,12 @@ test("prune removes a page's events, and a follow goes on after it without passi
   agent(log, 'gone')
   reader(log, 'keep/below')
   const got: string[] = []
-  const stop = follow(log, read(log).end, e => got.push(`${e.page}:${e.type}`), FAST)
+  const stop = follow(log, read(log).end, e => got.push(`${e.pad}:${e.type}`), FAST)
   reader(log, 'keep', 'before')
   await sleep(30)
   assert.equal(prune(log, 'gone'), 2)
   assert.deepEqual(
-    readEvents(log).map(e => e.page),
+    readEvents(log).map(e => e.pad),
     ['keep', 'keep/below', 'keep'],
     'only exactly that page, not one that starts like it',
   )
@@ -280,7 +280,7 @@ test("prune removes a page's events, and a follow goes on after it without passi
 
 test("editEvent: an agent's event changes in place, its id and time kept; the reader's stays as sent", () => {
   const log = tempLog()
-  const mine = appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text: 'draft' } }, 'cli')
+  const mine = appendEvent(log, { pad: 'p', type: 'chat:message', data: { chat: 'c', text: 'draft' } }, 'cli')
   const theirs = reader(log, 'p')
   const edited = editEvent(log, mine.id, { text: 'formatted' })
   assert.deepEqual(edited, { ...mine, data: { chat: 'c', text: 'formatted' } })
@@ -320,13 +320,13 @@ test("prune with a filter: one type of a page's events, or one event; the rest s
 test('a channel catching up skips the past someone received, never the reader’s; what it never had comes', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
-  const said = (by: string) => appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', by)
+  const said = (by: string) => appendEvent(log, { pad: 'p', type: 'chat:message', data: {} }, 'cli', by)
   const old = said('b') // other agents' talk from before, received by one of them
   receive(log, old, 'c')
   const unread = said('b') // from before, received by nobody
   const answer = reader(log, 'p') // the reader's, received, not handled
   receive(log, answer, 'c')
-  const sub = appendEvent(log, { page: '', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'a')
+  const sub = appendEvent(log, { pad: '', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'a')
   const fresh = said('b')
   const since = hearing(readEvents(log)).since('a', 'p')
   assert.equal(since, sub.id)
@@ -345,7 +345,7 @@ test('a channel hearing a page from its confirm on skips the backlog before it, 
   const waiting = reader(log, 'p') // received by nobody
   const mine = reader(log, 'p') // this agent had it before (a session before a resume), not handled
   receive(log, mine, 'b')
-  const role = appendEvent(log, { page: '', type: 'workpad:role', data: { role: null, values: {} } }, 'cli', 'b')
+  const role = appendEvent(log, { pad: '', type: 'workpad:role', data: { role: null, values: {} } }, 'cli', 'b')
   const fresh = reader(log, 'p')
   const got = await backlog(log, {}, { agent: 'b', forAgent: chat, skipBefore: role.id })
   assert.deepEqual(got.map(e => e.id), [mine.id, fresh.id], 'what came after, and what it had')
@@ -354,10 +354,10 @@ test('a channel hearing a page from its confirm on skips the backlog before it, 
   assert.deepEqual(caught.map(e => e.id), [old.id, waiting.id])
 })
 
-test('the pages no one follows: only the reader’s answers, and none another agent received', async () => {
+test('the pads no one follows: only the reader’s answers, and none another agent received', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
-  appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'owner') // the page's agent talking
+  appendEvent(log, { pad: 'p', type: 'chat:message', data: {} }, 'cli', 'owner') // the page's agent talking
   const taken = reader(log, 'p') // its session received it, between turns
   receive(log, taken, 'owner')
   const mine = reader(log, 'p') // the coordinator had it before, and didn't handle it
@@ -379,7 +379,7 @@ test('the pages no one follows: only the reader’s answers, and none another ag
 
 test('Hearing.since: a subscription through the channel, on the page, above it or on every page; none when the page is also the agent’s otherwise', () => {
   const log = tempLog()
-  const sub = (page: string, data: Record<string, unknown> = {}) => appendEvent(log, { page, type: SUBSCRIBE, data }, 'cli', 'a')
+  const sub = (page: string, data: Record<string, unknown> = {}) => appendEvent(log, { pad: page, type: SUBSCRIBE, data }, 'cli', 'a')
   assert.equal(hearing(readEvents(log)).since('a', 'design/x'), null, 'not subscribed')
   const above = sub('design', { channel: true })
   assert.equal(hearing(readEvents(log)).since('a', 'design/x'), above.id)
@@ -393,7 +393,7 @@ test('a quiet chat message is handed to no agent, not even to a listen that asks
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))
   const say = (text: string, quiet?: boolean, from?: 'cli') =>
-    appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text, ...(quiet ? { quiet } : {}) } }, from, from && 'worker')
+    appendEvent(log, { pad: 'p', type: 'chat:message', data: { chat: 'c', text, ...(quiet ? { quiet } : {}) } }, from, from && 'worker')
   say('Read src/a.ts', true, 'cli')
   const theirs = say('done', false, 'cli')
   say('a status line of the reader’s side', true)
@@ -415,10 +415,10 @@ test('appendEvent refuses a page id with `..`, as a request that is wrong (400)'
   const file = tempLog()
   for (const page of ['../x', 'a/../../x', '..', 'a\\..\\x'])
     assert.throws(
-      () => appendEvent(file, { page, type: 'pick' }),
+      () => appendEvent(file, { pad: page, type: 'pick' }),
       (err: Error & { status?: number }) => err.status === 400 && /\.\./.test(err.message),
     )
   assert.equal(readEvents(file).length, 0)
   // a name with dots in it is a name
-  assert.equal(appendEvent(file, { page: 'a..b/c.d', type: 'pick' }).page, 'a..b/c.d')
+  assert.equal(appendEvent(file, { pad: 'a..b/c.d', type: 'pick' }).pad, 'a..b/c.d')
 })

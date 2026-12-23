@@ -13,7 +13,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // event, through which what it holds of the page follows it (src/moves.ts). Through the
   // server when one runs, so who listens on the page goes along and open tabs follow it
   const [fromArg, toArg] = positionals
-  if (!fromArg || !toArg || positionals.length > 2) throw new Error('usage: workpad mv <page|file> <new page>')
+  if (!fromArg || !toArg || positionals.length > 2) throw new Error('usage: workpad mv <pad|file> <new pad>')
   const proj = needProject()
   const from = pageId(proj, fromArg)
   const to = pageId(proj, toArg)

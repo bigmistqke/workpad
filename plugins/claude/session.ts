@@ -29,20 +29,39 @@ export const workpadAt = (dir: string, ...args: string[]): [string, string[]] =>
   ],
 ]
 
+/** A process as ps lists it: its parent, when it started (ms, NaN when unread), its name. */
+type Proc = { ppid: number; started: number; name: string }
+
+/**
+ * The machine's processes, from one ps, read once per process: a hook runs after every turn, and
+ * each ps it started cost it a process (null: ps failed). In the C locale `lstart` is five words
+ * (`Tue Dec 22 16:39:00 2026`) that Date.parse reads.
+ */
+let processes: Map<number, Proc> | null | undefined
+function processTable(): Map<number, Proc> | null {
+  if (processes !== undefined) return processes
+  const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,lstart=,comm='], {
+    encoding: 'utf8',
+    env: { ...process.env, LC_ALL: 'C' },
+  })
+  if (ps.status !== 0) return (processes = null)
+  processes = new Map()
+  for (const line of ps.stdout.split('\n')) {
+    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*)$/)
+    if (m) processes.set(Number(m[1]), { ppid: Number(m[2]), started: Date.parse(m[3]!), name: path.basename(m[4]!) })
+  }
+  return processes
+}
+
 /**
  * The pid of the claude process this one runs under: the nearest ancestor named `claude`, or null
  * when there is none (a claude run through node, a test, a terminal). One wrapper in between
  * (`npx workpad`) is looked past by name.
  */
 export function claudePid(): number | null {
-  const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
-  if (ps.status !== 0) return null
-  const parent = new Map<number, [number, string]>()
-  for (const line of ps.stdout.split('\n')) {
-    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)
-    if (m) parent.set(Number(m[1]), [Number(m[2]), path.basename(m[3])])
-  }
-  for (let p = process.ppid; p > 1 && parent.has(p); p = parent.get(p)![0]) if (parent.get(p)![1] === 'claude') return p
+  const table = processTable()
+  if (!table) return null
+  for (let p = process.ppid; p > 1 && table.has(p); p = table.get(p)!.ppid) if (table.get(p)!.name === 'claude') return p
   return null
 }
 
@@ -52,8 +71,7 @@ export function claudePid(): number | null {
  */
 export function claudeProcess(): string {
   const pid = claudePid() ?? process.ppid
-  const started = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' })
-  const at = started.status === 0 ? Date.parse(started.stdout.trim()) : NaN
+  const at = processTable()?.get(pid)?.started ?? NaN
   return Number.isNaN(at) ? String(pid) : `${pid}-${at / 1000}`
 }
 

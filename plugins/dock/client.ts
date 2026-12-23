@@ -189,7 +189,7 @@ function undock() {
 
 const mount: PluginMount = (root, page, core) => {
   // a page, not a list of pages
-  if (page.kind === 'pages' || page.kind === 'folder') return
+  if (page.kind === 'pads' || page.kind === 'folder') return
   // the reading area: the content, and what is no longer on it after it (page/gone.ts), whose chats
   // dock too
   main = root.closest<HTMLElement>('.wp-body') ?? root.querySelector<HTMLElement>('.wp-body') ?? root

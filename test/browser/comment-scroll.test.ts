@@ -23,7 +23,7 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'comments:new',
@@ -33,10 +33,10 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
   const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
   // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
   proj.cliAll([
-    ['append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id })],
+    ['append', '--pad', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id })],
     ...Array.from({ length: 14 }, (_, i) => [
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',

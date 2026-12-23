@@ -38,7 +38,7 @@ test('no churn: a page update leaves the chats, a settled form and tabs unwritte
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'p',
     '--type',
     'chat:message',

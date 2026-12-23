@@ -1,5 +1,5 @@
 // A form is a window (base.css .wp-window): a bar with its question's title and where it stands
-// ("● unanswered", "● waiting for an agent", …), and its body. A chat in it is no window of its own:
+// ("● open", "● not received", …), and its body. A chat in it is no window of its own:
 // a band across the form, edge to edge, its bar (its title, the unread badge, ↘) and every message
 // and its box under it; a form can hold several, prose between them, each named in the form
 // (`<form>/<name>`; a bare `::chat` is the form's own, put there). Folded (finished), the window
@@ -24,7 +24,7 @@ const shoot = async (page: Page, name: string, clip?: string) => {
 }
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 /** The docked chat, or none. */
 const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')?.dataset.chat ?? '')
@@ -63,7 +63,7 @@ Whichever we pick, the name goes in the config.
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><rect width="400" height="120" fill="#8ab"/></svg>'
 
 test('form window: its bar holds the title and the state; chats are bands across it, prose between', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { w: PAGE }, files: { '.workpad/pages/shot.svg': SVG } })
+  const proj = await project({ pages: { w: PAGE }, files: { '.workpad/pads/shot.svg': SVG } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -96,7 +96,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   )
   assert.equal(new Set(faces).size, 1, `one face: ${[...new Set(faces)].join(' | ')}`)
   const state = () => bar.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
-  await becomes(state, '"● unanswered"')
+  await becomes(state, '"● open"')
   // framed: its border, or in the page an inset line (base.css: what sticks draws its own)
   const frame = await form.evaluate(el => {
     const s = getComputedStyle(el)
@@ -164,8 +164,8 @@ test('form window: its bar holds the title and the state; chats are bands across
   await shoot(page, 'form-window-open', 'form[name=logger]')
 
   // the page's chat: its label is its title, no line of prose above it
-  const pageChat = page.locator('.wp-chat-window[data-chat=page]')
-  await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this page')
+  const pageChat = page.locator('.wp-chat-window[data-chat=pad]')
+  await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this pad')
   await becomes(() => page.locator('.wp-chat-block > p').count(), 0)
   await shoot(page, 'page-chat', '.wp-chat-block')
 
@@ -181,14 +181,14 @@ test('form window: its bar holds the title and the state; chats are bands across
   )
   await shoot(page, 'window-image', '.wp-window:has(img)')
 
-  // answering: "● waiting for an agent" in the bar
+  // answering: "● not received" in the bar
   await page.check('form[name=logger] input[value=pino]')
   await page.click('form[name=logger] button.wp-primary')
-  await until('pending', async () => ((await state()) === '"● waiting for an agent"' || null))
+  await until('pending', async () => ((await state()) === '"● not received"' || null))
 
   // an agent takes it: folded, its bar, the answer, a bar for each chat
-  const wait = proj.spawn('listen', '--page', 'w')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null, START)
+  const wait = proj.spawn('listen', '--pad', 'w')
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?pad=w'))).json()).length === 1 || null, START)
   await proj.handle('logger')
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
   const box = form.locator('.wp-folded')
@@ -240,7 +240,7 @@ test('form window: its bar holds the title and the state; chats are bands across
 })
 
 test('form window: --settles from a chat written in a form settles that form', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { s: PAGE }, files: { '.workpad/pages/shot.svg': SVG } })
+  const proj = await project({ pages: { s: PAGE }, files: { '.workpad/pads/shot.svg': SVG } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -249,7 +249,7 @@ test('form window: --settles from a chat written in a form settles that form', {
   await page.goto(proj.url('s'))
   await page.waitForSelector('form[name=logger][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 's', '--type', 'chat:message', '--data', '{"chat":"logger/pick"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 's', '--type', 'chat:message', '--data', '{"chat":"logger/pick"}', '--settles', '--text-file', '-'],
     { input: 'pino, then.\n' },
   )
   assert.equal(out.status, 0, out.stderr)

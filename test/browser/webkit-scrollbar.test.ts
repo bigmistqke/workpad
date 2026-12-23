@@ -41,7 +41,7 @@ test(
         if (!style.isConnected) document.head?.append(style)
       }).observe(document, { childList: true, subtree: true })
     }, SCROLLBARS)
-    proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
+    proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
     await page.goto(proj.url('c'))
     await until('the message', () =>
       page
@@ -74,7 +74,7 @@ test(
     ]
     await becomes(blocks, expected, 'as the page loads')
     // a message arriving into a laid-out page: the case the bug shows in
-    proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
+    proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
     await until('the second message', () =>
       page
         .locator('.wp-chat-bubble pre')

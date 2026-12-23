@@ -58,18 +58,18 @@ request carries the project's token (`authorized`), and two ways to keep up
 with the project:
 
 - `ctx.onChange(fn)` calls `fn` with each thing the server hears, until the
-  function it returns is called: `{ type: 'change', page }` (a page changed;
-  no `page`: every page may have), `{ type: 'events', pages }` (the log grew
-  on those pages; no `pages`: on any), `{ type: 'listeners' }` (an agent
+  function it returns is called: `{ type: 'change', pad }` (a pad changed;
+  no `pad`: every pad may have), `{ type: 'events', pads }` (the log grew
+  on those pads; no `pads`: on any), `{ type: 'listeners' }` (an agent
   started or stopped waiting), `{ type: 'style' }`, `{ type: 'reload' }`
-  (browser code changed), `{ type: 'files', urls }` (files beside the pages
-  changed), `{ type: 'created', page, title }` (`workpad new` made a page) and
+  (browser code changed), `{ type: 'files', urls }` (files beside the pads
+  changed), `{ type: 'created', pad, title }` (`workpad new` made a pad) and
   `{ type: 'elsewhere' }` (under a shared server, another project's). A
-  route that pushes to its page subscribes when its socket opens and stops
+  route that pushes to its pad subscribes when its socket opens and stops
   when it closes, so it needs no polling.
-- `ctx.follow(page, { dir })` says a tab shows `page` (with `dir`, the pages
+- `ctx.follow(pad, { dir })` says a tab shows `pad` (with `dir`, the pads
   listed under it), until the function it returns is called: the server
-  watches the page's file from then on, and counts the tab in what `workpad
+  watches the pad's file from then on, and counts the tab in what `workpad
   scroll` and `workpad new` say they reached.
 
 ```ts
@@ -82,17 +82,17 @@ with the project:
 ```
 
 workpad's own live channel is a route like that, of the core's own plugin,
-`wp`: `/api/wp/live`, which every page opens. That plugin is
+`wp`: `/api/wp/live`, which every pad opens. That plugin is
 always there, apart from the config (a config that fails to load still has
 it), and no other plugin can be named `wp`.
 
 A route needs the project's token, from the cookie a link from the command
 line sets or the `x-workpad-token` header, and the server refuses a request
-without it before the route runs. One that any page of the reader's may ask,
+without it before the route runs. One that any pad of the reader's may ask,
 and that runs nothing (the chat's message, a picture pasted into it), says
 `auth: false`. `route({ description, auth }, fn)` sets both; a
 `description` is what `workpad docs` says of the route. Such a route, asked
-with any method but GET, HEAD and OPTIONS, is refused when a page of another
+with any method but GET, HEAD and OPTIONS, is refused when a pad of another
 origin sends it (its `Origin`, or the browser's `Sec-Fetch-Site`), and when
 its body isn't `application/json` (a `raw` route checks its own type): any
 site open in the reader's browser could send a form there.
@@ -112,7 +112,7 @@ makes one of server-sent events, each `send(value)` an event whose data is
 `value` as JSON, ending when the function returns or the reader goes
 (`signal` aborts).
 
-A page that holds a connection open asks for a WebSocket, not a stream:
+A pad that holds a connection open asks for a WebSocket, not a stream:
 `upgradeWebSocket(req)` has the shape of Deno's `Deno.upgradeWebSocket`. It
 gives the `socket`, not yet open, and the `response` the route returns; once
 it does, the server answers the upgrade and the socket opens (what was sent
@@ -124,7 +124,7 @@ browser keeps at most six HTTP/1.1 connections to an origin, every workpad
 tab shares one, and each open stream holds one of the six; WebSockets don't
 count. An upgrade goes to the `GET` route of its path, checked as its
 request is (the token, unless the route says `auth: false`), and its origin
-always, as the page's own channel's: a WebSocket has no CORS. Text only:
+always, as the pad's own channel's: a WebSocket has no CORS. Text only:
 `send` takes a string, and binary messages from the browser are dropped; a
 message is at most 1 MiB, a longer one closes the socket with 1009. A route
 that returns any other Response turns the upgrade down with it, and
@@ -153,11 +153,11 @@ A plugin can't be named `wp`, whose routes are workpad's own API (`/api/wp/…`)
 
 ## Writing a plugin
 
-Everything that extends workpad is a plugin: syntax for pages (blocks),
-behaviour on every page, commands, routes, events, and what goes in the
-page's slots (its header bar, a panel beside the text, a drawer, the corner),
+Everything that extends workpad is a plugin: syntax for pads (blocks),
+behaviour on every pad, commands, routes, events, and what goes in the
+pad's slots (its header bar, a panel beside the text, a drawer, the corner),
 and buttons on other plugins' windows: a
-`<template data-wp-window-button for="…">` on the page is copied into the bar
+`<template data-wp-window-button for="…">` on the pad is copied into the bar
 of every window its `for` selector matches, as the dock's ↘ is into each
 window that states `data-wp-dockable` (a chat's).
 A plugin is an object with a name, and everything it adds lives under that
@@ -165,3 +165,42 @@ name. Local plugins go in `.workpad/plugins/`.
 
 How to write one, with examples, is in [plugins/README.md](../plugins/README.md);
 the plugins in that folder are the built-in ones.
+
+### Migration steps
+
+A plugin that changes the shape of what it keeps (its events, its blocks in
+pads, its files) brings a step for it in `migrations`, beside its `events`
+and `commands`; `workpad migrate` runs those a project hasn't had (see
+[Migrating a project](commands.md#migrating-a-project)). A step is data:
+its number (the plugin's next, from 1), a title, and parts.
+
+```ts
+import { definePlugin, step, renameAttribute } from '@bigmistqke/workpad'
+
+export default definePlugin({
+  name: 'task',
+  migrations: [
+    step(1, '::task{page=} is pad=', {
+      after: { workpad: 1 },
+      events: { 'task:plan': e => ('text' in e.data ? { ...e, data: planOf(e.data.text) } : e) },
+      blocks: { task: b => renameAttribute(b, 'page', 'pad') },
+    }),
+  ],
+})
+```
+
+| part | what it changes |
+| --- | --- |
+| `events` | per event type, a function from the old event to the new one; `null` drops it, a list puts several in its place; `'*'` every event, before the others. In the log and in the gone records; ids and order kept |
+| `blocks` | per directive name, in pads and archived pads: a block returned with another name, attributes or label has its opening written anew, one with another `text` is written whole; the rest of the pad stays byte for byte, code untouched. The reader's seen flags follow a rewritten block |
+| `links` | an anchor renamed in the links of pads and archived pads: `{ '#chat:page': '#chat:pad' }` |
+| `files` | a file or folder under `.workpad` (`*` any name, `**` any folders, a folder ends in `/`): `{ moveTo }`, `{ write }`, `{ remove: true }`, or a function, text in and out (for `.json`, its value) |
+| `after` | another owner's step it needs first: `{ workpad: 1 }` |
+| `config` | what the project's `config.ts` must change by hand, one sentence each; it is never rewritten |
+| `run(tree)` | anything else, after the parts: `tree` reads and writes `.workpad` as the steps before left it (`read`, `write`, `move`, `remove`, `list`, `events`, `carryFlags`), and `note` says what changed for the dry run |
+
+A step changes only what it finds old (`e.data.chat === 'page'`), so run on
+data already new it changes nothing. Typed with the event shapes before and
+after, `step<V1, V2>(…)`, a type whose shape changed needs a function, and
+that function must return the new shape: `npm run check` finds a step
+forgotten.

@@ -4,14 +4,14 @@ A workpad for you and your agent.
 
 Some things are too much for text in a terminal: a plan with open questions,
 a comparison, the state of a long-running task. With workpad the agent
-writes them as a markdown page, and you read the page live in your browser
-next to the conversation. Every save updates the open page, and what changed
+writes them as a markdown pad, and you read the pad live in your browser
+next to the conversation. Every save updates the open pad, and what changed
 is marked until you've seen it. When the agent needs something from you, it
-puts a form on the page. Your answer goes into a log the agent is waiting on.
+puts a form on the pad. Your answer goes into a log the agent is waiting on.
 
 It stays small: markdown files, one server per project, and one way to
 interact (submitting a form). Everything else, from cards and diagrams to a
-terminal at the bottom of the page, is a plugin.
+terminal at the bottom of the pad, is a plugin.
 
 ## Install
 
@@ -41,7 +41,7 @@ repository can have a workpad too.
 
 ## Quick start
 
-Write a page:
+Write a pad:
 
 ````sh
 cat > .workpad/pages/plan.md <<'EOF'
@@ -70,30 +70,30 @@ npx workpad show plan           # starts the server, prints http://localhost:477
 Open the URL, then listen for the answer in another terminal:
 
 ```sh
-npx workpad listen --wait --page plan --type ship
-# {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
+npx workpad listen --wait --pad plan --type ship
+# {"id":"…","ts":"…","pad":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
-That round trip is the whole idea. In practice the agent writes the page and
+That round trip is the whole idea. In practice the agent writes the pad and
 runs `listen`; you read and answer.
 
-Agents make their pages with `workpad new <name>`, which creates the file
-under a name no other page has: `plan`, else `plan-2`, and so on, and
+Agents make their pads with `workpad new <name>`, which creates the file
+under a name no other pad has: `plan`, else `plan-2`, and so on, and
 subscribes whoever runs it (`--agent`, `WORKPAD_AGENT`, or the session an
-agent plugin names) to it. `workpad show <page>` and `workpad check
-<page>` do too, so a page an agent writes is a page it follows, also one
+agent plugin names) to it. `workpad show <pad>` and `workpad check
+<pad>` do too, so a pad an agent writes is a pad it follows, also one
 it wrote straight into `.workpad/pages/`: following it hands the agent
 what the reader answered there before, then each new answer. Several agents can work in one project without
-writing into each other's pages, or on one page together: any number listen
-on a page, and each hears the reader's answers and the other agents'
+writing into each other's pads, or on one pad together: any number listen
+on a pad, and each hears the reader's answers and the other agents'
 messages there.
 
-What an agent **hears** (the answers its channel brings, and the pages it
+What an agent **hears** (the answers its channel brings, and the pads it
 is reminded of) follows from its role. With no role, an agent hears every
-page once its channel is confirmed (`workpad agent ping`): one agent, one
-workpad, nothing more to do. Several agents on one board get roles from the
+pad once its channel is confirmed (`workpad agent ping`): one agent, one
+workpad, nothing more to do. Several agents on one project get roles from the
 config (`roles`, [guide](guide/configuration.md#roles-who-hears-what)): a coordinator hears every
-page, a worker its job's pages and its own.
+pad, a worker its job's pads and its own.
 
 ## How it works
 
@@ -104,7 +104,7 @@ writes only the shared server's state, when you run one
 ```
 .workpad/
   config.ts       optional: what differs from the defaults (plugins, a stylesheet, options)
-  pages/          the pages: pages/plan.md is served at /plan
+  pages/          the pads: pages/plan.md is served at /plan
   events.ndjson   the events, one JSON object per line: form submits, comments, replies,
                   and which ones an agent received and handled
   token           the secret for what runs code (the terminal)
@@ -112,27 +112,27 @@ writes only the shared server's state, when you run one
   server.log      that server's output
 ```
 
-Pages, the event log and the server files are gitignored by default.
+Pads, the event log and the server files are gitignored by default.
 
 - **One server per project,** or one for many ([guide](guide/projects.md#many-projects-one-server)).
   `workpad show` starts the project's server when it isn't running. It
   takes the port it had last time, else 4777 (or `$WORKPAD_PORT`), else
   the next free one.
-- **Markdown, extended by plugins.** A page is markdown, and plugins add
+- **Markdown, extended by plugins.** A pad is markdown, and plugins add
   blocks to it: `:::form`, `:::grid`, `:::chat`, ```` ```mermaid ```` and
   the rest are built-in plugins, and a project can add its own.
-- **Live pages.** Every save of a page updates the open tab in place, and
+- **Live pads.** Every save of a pad updates the open tab in place, and
   blocks that changed are marked until you've seen them.
-- **Repository files render too.** `/-/README.md` shows that file as a page,
+- **Repository files render too.** `/-/README.md` shows that file as a pad,
   `/-/src/` lists a folder, and other text files show as highlighted code.
   Relative links between documents work the way they do in the repository.
   Credential files (`.env`, `*.pem`, `id_rsa`…) are never served, and
   nothing outside the project is.
-- **Markdown never breaks a page.** A block nobody brings renders its
+- **Markdown never breaks a pad.** A block nobody brings renders its
   content as plain markdown, and one that throws shows an error in place of
-  that block only. A config that fails to load leaves pages as their raw
+  that block only. A config that fails to load leaves pads as their raw
   text, with the error above it.
-- **No HTML runs on a page.** Raw HTML in a page or a chat message shows as
+- **No HTML runs on a pad.** Raw HTML in a pad or a chat message shows as
   the text it is: workpad's blocks are the way to fold, ask or show a
   picture (`workpad check` names what to write instead). HTML meant to run,
   such as a sketch of an interface, goes in a `:::iframe`, sandboxed.
@@ -145,15 +145,15 @@ Pages, the event log and the server files are gitignored by default.
 - [Commands](guide/commands.md): every `workpad` command and its options.
 - [Configuration](guide/configuration.md): the project's config, roles and the hooks a stylesheet can count on.
 - [Plugins](guide/plugins.md): the routes of the project's own, and writing a plugin.
-- [Building a site](guide/site.md): pages as a static site.
-- [Pages](guide/pages.md): the syntax of a page.
+- [Building a site](guide/site.md): pads as a static site.
+- [Pads](guide/pads.md): the syntax of a pad.
 - [Contributing](CONTRIBUTING.md): working on workpad, and its design.
 
-## A terminal on every page
+## A terminal on every pad
 
 The terminal plugin (`@bigmistqke/workpad/terminal`) puts a terminal
-drawer at the bottom of every page, with tabs whose sessions outlive the
-browser tab and the server; an agent can show you a page where your
+drawer at the bottom of every pad, with tabs whose sessions outlive the
+browser tab and the server; an agent can show you a pad where your
 drawer is. See [its README](plugins/terminal/README.md).
 
 ## Claude Code
@@ -161,7 +161,7 @@ drawer is. See [its README](plugins/terminal/README.md).
 The Claude Code plugin (`@bigmistqke/workpad/claude`) brings your
 answers to an agent session without the agent having to listen for them,
 through a channel that pushes them into the session, and sends a turn that
-ends with something left on its pages on once, through a hook. See
+ends with something left on its pads on once, through a hook. See
 [its README](plugins/claude/README.md).
 
 ## opencode
@@ -172,7 +172,7 @@ and needs no flag. See [its README](plugins/opencode/README.md).
 
 ## The agent skill
 
-The package includes a skill: instructions that teach an agent where pages
+The package includes a skill: instructions that teach an agent where pads
 go, how to write them, and how to wait for answers. It is a folder with a
 `SKILL.md`, the format several coding agents read.
 

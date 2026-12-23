@@ -12,7 +12,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // their forms and chats is said for, once, for the lot
   const [target, name] = positionals
   if (!target || !name || positionals.length > 2)
-    throw new Error('usage: workpad remove <page|file> <anchor|selector> [--dry-run] [--drop-answers | --keep-answers]')
+    throw new Error('usage: workpad remove <pad|file> <anchor|selector> [--dry-run] [--drop-answers | --keep-answers]')
   const proj = needProject()
   const page = existingPage(proj, target)
   const source = fs.readFileSync(page.file, 'utf8')

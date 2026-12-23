@@ -11,6 +11,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { IndexProject } from './define.ts'
 import { createHub } from './hub.ts'
+import { upToDate } from '../test/fixture.ts'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-hub-local-')))
 const servers: http.Server[] = []
@@ -23,15 +24,15 @@ after(() => {
 })
 
 const plan = (dir: string, title: string): IndexProject => ({
-  entry: 'wt',
+  server: 'wt',
   group: 'worktrees',
   name: '',
   label: 'worktrees',
   dir,
   base: '',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title,
       badges: '',
       labels: [],
@@ -40,8 +41,8 @@ const plan = (dir: string, title: string): IndexProject => ({
       updated: Date.now(),
       open: [],
       unread: 0,
-      unreceived: 0,
-      first: { question: null, unreceived: null, unread: null, any: null },
+      notReceived: 0,
+      first: { question: null, notReceived: null, unread: null, any: null },
       tasks: [],
     },
   ],
@@ -52,7 +53,7 @@ const plan = (dir: string, title: string): IndexProject => ({
 /** A worktree's server: its index as `set` gives it, its stream told on `set`; its port recorded in its server.json. */
 async function worktree(name: string, title: string, { record = true } = {}) {
   const dir = path.join(root, 'wt', name)
-  fs.mkdirSync(path.join(dir, '.workpad'), { recursive: true })
+  upToDate(dir)
   let index = [plan(dir, title)]
   const streams = new Set<http.ServerResponse>()
   const server = http.createServer((req, res) => {
@@ -121,15 +122,15 @@ test("each running server's projects are listed under the remote and its folder,
   const all = await until(index, x => x.length === 2)
   assert.deepEqual(all.map(p => p.base), ['/dev/cmux', '/dev/reveal'])
   const [p] = all
-  assert.equal(p!.entry, 'dev')
+  assert.equal(p!.server, 'dev')
   assert.equal(p!.label, 'dev: cmux')
   assert.equal(p!.url, `http://localhost:${cmux.port}/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${cmux.port}/plan`)
-  assert.equal(p!.pages[0]!.title, 'Plan of cmux')
+  assert.equal(p!.pads[0]!.url, `http://localhost:${cmux.port}/plan`)
+  assert.equal(p!.pads[0]!.title, 'Plan of cmux')
   assert.equal(p!.unreachable, undefined)
-  assert.equal(all[1]!.pages[0]!.url, `http://localhost:${reveal.port}/plan`)
+  assert.equal(all[1]!.pads[0]!.url, `http://localhost:${reveal.port}/plan`)
   assert.deepEqual(
-    ((await (await fetch(`${base}/api/wp/index?entry=dev`)).json()) as IndexProject[]).length,
+    ((await (await fetch(`${base}/api/wp/index?server=dev`)).json()) as IndexProject[]).length,
     2,
   )
 })
@@ -154,7 +155,7 @@ test('a server that is not running is not listed, and is when it starts', async 
 
 test('its index is read again when its stream tells of an event', async () => {
   cmux.set('Plan of cmux, again')
-  await until(index, x => x.find(p => p.base === '/dev/cmux')?.pages[0]?.title === 'Plan of cmux, again')
+  await until(index, x => x.find(p => p.base === '/dev/cmux')?.pads[0]?.title === 'Plan of cmux, again')
 })
 
 test('a server that stops is dropped from the list', async () => {

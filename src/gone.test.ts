@@ -13,23 +13,24 @@ import { createServer } from './server.ts'
 import { readEvents } from './events.ts'
 import { archiveFile } from './archive.ts'
 import type { WpEvent } from './define.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const ev = (id: string, ts: string, page: string, type = 'pick', data: Record<string, unknown> = { x: 'A' }) =>
-  ({ id, ts, page, type, action: 'Send', data }) as WpEvent
+  ({ id, ts, pad: page, type, action: 'Send', data }) as WpEvent
 
 /** A throwaway project with `pages` (id → text) and the log `events`. */
 function board(pages: Record<string, string>, events: WpEvent[]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-gone-'))
   const wp = path.join(dir, '.workpad')
-  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+  padsFolder(path.dirname(wp))
   for (const [id, text] of Object.entries(pages)) {
-    const file = path.join(wp, 'pages', `${id}.md`)
+    const file = path.join(wp, 'pads', `${id}.md`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }
   fs.writeFileSync(path.join(wp, 'events.ndjson'), events.map(e => JSON.stringify(e) + '\n').join(''))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
-  return { dir, wp, pagesDir: path.join(wp, 'pages'), eventsFile: path.join(wp, 'events.ndjson') }
+  return { dir, wp, pagesDir: path.join(wp, 'pads'), eventsFile: path.join(wp, 'events.ndjson') }
 }
 
 const archives = (wp: string) =>
@@ -143,7 +144,7 @@ test('the server: a page whose file is gone a while is archived with its last te
   fs.rmSync(path.join(b.pagesDir, 'plan.md'))
   await new Promise(r => setTimeout(r, 150))
   fs.writeFileSync(path.join(b.pagesDir, 'plan.md'), '# Plan\n\nThe plan, edited.\n')
-  await until('the old page archived', () => !readEvents(b.eventsFile).some(e => e.page === 'old'))
+  await until('the old page archived', () => !readEvents(b.eventsFile).some(e => e.pad === 'old'))
   await new Promise(r => setTimeout(r, 500))
   assert.deepEqual(
     readEvents(b.eventsFile).map(e => e.id),
@@ -152,7 +153,7 @@ test('the server: a page whose file is gone a while is archived with its last te
   )
   // gone for good
   fs.rmSync(path.join(b.pagesDir, 'plan.md'))
-  await until('plan archived', () => !readEvents(b.eventsFile).some(e => e.page === 'plan'))
+  await until('plan archived', () => !readEvents(b.eventsFile).some(e => e.pad === 'plan'))
   const file = archives(b.wp).find(f => f.startsWith('plan-'))
   assert.ok(file)
   assert.match(fs.readFileSync(path.join(b.wp, 'archive', file), 'utf8'), /^# Plan\n\nThe plan, edited\.\n/)
@@ -229,7 +230,7 @@ test('workpad new under the name of a page archived because it went: the new pag
   assert.equal(fs.realpathSync(path.resolve(b.dir, run.stdout.trim())), fs.realpathSync(path.join(b.pagesDir, 'plan.md')), 'under its own name')
   assert.deepEqual(goneRecords(b.wp), [], 'its record went: a deliberate archive now')
   assert.equal(archives(b.wp).length, 1, 'its archive stays')
-  assert.ok(!readEvents(b.eventsFile).some(e => e.page === 'plan' && e.type === 'pick'), 'none of its answers')
+  assert.ok(!readEvents(b.eventsFile).some(e => e.pad === 'plan' && e.type === 'pick'), 'none of its answers')
   // and a server seeing the file brings nothing back
   const server = createServer(projectAt(b.dir)!, { goneGrace: 100 })
   after(() => server.close())
@@ -249,7 +250,7 @@ test('a page id with `..` in the log is not archived: nothing is written outside
   assert.deepEqual(gonePages(b), [])
   assert.equal(await archiveGone(b, '../../escaped', { plugins: [] }), null)
   // and the archive's file itself is never placed outside, whoever asks
-  assert.throws(() => archiveFile(b.wp, '../../escaped'), /no page id/)
+  assert.throws(() => archiveFile(b.wp, '../../escaped'), /no pad id/)
   assert.ok(!fs.readdirSync(b.dir).some(f => f.startsWith('escaped')))
   assert.ok(!fs.readdirSync(path.dirname(b.dir)).some(f => f.startsWith('escaped')))
 })

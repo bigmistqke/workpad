@@ -35,7 +35,7 @@ function said(proj: Project, page: string) {
       { id: 'c1', type: 'chat:message', action: null, data: { chat: 'talk', text: 'a word from the reader' } },
       { id: 'k1', type: 'comments:new', action: null, data: { quote: 'some words', text: 'which words?' } },
     ]
-      .map(e => JSON.stringify({ ts, page, ...e }))
+      .map(e => JSON.stringify({ ts, pad: page, ...e }))
       .join('\n') + '\n',
   )
 }
@@ -52,7 +52,7 @@ test(
     })
     said(proj, 'scratch/notes')
     // an agent listens on the old id, from before the move
-    const listen = proj.spawnWith({ WORKPAD_AGENT: 'lead' }, 'listen', '--page', 'scratch/notes')
+    const listen = proj.spawnWith({ WORKPAD_AGENT: 'lead' }, 'listen', '--pad', 'scratch/notes')
     await until('the listen had the backlog', () => listen.output().includes('because it ships') || null, START)
     // the tab open on the page as it moves
     await page.goto(proj.url('scratch/notes') + '#chat:talk')
@@ -61,12 +61,12 @@ test(
 
     const out = proj.cli('mv', 'scratch/notes', 'docs/notes')
     assert.equal(out.trim(), 'moved scratch/notes → docs/notes: 1 comment, 1 chat, 1 answer follow it')
-    assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/docs/notes.md')))
-    assert.ok(!fs.existsSync(path.join(proj.dir, '.workpad/pages/scratch/notes.md')))
+    assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/docs/notes.md')))
+    assert.ok(!fs.existsSync(path.join(proj.dir, '.workpad/pads/scratch/notes.md')))
     const after = fs.readFileSync(path.join(proj.dir, '.workpad', 'events.ndjson'), 'utf8')
     assert.ok(after.startsWith(before), 'the log only grew')
     assert.deepEqual(
-      proj.events().filter(e => e.type === 'workpad:moved').map(e => [e.page, e.data]),
+      proj.events().filter(e => e.type === 'workpad:moved').map(e => [e.pad, e.data]),
       [['docs/notes', { from: 'scratch/notes' }]],
     )
 
@@ -96,17 +96,17 @@ test(
       .split('\n')
       .map(l => JSON.parse(l))
       .find(e => e.data?.text === 'after the move')
-    assert.equal(heard.page, 'docs/notes')
+    assert.equal(heard.pad, 'docs/notes')
     listen.kill()
     // it stays subscribed: the page is its, under its new id
-    const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { page: string; subscribers: string[] }[]
-    assert.deepEqual(status.find(s => s.page === 'docs/notes')?.subscribers, ['lead'])
-    assert.ok(!status.some(s => s.page === 'scratch/notes'))
+    const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { pad: string; subscribers: string[] }[]
+    assert.deepEqual(status.find(s => s.pad === 'docs/notes')?.subscribers, ['lead'])
+    assert.ok(!status.some(s => s.pad === 'scratch/notes'))
 
     // the overview lists it once, under its new id, with its chat
-    const chats = (await (await fetch(proj.url('api/wp/chats'))).json()) as { page: string; chat: string }[]
+    const chats = (await (await fetch(proj.url('api/wp/chats'))).json()) as { pad: string; chat: string }[]
     assert.deepEqual(
-      chats.map(c => [c.page, c.chat]),
+      chats.map(c => [c.pad, c.chat]),
       [['docs/notes', 'talk']],
     )
     await page.goto(proj.url(''))
@@ -115,17 +115,17 @@ test(
       () => page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
-    const pages = (await (await fetch(proj.url('api/wp/pages'))).json()) as { page?: string; id?: string }[]
-    assert.deepEqual(pages.map(p => p.page ?? p.id).sort(), ['docs/notes', 'other'])
+    const pages = (await (await fetch(proj.url('api/wp/pads'))).json()) as { pad: string }[]
+    assert.deepEqual(pages.map(p => p.pad).sort(), ['docs/notes', 'other'])
 
     // a page made again at the old id is a new page: nothing of the moved one's, no redirect
     proj.page('scratch/notes', '# Notes again\n')
     assert.equal((await fetch(proj.url('scratch/notes'), { redirect: 'manual' })).status, 200)
     // its own chat's birth, written as it was drawn the first time: nothing else
-    const fresh = (await (await fetch(proj.url('api/wp/events?page=scratch/notes'))).json()) as { type: string; data: unknown }[]
+    const fresh = (await (await fetch(proj.url('api/wp/events?pad=scratch/notes'))).json()) as { type: string; data: unknown }[]
     assert.deepEqual(
       fresh.map(e => [e.type, e.data]),
-      [['chat:new', { chat: 'page', source: 'document' }]],
+      [['chat:new', { chat: 'pad', source: 'document' }]],
     )
     assert.deepEqual(
       errors.filter(e => !/404/.test(e)),
@@ -139,11 +139,11 @@ test('mv: refused onto a page that is there, and for a repository file', { timeo
   t.after(() => proj.close())
   const taken = proj.run(['mv', 'a', 'b'])
   assert.equal(taken.status, 1)
-  assert.match(taken.stderr, /there is a page b already: nothing was moved/)
+  assert.match(taken.stderr, /there is a pad b already: nothing was moved/)
   const repo = proj.run(['mv', 'README.md', 'readme'])
   assert.equal(repo.status, 1)
-  assert.match(repo.stderr, /-\/README\.md is a file of the repository, not a page/)
-  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/a.md')))
+  assert.match(repo.stderr, /-\/README\.md is a file of the repository, not a pad/)
+  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/a.md')))
 })
 
 test('destroy and archive after a move take everything the page had, from before the move too', { timeout: 60000 }, async t => {
@@ -158,7 +158,7 @@ test('destroy and archive after a move take everything the page had, from before
   // archived: kept with what was said on it before it moved
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id: 'x1', ts: new Date().toISOString(), page: 'scratch/kept', type: 'quick', action: 'Send', data: { why: 'kept it' } }) + '\n',
+    JSON.stringify({ id: 'x1', ts: new Date().toISOString(), pad: 'scratch/kept', type: 'quick', action: 'Send', data: { why: 'kept it' } }) + '\n',
   )
   proj.cli('mv', 'scratch/kept', 'docs/kept')
   const archived = /kept with its answers in (\S+),/.exec(proj.cli('archive', 'docs/kept'))?.[1]
@@ -176,5 +176,5 @@ test('workpad -C <folder> mv moves a page of that project, from anywhere', { tim
     encoding: 'utf8',
   })
   assert.equal(out.trim(), 'moved a → x/a: nothing was said on it yet')
-  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pages/x/a.md')))
+  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad/pads/x/a.md')))
 })

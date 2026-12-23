@@ -53,5 +53,5 @@ test('ping --wait: ends when the pong is confirmed, or its timeout after the tur
   const code = p.content.match(/`workpad agent ping (\w+)`/)![1]!
   assert.equal(proj.run(['agent', 'ping', code], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).status, 0)
   assert.equal(await exited(waiting), 0)
-  assert.match(waiting.output(), /confirmed: answers on your pages come to you now/)
+  assert.match(waiting.output(), /confirmed: answers on your pads come to you now/)
 })

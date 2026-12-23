@@ -12,9 +12,9 @@
  * - `listeners`: an agent started or stopped waiting;
  * - `style`: a stylesheet changed; `reload`: browser code changed;
  * - `files`: files beside the pages that are no pages changed ({ urls }, their addresses);
- * - `created`: a page was made ({ page, title }), told to the tabs on other pages;
+ * - `created`: a pad was made ({ pad, title }), told to the tabs on other pages;
  * - `elsewhere`: under a shared server, what waits in another project changed;
- * - `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
+ * - `attention`: what waits for the reader on the page, `{ items, upTo }` (PadStatus.attention),
  *   after a change, events or listeners, when it is not what the tab was sent last.
  *
  * A WebSocket and not server-sent events: a browser keeps at most six HTTP/1.1 connections to an
@@ -45,7 +45,7 @@ const GATHER = 60
 /** GET /api/wp/live: a tab's WebSocket, as the core's plugin (core.ts) answers it. */
 export function live(req: Request, ctx: RouteContext, core: Attention): Response {
   const url = new URL(req.url)
-  const tab = { page: url.searchParams.get('page') ?? '', dir: url.searchParams.has('dir') }
+  const tab = { page: url.searchParams.get('pad') ?? '', dir: url.searchParams.has('dir') }
   const { socket, response } = upgradeWebSocket(req)
   const send = (event: string, data: unknown = {}) => socket.send(JSON.stringify({ event, data }))
   let open = true
@@ -84,16 +84,16 @@ export function live(req: Request, ctx: RouteContext, core: Attention): Response
   function heard(change: Change) {
     switch (change.type) {
       case 'change':
-        if (change.page === undefined || shows(tab, change.page)) tell('change')
+        if (change.pad === undefined || shows(tab, change.pad)) tell('change')
         return
       case 'events':
-        tell(!change.pages || change.pages.some(id => shows(tab, id)) ? 'events' : 'status')
+        tell(!change.pads || change.pads.some(id => shows(tab, id)) ? 'events' : 'status')
         return
       case 'files':
         return send('files', { urls: change.urls })
       case 'created':
-        if (tab.dir || (tab.page !== change.page && tab.page + '/index' !== change.page))
-          send('created', { page: change.page, title: change.title })
+        if (tab.dir || (tab.page !== change.pad && tab.page + '/index' !== change.pad))
+          send('created', { pad: change.pad, title: change.title })
         return
       default:
         tell(change.type)

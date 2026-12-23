@@ -13,7 +13,7 @@ const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::
 const readerSays = (dir: string, page: string, chat: string, id: string) =>
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
       '\n',
   )
 
@@ -40,7 +40,7 @@ test(
     // no channel written for the project: how to get one, then the listen for a session that stays without
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session has no channel: run `workpad claude install`, then start a session with the channel; a session that stays without one: run `workpad listen --wait --page \S*mine\.md` in the background\./,
+      /On your pad mine: nobody listens for ask\. Before ending your turn: this session has no channel: run `workpad claude install`, then start a session with the channel; a session that stays without one: run `workpad listen --wait --pad \S*mine\.md` in the background\./,
     )
     // the channel written (the flag can't be read here: no claude process above the hook, and it isn't guessed):
     // confirm it, and nothing else yet
@@ -48,7 +48,7 @@ test(
     const possible = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
     assert.match(
       possible,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it/,
+      /On your pad mine: nobody listens for ask\. Before ending your turn: this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it/,
     )
     assert.doesNotMatch(possible, /listen --wait/)
     fs.rmSync(path.join(proj.dir, '.mcp.json'))
@@ -57,7 +57,7 @@ test(
     assert.match(again.systemMessage, /mine: nobody listens for ask/)
 
     // with a wait on the page, nothing to say
-    const wait = proj.spawn('listen', '--wait', '--page', 'mine')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'mine')
     await until('the wait listens', async () => !stop(false).stdout.trim() || null, START)
 
     // a chat where the reader wrote last: the turn goes on, to reply there
@@ -66,7 +66,7 @@ test(
       JSON.stringify({
         id: 'c1',
         ts: new Date().toISOString(),
-        page: 'mine',
+        pad: 'mine',
         type: 'chat:message',
         action: null,
         data: { chat: 'talk', text: '?' },
@@ -94,12 +94,12 @@ test('the Stop hook: open forms whose chat talked this turn are marked, once per
   assert.doesNotMatch(stop(false).stdout, /its chat talked/)
   stop(true)
   // the agent talks in logger's chat; the reader in the page's
-  const said = proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
+  const said = proj.run(['append', '--pad', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
     ...env,
     input: 'Pino, then?\n',
   })
   assert.equal(said.status, 0, said.stderr)
-  readerSays(proj.dir, 'mine', 'page', 'c1')
+  readerSays(proj.dir, 'mine', 'pad', 'c1')
   const first = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
   assert.match(first, MARK)
   assert.doesNotMatch(first, /cache \(its chat/)
@@ -120,7 +120,7 @@ test('the Stop hook: a form whose chat talked is no reason by itself to go on', 
   const stop = (active: boolean) =>
     proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: session, stop_hook_active: active }) })
   // the agent talks in logger's chat this turn
-  const said = proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
+  const said = proj.run(['append', '--pad', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
     ...env,
     input: 'Pino, then?\n',
   })
@@ -132,7 +132,7 @@ test('the Stop hook: a form whose chat talked is no reason by itself to go on', 
   )
   // a wait listens for it: nothing else is left, and the turn ends, though its chat talked. The
   // session's own wait: one without it would be handed the session's message and stop at once
-  const wait = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: session }, 'listen', '--wait', '--page', 'mine')
+  const wait = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: session }, 'listen', '--wait', '--pad', 'mine')
   t.after(() => wait.kill())
   await until('the turn ends', async () => !stop(false).stdout.trim() || null, START)
 })
@@ -150,17 +150,17 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const reason: string = JSON.parse(stop.stdout).hookSpecificOutput.additionalContext
-  const one = reason.match(/run one listen for these pages in the background: `workpad listen --wait ((?:--page \S+ ?)+)`/)
+  const one = reason.match(/run one listen for these pads in the background: `workpad listen --wait ((?:--pad \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
     one[1]
       .trim()
-      .split(' --page ')
-      .map((p: string) => p.replace('--page ', '').split('/').pop())
+      .split(' --pad ')
+      .map((p: string) => p.replace('--pad ', '').split('/').pop())
       .sort(),
     ['one.md', 'two.md'],
   )
-  assert.doesNotMatch(reason, /run `workpad listen --wait --page \S*\.md` in the background/, 'not a listen each')
+  assert.doesNotMatch(reason, /run `workpad listen --wait --pad \S*\.md` in the background/, 'not a listen each')
 })
 
 test('claude install and uninstall: the channel and its two hooks; nothing else', { timeout: 60000 }, async t => {
@@ -236,15 +236,15 @@ test('the Stop hook: an answer the channel sent that the conversation does not h
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: session } }).stdout.trim()
   fs.writeFileSync(file, '# Mine\n\n::chat{name=talk}\n')
   // a listen keeps the page heard, so only the reader's message is left
-  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: 'other' }, 'listen', '--page', 'mine')
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: 'other' }, 'listen', '--pad', 'mine')
   t.after(() => listen.kill())
   const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const transcript = path.join(proj.dir, 'transcript.jsonl')
   fs.writeFileSync(transcript, '{"type":"user","message":"hi"}\n')
   const now = () => new Date().toISOString()
   // the reader writes; the session's channel sent it, and Claude Code holds it till the turn ends
-  fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), page: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
-  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), page: 'mine', type: 'workpad:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), pad: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), pad: 'mine', type: 'workpad:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
   const stop = () =>
     proj.run(['claude', 'hook', 'stop'], {
       input: JSON.stringify({ session_id: session, stop_hook_active: false, transcript_path: transcript }),

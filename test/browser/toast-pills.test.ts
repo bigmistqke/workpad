@@ -19,7 +19,7 @@ test(
     })
     // an agent's message in each; the tab counts as hidden, so landing on one doesn't read it
     for (const name of ['one', 'two', 'three'])
-      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: name, text: `About ${name}.` }))
+      proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: name, text: `About ${name}.` }))
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()

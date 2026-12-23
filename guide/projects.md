@@ -35,7 +35,7 @@ without the machine config.
 
 Besides its root, the machine config's `remotes` name other servers the
 overview lists, that this one points at and doesn't serve. Each has a `type`.
-An `ssh` remote is another machine's board, reached over ssh:
+An `ssh` remote is another machine's server, reached over ssh:
 
 ```json
 "root": {
@@ -47,27 +47,29 @@ An `ssh` remote is another machine's board, reached over ssh:
 ```
 
 `host` is the machine as `ssh` takes it (a name of `~/.ssh/config`, or
-`user@host`), and its shared server is the board; add `"path": "~/rg/develop"`
+`user@host`), and the remote is its shared server; add `"path": "~/rg/develop"`
 and it is that one project's own server there. `localPort` is where this machine
 serves it. The shared server keeps an ssh tunnel open from
 `localhost:<localPort>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
-over ssh, and starts it again when it drops or the machine wakes. That board's
+over ssh, and starts it again when it drops or the machine wakes. That server's
 projects are on the overview under the remote's name, and their
-links open its pages at `http://localhost:4779/…`, straight from its own
+links open its pads at `http://localhost:4779/…`, straight from its own
 server. Their cards say their project as `mini: develop`, the `mini:` in
 the remote's colour; in the search, a path on that machine
 has the remote and a colon first, as ssh and `-C` write a host's
 (`in:mini:rg/jobs`, `in:mini:` for all of it), so a local folder called
-`mini` is never taken for it. The bar above the board says how it stands (connecting, up, can't
-reach, with ssh's error on hover); while it can't be reached, its pages stay
-as they last were, dimmed. ssh runs without prompts (BatchMode), so the
+`mini` is never taken for it. The bar above the overview says how it stands (connecting, up, can't
+reach, with ssh's error on hover); while it can't be reached, its pads stay
+as they last were, dimmed. A remote that runs a workpad older than 0.31.0
+(which renamed page to pad in the API) is shown the same way, with why, and
+nothing of it reaches an agent's channel until it is updated. ssh runs without prompts (BatchMode), so the
 machine needs a key ssh can use on its own, and a sandbox around the server
 must let it read `~/.ssh`.
 
-What needs that board's token (its terminal drawer, starting agents) needs a
+What needs that server's token (its terminal drawer, starting agents) needs a
 sign-in in this browser, once per project, as on that machine: its command
-line prints the link (`workpad -C mini:~/rg/develop terminal <page>`); open it
+line prints the link (`workpad -C mini:~/rg/develop terminal <pad>`); open it
 with its address swapped for the tunnel's, `https://workpad.local/develop/_/auth?…`
 as `http://localhost:4779/develop/_/auth?…`.
 
@@ -90,73 +92,79 @@ A `local` remote is the same for servers on this machine, without the tunnel:
 `path` is a glob of folders (`~`, `*` and `**` as the includes have them).
 Each folder it matches that has a `.workpad/server.json` whose server answers
 is listed on the overview as `dev: <folder>`, whether it is a project's own
-server (`workpad serve`, `workpad show`) or a shared one, and its links open its pages at
+server (`workpad serve`, `workpad show`) or a shared one, and its links open its pads at
 its own port, so they are that server's own, running that folder's code. A
 match whose server isn't running is left out, and appears when its server
 starts. There is no sign-in to ask for: what runs code asks for the token on
 that server, as always.
 
-- **`/` is the board of every project,** as a project's own overview is the
-  board of its pages, and it looks and updates the same: a column per state
-  (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
+- **`/` is the overview of every project,** as a project's own overview is
+  the overview of its pads, and it looks and updates the same: a column per state
+  (*Waiting for you*, *Active*, *Quiet*), each pad a row saying its project
   and what waits on it, or, picked in the bar's *Group by* (State, Project,
   Label), a column per project, its
-  documents folded under its pages. Projects without pages are folded at the
+  documents folded under its pads. Projects without pads are folded at the
   end, under the server's version and the folders it is boxed to.
-- **Chats are a column of the board,** next to *Waiting for you*, in either
-  view: every chat with messages, the newest first, each with its page, when
+- **Chats are a column of the overview,** next to *Waiting for you*, in either
+  view: every chat with messages, the newest first, each with its pad, when
   its last message came and how many you haven't read, its question for a
   form's chat, and the first line of that message. A click opens the chat in
   place. All of them, the column scrolling; a folder's
-  overview lists its own above its pages.
+  overview lists its own above its pads.
 - **A project's documents are a column too,** after *Quiet* in a project's
   own overview: its markdown files, each with its folder and when it was
   edited, sorted from the column's bar (by folder, last updated, by title;
   your choice is in the address, `?sort=`). By project, they are folded under the project's
-  pages.
-- **One project, no view by project.** A board of a single project has
+  pads.
+- **One project, no view by project.** The overview of a single project has
   no *Project* view: its columns are the state view.
-- **Labels: a filter, and a column per label.** A page's `labels` in its
+- **Labels: a filter, and a column per label.** A pad's `labels` in its
   frontmatter (see [Configuration](configuration.md)) show as chips on its
   card, each coloured by its name. With any label in use, *Group by* has
-  *Label*: a column per label, the one with most pages first, a page with two
-  labels in both, the pages without one in a column of their own at the end.
+  *Label*: a column per label, the one with most pads first, a pad with two
+  labels in both, the pads without one in a column of their own at the end.
   *Labels ▾* beside the search is the same menu as *Servers ▾* (below): a
-  row per label in use, its chip, how many pages have it, *only* to see
-  that label alone; *All* and *None* at the top. Pick any set of labels and
-  every view shows the pages with any of them; with all picked (as at
-  first) every page shows, those without a label too, with some, those
-  without a label don't. A click on a label on a card picks that label
-  alone. The button says what's picked (`Labels: all`, `Labels: design,
-  bug`). Both are in the address (`?columns=label`, `?labels=design,bug`),
-  and the labels picked are remembered in the browser as the servers are.
+  row per label in use, its chip, how many pads have it, *only* to see
+  that label alone, and last a row *No label* for the pads without one
+  (plain text, no chip); *All* and *None* at the top include it. Pick any
+  set and every view shows the pads with any of the labels picked, and
+  the pads without a label when *No label* is picked; with everything
+  picked (as at first) every pad shows. So with a single label in use,
+  picking only it hides the unlabelled pads, and *No label* alone shows
+  only those. A click on a label on a card picks that label alone. The
+  button says what's picked (`Labels: all`, `Labels: design, bug`,
+  `Labels: job, no label`). Both are in the address (`?columns=label`,
+  `?labels=design,bug`; `(none)` is *No label*, so `?labels=job,(none)`;
+  workpad leaves the word `(none)` out of a pad's labels), and the picks
+  are remembered in the browser as the servers are. The *Label* view
+  names its column of pads without one *No label* too.
   Labels and servers filter together. A label is a word with no meaning to
   workpad: a `done` column is yours, and changes nothing that waits.
-- **Servers: pick whose pages you see.** Once a remote is listed,
+- **Servers: pick whose pads you see.** Once a remote is listed,
   *Servers ▾* sits beside *Labels ▾*: a row for the root (this server and
   the folders it serves itself) and one for each remote, its name as a chip
-  in its colour, how many pages it lists, *only* to see that server alone,
+  in its colour, how many pads it lists, *only* to see that server alone,
   and a remote's state as a dot at the row's end (an ssh remote's tunnel; a
   local remote's whether any of its servers runs); *All* and *None* at the
   top. The button says what's picked (`Servers: all`, `Servers: root,
-  mini`), and every view, the chats too, shows only those servers' pages.
+  mini`), and every view, the chats too, shows only those servers' pads.
   The choice is in the address (`?servers=root,mini`) and remembered in the
   browser for your next visit; an address that names servers wins over what
   was remembered.
-- **A path narrows the board.** `in:<path>` typed in the search (and
+- **A path narrows the overview.** `in:<path>` typed in the search (and
   Enter), or `?in=` in the address, shows only the projects at that path
   or under it, by whole folders: `in:workpad` for this machine's,
   `in:mini:rg/jobs` for an ssh remote's.
-- **Every page's menu of what waits elsewhere** (the inbox in its header)
+- **Every pad's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of the root too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
   `listen`, `append`, `events`, `status` act on their own project and find the
   shared server. Events stay in each project's own `.workpad/events.ndjson`.
   A project outside every include runs its own server, as without the config.
-- **A listen without a page covers the whole entry.** `workpad listen`
-  without `--page` in a project of an entry listens on every page of each of
-  the entry's projects, from each project's own log, and says where each
-  answer is from (`project`, its folder, and the page's `url`). So an agent
+- **A listen without a pad covers the whole root.** `workpad listen`
+  without `--pad` in a project of the root listens on every pad of each of
+  the root's projects, from each project's own log, and says where each
+  answer is from (`project`, its folder, and the pad's `url`). So an agent
   overseeing the others runs `workpad listen` once (it runs on) and hears
   everything, also what the others hear.
 - **Commands never start the shared server.** `show` without it says so; a
@@ -194,7 +202,7 @@ that server, as always.
     this machine alone.
   - `"origins": ["https://workpad.local"]`: the other addresses the
     servers are reached at, the shared one and a project's own. A server
-    answers that name, and a page there may follow its changes and use the
+    answers that name, and a pad there may follow its changes and use the
     project's token (the terminal). By default only the names below.
     Reached over https (an `https://` origin, or a proxy that says so),
     the token's cookie is `Secure`: the browser never sends it over plain
@@ -205,23 +213,23 @@ that server, as always.
     `server.json`, and the commands reach it there and print it (`show`,
     `url --full`). `$WORKPAD_URL` does the same for a project's own server
     started with it. By default `http://localhost:<port>`.
-  - `"files": false` on an entry (see above) keeps its projects from
+  - `"files": false` on a root (see above) keeps its projects from
     watching more than their `.workpad/`; `"files": { "exclude": ["**/dist"]
-    }` leaves out what nothing needs to show. A page's own folder is watched
-    besides, once it is opened, so a page in a folder made and written into
+    }` leaves out what nothing needs to show. A pad's own folder is watched
+    besides, once it is opened, so a pad in a folder made and written into
     at once (which a container's mount may say nothing of) still goes live.
 - **Only the names it is known by.** A server, the shared one and a
   project's own, answers only at `localhost`, `127.0.0.1`, `[::1]`, the
   address it was reached at (its IP, when it listens on the network), and
   the names in the machine config's `origins` and `url` (or
   `$WORKPAD_URL`). Any other name gets a 421, so a site whose name was
-  pointed at your machine can't load its pages. If you reach a server by
+  pointed at your machine can't load its pads. If you reach a server by
   another name (`mac.local`, a proxy's), add it to `origins`:
-  `"origins": ["http://mac.local:4777"]`. A page's live channel and the
-  token work only from the server's own pages: a page of another workpad
+  `"origins": ["http://mac.local:4777"]`. A pad's live channel and the
+  token work only from the server's own pads: a pad of another workpad
   server on this machine (another port) can't use them, and a write without
-  the token from another site's page is refused.
+  the token from another site's pad is refused.
 - **A project per checkout.** A folder is a project once it has a
   `.workpad/`: have whatever makes worktrees and job folders run
   `workpad init` in each, and every one appears on the index by itself, its
-  pages and answers its own.
+  pads and answers its own.

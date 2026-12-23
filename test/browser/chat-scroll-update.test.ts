@@ -16,7 +16,7 @@ test('a page update leaves the chat list, in the page, where it was scrolled', {
   })
   proj.cliAll(
     Array.from({ length: 60 }, (_, i) => [
-      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: `Message ${i}.\n\nSecond ${i}.` }),
+      'append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: `Message ${i}.\n\nSecond ${i}.` }),
     ]),
   )
   await page.setViewportSize({ width: 1000, height: 800 })

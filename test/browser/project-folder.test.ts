@@ -24,16 +24,16 @@ test(
 
     const made = a.run(['-C', toB, 'new', 'plan'])
     assert.equal(made.status, 0, made.stderr)
-    assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(b.dir, '.workpad', 'pages', 'plan.md')))
+    assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(b.dir, '.workpad', 'pads', 'plan.md')))
     fs.writeFileSync(made.stdout.trim(), '# The plan\n\nWritten from A.\n\n:::chat{name=talk}\n:::\n')
-    assert.ok(!fs.existsSync(path.join(a.dir, '.workpad', 'pages', 'plan.md')))
+    assert.ok(!fs.existsSync(path.join(a.dir, '.workpad', 'pads', 'plan.md')))
 
     // after the command too
     const appended = a.run([
       'append',
       '-C',
       toB,
-      '--page',
+      '--pad',
       'plan',
       '--type',
       'chat:message',
@@ -42,7 +42,7 @@ test(
     ])
     assert.equal(appended.status, 0, appended.stderr)
     assert.equal(b.logged(appended.stdout).data.text, 'from A')
-    assert.ok(!a.events().some(e => e.page === 'plan'), 'nothing in A’s log')
+    assert.ok(!a.events().some(e => e.pad === 'plan'), 'nothing in A’s log')
 
     const shown = a.run(['-C', toB, 'show', 'plan'])
     assert.equal(shown.stdout.trim(), b.url('plan'), shown.stderr)
@@ -52,16 +52,16 @@ test(
     await page.getByText('Written from A.').waitFor()
 
     // the variable does the same; -C wins over it
-    const viaEnv = a.run(['root'], { env: { WORKPAD_PROJECT: b.dir } })
+    const viaEnv = a.run(['where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(viaEnv.stdout.trim()),
-      fs.realpathSync(path.join(b.dir, '.workpad', 'pages')),
+      fs.realpathSync(path.join(b.dir, '.workpad', 'pads')),
       viaEnv.stderr,
     )
-    const both = a.run(['-C', a.dir, 'root'], { env: { WORKPAD_PROJECT: b.dir } })
+    const both = a.run(['-C', a.dir, 'where'], { env: { WORKPAD_PROJECT: b.dir } })
     assert.equal(
       fs.realpathSync(both.stdout.trim()),
-      fs.realpathSync(path.join(a.dir, '.workpad', 'pages')),
+      fs.realpathSync(path.join(a.dir, '.workpad', 'pads')),
       both.stderr,
     )
 
@@ -69,22 +69,22 @@ test(
     b.cli('new', 'scrap')
     const destroyed = a.run(['-C', toB, 'destroy', 'scrap'])
     assert.equal(destroyed.status, 0, destroyed.stderr)
-    assert.ok(!fs.existsSync(path.join(b.dir, '.workpad', 'pages', 'scrap.md')))
+    assert.ok(!fs.existsSync(path.join(b.dir, '.workpad', 'pads', 'scrap.md')))
   },
 )
 
 test('-C or WORKPAD_PROJECT naming no folder, or one outside any project, is an error that names it', async t => {
   const a = await project({ pages: { home: '# A\n' } })
   t.after(() => a.close())
-  const missing = a.run(['-C', 'nope', 'root'])
+  const missing = a.run(['-C', 'nope', 'where'])
   assert.equal(missing.status, 1)
   assert.match(missing.stderr, /-C nope: no such folder \(.*nope\)/)
-  const viaEnv = a.run(['root'], { env: { WORKPAD_PROJECT: 'nope' } })
+  const viaEnv = a.run(['where'], { env: { WORKPAD_PROJECT: 'nope' } })
   assert.equal(viaEnv.status, 1)
   assert.match(viaEnv.stderr, /WORKPAD_PROJECT=nope: no such folder/)
   const plain = fs.mkdtempSync(path.join(path.dirname(a.dir), 'wp-plain-'))
   t.after(() => fs.rmSync(plain, { recursive: true, force: true }))
-  const outside = a.run(['-C', plain, 'root'])
+  const outside = a.run(['-C', plain, 'where'])
   assert.equal(outside.status, 1)
   assert.ok(outside.stderr.includes(`no .workpad/ folder in ${fs.realpathSync(plain)} (from -C)`), outside.stderr)
 })
@@ -127,6 +127,6 @@ test(
     // a ping from A's folder moves the session's channel to A's board, from B's
     const atA = spawnSync(process.execPath, [CLI, 'agent', 'ping'], { cwd: a.dir, env: pingEnv, encoding: 'utf8' })
     assert.equal(atA.status, 0, atA.stderr)
-    assert.match(atA.stdout, new RegExp(`moves to this board from the one of ${fs.realpathSync(b.dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    assert.match(atA.stdout, new RegExp(`moves to this project from the one of ${fs.realpathSync(b.dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   },
 )

@@ -13,6 +13,7 @@ import { FROM_SOURCE, PACKAGE_DIR } from '../package.ts'
 import { RUNTIME } from '../document.ts'
 import { inside, within } from '../site.ts'
 import { watchGone } from '../gone.ts'
+import { TURNS_DIR } from '../turns.ts'
 import { fileFilter, type FileFilter } from '../files.ts'
 import type { ServerContext } from './context.ts'
 
@@ -137,17 +138,20 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         deps.onChange?.()
         return deps.logChanged()
       }
-      // the pages folder, a page in it or a folder of pages: made, changed or removed
-      if (inner === 'pages' || inner.startsWith('pages/')) gone.changed(inner.slice('pages/'.length))
-      if (inner.startsWith('pages/')) {
-        if (inner.endsWith('.md')) deps.pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))
+      // the pads folder, a pad in it or a folder of pads: made, changed or removed
+      if (inner === 'pads' || inner.startsWith('pads/')) gone.changed(inner.slice('pads/'.length))
+      if (inner.startsWith('pads/')) {
+        if (inner.endsWith('.md')) deps.pageChanged(inner.slice('pads/'.length).replace(/\.md$/, ''))
         else deps.servedFileChanged(path.join(project.dir, f))
         return
       }
-      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages gone (gone.ts)
+      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages
+      // gone (gone.ts); the turn ends a hook records after every turn (turns.ts), which reloading
+      // the config for would re-read every page
       if (
         OWN_FILES.has(inner) ||
         inner.startsWith('assets/') ||
+        inner.split('/')[0] === TURNS_DIR ||
         inner.startsWith('archive/.gone') ||
         pluginDirs.has(inner.split('/')[0]!)
       )
@@ -240,8 +244,8 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         return false
       }
     }
-    // a folder in .workpad/ the server reads: the pages folder and those below it, the config's own
-    const read = (rel: string) => rel === '.workpad/pages' || rel.startsWith('.workpad/pages/') || SOURCES.includes(rel)
+    // a folder in .workpad/ the server reads: the pads folder and those below it, the config's own
+    const read = (rel: string) => rel === '.workpad/pads' || rel.startsWith('.workpad/pads/') || SOURCES.includes(rel)
     // a folder in the project folder (`src`, `src/lib` by folder): watched, if it can hold something shown
     const watchFolder = (rel: string) => {
       if (round !== watchRound || projectWatchers.has(rel)) return
@@ -287,7 +291,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
       if (!wp) continue
       for (let dir = path.dirname(file); dir !== wp && within(dir, wp); dir = path.dirname(dir)) {
         const rel = ['.workpad', ...path.relative(wp, dir).split(path.sep)].join('/')
-        if (rel !== '.workpad/pages' && !rel.startsWith('.workpad/pages/')) out.add(rel)
+        if (rel !== '.workpad/pads' && !rel.startsWith('.workpad/pads/')) out.add(rel)
       }
     }
     return [...out].toSorted()
@@ -348,7 +352,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         if (seen.has(name) !== now.has(name)) fileChanged(relPath(path.join(folder, name)))
     }
     // a page with events whose file went before the watch was there: looked for, as a change would
-    gone.changed('.workpad/pages')
+    gone.changed('.workpad/pads')
   }
   catchUps.add(catchUp)
 
@@ -401,7 +405,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
   async function onSourceChange(file: string) {
     if (within(file, project.pagesDir)) return
     if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs, 'assets'].some(name => within(file, path.join(project.wp, name)))) return
+    if ([...pluginDirs, 'assets', TURNS_DIR].some(name => within(file, path.join(project.wp, name)))) return
     deps.forgetMessages()
     if (file.endsWith('.css')) return tell({ type: 'style' })
     if (file.endsWith('.md')) return tell({ type: 'change' })
@@ -438,6 +442,8 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
       for (const w of watchers) w.close()
       watchers.clear()
       clearTimeout(reloadTimer)
+      // a walk still finding folders stops, as for a later setFiles
+      watchRound++
     },
   }
 }

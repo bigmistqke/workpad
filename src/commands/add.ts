@@ -13,7 +13,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const [target] = positionals
   if (!target || opts.file === undefined || positionals.length > 1)
     throw new Error(
-      'usage: workpad add <page|file> [--after <anchor> | --before <anchor> | --into <anchor>] --file <file|->',
+      'usage: workpad add <pad|file> [--after <anchor> | --before <anchor> | --into <anchor>] --file <file|->',
     )
   const proj = needProject()
   const page = existingPage(proj, target)

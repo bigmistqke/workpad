@@ -10,15 +10,26 @@
  * its pages, dropped when nobody does, and passes on each event a local channel would hand its agent
  * (the reader's, another agent's; not the session's own, nor a quiet one), the page named as here.
  * An agent's writes there go the same way, with the token: its reply (`append`, the remote's `POST
- * /api/wp/append`, or over ssh by the remote's own workpad when it is older and has none), its
- * `handled`, and what `workpad thread` reads.
+ * /api/wp/append`), its `handled`, and what `workpad thread` reads.
+ *
+ * A remote older than OLDEST_REMOTE speaks the API's old names (`/api/wp/page`, `?page=`): the relay
+ * refuses it, and the overview says why (remote-board.ts reads its version from `/api/wp/health`).
  */
-import { spawn } from 'node:child_process'
 import type { IndexProject, WpEvent } from './define.ts'
 import type { RelaySource } from './remote-board.ts'
 import { forAgent } from './events.ts'
 import { fromReader, isQuiet } from './status.ts'
-import { sshArgs } from './remote.ts'
+import { compareVersions } from './package.ts'
+
+/** The oldest workpad a remote may run for the relay: the release that renamed page to pad in the API. */
+export const OLDEST_REMOTE = '0.31.0'
+
+/** Why remote `name`, which says it runs `version`, is refused: too old (or silent about it); null when it is new enough. */
+export function tooOld(name: string, version: unknown): string | null {
+  if (typeof version === 'string' && compareVersions(version, OLDEST_REMOTE) >= 0) return null
+  const runs = typeof version === 'string' ? `workpad ${version}` : 'a workpad that says no version'
+  return `${name} runs ${runs}, older than ${OLDEST_REMOTE}, which renamed page to pad in the API: update workpad there`
+}
 
 /** A remote's page as named here, split: the remote's name and the page's path on its server. */
 export interface RemotePageName {
@@ -90,9 +101,11 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
   /** The page a name of a remote's page is, on its server now: an error that says why not. */
   function resolve(name: string, remotes: Iterable<string>): Resolved {
     const r = remotePage(name, remotes)
-    if (!r) throw new Error(`${name} is no page of an ssh remote of the machine config`)
+    if (!r) throw new Error(`${name} is no pad of an ssh remote of the machine config`)
     const source = sourceOf(r.remote)
     if (!source) throw new Error(`${r.remote} is no ssh remote of the machine config`)
+    const refused = source.refused()
+    if (refused) throw new Error(refused)
     const projects = source.projects()
     if (!projects.length)
       throw new Error(source.up() ? `${r.remote} lists no projects yet` : `${r.remote} can't be reached now`)
@@ -102,7 +115,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
       if ((p.base === '' || at === p.base || at.startsWith(`${p.base}/`)) && (!best || p.base.length > best.base.length)) best = p
     if (!best) throw new Error(`no project of ${r.remote} is at /${r.path}: its projects are at ${projects.map(p => p.base || '/').join(', ')}`)
     const page = at.slice(best.base.length).replace(/^\/+/, '')
-    if (!page) throw new Error(`${name} is ${r.remote}'s project ${best.label}, not a page of it: ${name}/<page>`)
+    if (!page) throw new Error(`${name} is ${r.remote}'s project ${best.label}, not a pad of it: ${name}/<pad>`)
     return { remote: r.remote, source, project: best, page, name: `${r.remote}:${r.path}` }
   }
 
@@ -143,10 +156,10 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     if (!(fromReader(e) || e.by) || isQuiet(e) || !isForAgent(e.type)) return
     const { project: _project, kind: _kind, ...event } = e as WpEvent & { project?: string; kind?: string }
     for (const f of u.followers) {
-      if (!f.pages.has(e.page)) continue
+      if (!f.pages.has(e.pad)) continue
       // its own: what it wrote here (by it), or what was written beside its session
       if (e.by === f.session || e.session === f.session) continue
-      f.send({ ...event, page: nameOf(u, e.page) })
+      f.send({ ...event, pad: nameOf(u, e.pad) })
     }
   }
 
@@ -268,39 +281,9 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     }
   }
 
-  /**
-   * An agent's event on a remote page, as `workpad append` writes it: through the remote's `POST
-   * /api/wp/append` with the project's token; a remote without it (an older workpad) runs `workpad
-   * append` itself, over ssh, as the agent (`--agent`).
-   */
-  async function append(r: Resolved, body: { type: string; data: Record<string, unknown>; agent: string; session?: string | null }) {
-    const sent = await call(r, '/api/wp/append', { page: r.page, ...body })
-    const error = (sent.body as { error?: string } | null)?.error ?? ''
-    if (sent.status !== 404 || !/no route/.test(error)) return sent
-    return overSsh(r, ['append', '--page', r.page, '--type', body.type, '--file', '-', '--agent', body.agent], JSON.stringify(body.data))
-  }
-
-  /** `workpad <args>` in the project's folder there, by its own workpad over ssh: `appended <id>` as { id }. */
-  function overSsh(r: Resolved, args: string[], input: string): Promise<Answer> {
-    return new Promise(resolve => {
-      const child = spawn('ssh', sshArgs({ host: r.source.host, path: r.project.dir }, args), {
-        env: r.source.env ?? process.env,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      })
-      let out = ''
-      let err = ''
-      child.stdout.setEncoding('utf8').on('data', d => (out += d))
-      child.stderr.setEncoding('utf8').on('data', d => (err += d))
-      child.on('error', e => resolve({ status: 502, body: { error: `ssh ${r.source.host}: ${e.message}` } }))
-      child.on('close', code => {
-        const id = /appended (\S+)/.exec(out)?.[1]
-        if (code === 0 && id) return resolve({ status: 200, body: { id, page: r.page } })
-        resolve({ status: 502, body: { error: err.trim().replace(/^workpad: /, '') || `workpad on ${r.source.host} ended (${code})` } })
-      })
-      child.stdin.on('error', () => {})
-      child.stdin.end(input)
-    })
-  }
+  /** An agent's event on a remote page, as `workpad append` writes it: through the remote's `POST /api/wp/append` with the project's token. */
+  const append = (r: Resolved, body: { type: string; data: Record<string, unknown>; agent: string; session?: string | null }) =>
+    call(r, '/api/wp/append', { pad: r.page, ...body })
 
   return {
     resolve,
@@ -310,11 +293,11 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     handled: (r: Resolved, ids: string[], agent: string | null) => call(r, '/api/wp/handled', { ids, ...(agent && { agent }) }),
     /** what `workpad thread` reads of a remote page: its events and its source */
     async thread(r: Resolved): Promise<{ events: WpEvent[]; source: string }> {
-      const events = await call(r, `/api/wp/events?page=${encodeURIComponent(r.page)}`)
+      const events = await call(r, `/api/wp/events?pad=${encodeURIComponent(r.page)}`)
       if (events.status !== 200) throw new Error((events.body as { error?: string })?.error ?? `${r.remote} answered ${events.status}`)
-      const page = await call(r, `/api/wp/page?page=${encodeURIComponent(r.page)}`)
+      const page = await call(r, `/api/wp/pad?pad=${encodeURIComponent(r.page)}`)
       const source = page.status === 200 ? String((page.body as { source?: string })?.source ?? '') : ''
-      return { events: (events.body as WpEvent[]).filter(e => e.page === r.page), source }
+      return { events: (events.body as WpEvent[]).filter(e => e.pad === r.page), source }
     },
     /** the remote projects followed now, by `<remote>\n<base>`, with how many sessions follow each (tests) */
     upstreams: () => new Map([...upstreams].map(([k, u]) => [k, u.followers.size])),

@@ -120,7 +120,7 @@ test("a question in a chat's message sticks its bar at the top of the chat's mes
   // an agent's message holding a question longer than the chat shows
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'c',
     '--type',
     'chat:message',
@@ -163,7 +163,7 @@ test("a question's chat, reaching the top, pushes the question's bar off and sti
   })
   proj.cliAll(
     Array.from({ length: 12 }, (_, i) => [
-      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
+      'append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
     ]),
   )
   await page.setViewportSize({ width: 700, height: 700 })
@@ -273,7 +273,7 @@ test("an answered question's chat, opened from its card, sticks its bar right un
   })
   proj.cliAll(
     Array.from({ length: 12 }, (_, i) => [
-      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
+      'append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
     ]),
   )
   await page.goto(proj.url('p'))

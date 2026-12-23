@@ -16,9 +16,9 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
       f: `# Frames\n\n::iframe[Design]{src="design/sketch.html" height=240 compose=window}\n\n::iframe{src="other.html" height=120}\n`,
     },
     files: {
-      '.workpad/pages/design/sketch.html': SKETCH('first'),
-      '.workpad/pages/design/sketch.css': 'p { color: rgb(255, 0, 0) }',
-      '.workpad/pages/other.html': '<!doctype html><p id="other">other</p>',
+      '.workpad/pads/design/sketch.html': SKETCH('first'),
+      '.workpad/pads/design/sketch.css': 'p { color: rgb(255, 0, 0) }',
+      '.workpad/pads/other.html': '<!doctype html><p id="other">other</p>',
     },
   })
   const { browser: b, page, errors } = await browser()
@@ -26,7 +26,7 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
     await b.close()
     await proj.close()
   })
-  const pages = path.join(proj.dir, '.workpad', 'pages')
+  const pages = path.join(proj.dir, '.workpad', 'pads')
 
   await page.goto(proj.url('f'))
   const design = page.frameLocator('div.wp-window:not(.wp-chat-window) iframe')

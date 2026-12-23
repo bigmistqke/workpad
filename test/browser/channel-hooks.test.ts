@@ -31,6 +31,10 @@ test('the SessionStart hook pings the channel; a Stop hook confirms the pong onc
   await until('our pong pushed', () => pushed(early).find(m => m.meta.type === 'pong'))
   assert.equal(pushed(early).filter(m => m.meta.type === 'pong').length, 1, 'ours alone')
   early.child.kill()
+  // gone from the server before the session starts: a ping finds a channel still there at once
+  await until('the first channel gone', async () =>
+    ((await (await fetch(proj.url('api/wp/channels'))).json()) as { session: string }[]).every(c => c.session !== 'auto') || null,
+  )
 
   // set up: the session starts before its channel comes, and the channel is pinged once it does
   fs.writeFileSync(path.join(proj.dir, '.mcp.json'), JSON.stringify({ mcpServers: { workpad: { command: 'workpad', args: ['claude', 'channel'] } } }))
@@ -64,7 +68,7 @@ test('the SessionStart hook pings the channel; a Stop hook confirms the pong onc
   const after = JSON.parse(hook('stop').stdout)
   assert.match(after.systemMessage, new RegExp(`^workpad: confirmed this session's channel by its pong in the conversation \\(${code}\\)`))
   assert.equal(after.systemMessage.split('\n').length, 1)
-  assert.equal(after.hookSpecificOutput, undefined, 'its pages are heard now: nothing left to say')
+  assert.equal(after.hookSpecificOutput, undefined, 'its pads are heard now: nothing left to say')
   assert.equal(await confirmed(), true)
   // the agent confirming it by hand too is told it is already
   assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed already/)
@@ -87,10 +91,10 @@ test(
     const ch = await channel(proj, 's1')
     await pingpong(proj, ch, 's1')
     await until('the channel listens', async () => ((await listeners(proj, 'follow-ups')).length === 1 ? true : null))
-    const listen = proj.spawnWith(env, 'listen', '--wait', '--page', file)
+    const listen = proj.spawnWith(env, 'listen', '--wait', '--pad', file)
     t.after(() => listen.kill())
     await until('the listen listens too', async () => ((await listeners(proj, 'follow-ups')).length === 2 ? true : null), START)
-    const [status] = await (await fetch(proj.url('api/wp/status?page=follow-ups'))).json()
+    const [status] = await (await fetch(proj.url('api/wp/status?pad=follow-ups'))).json()
     assert.deepEqual(status.open, ['start-live', 'start-release'], 'asked, and open')
     assert.deepEqual(status.unheard, [])
     const input = JSON.stringify({ session_id: 's1', stop_hook_active: false })

@@ -27,7 +27,7 @@ const get = (
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
   at: () => Promise<string | null>
-  /** what to ask /api/wp/listen for: page, type, agent, or `entry` */
+  /** what to ask /api/wp/listen for: pad, type, agent, or `server` */
   query: Record<string, string>
   /** a listen over a whole entry: the projects it covers, at once and on every change */
   onSnapshot?: (snapshot: Snapshot) => void
@@ -86,7 +86,7 @@ export function listen(
             const event = /^event: (.*)$/m.exec(block)?.[1]
             const data = /^data: (.*)$/m.exec(block)?.[1]
             if (event === 'projects' && data && onSnapshot) onSnapshot(JSON.parse(data) as Snapshot)
-            if (event === 'pages' && data && onPages) onPages(JSON.parse(data) as Unfollowed)
+            if (event === 'pads' && data && onPages) onPages(JSON.parse(data) as Unfollowed)
           }
         })
         res.on('close', () => retry(1000))
@@ -134,7 +134,7 @@ export function everyPage(start: (page: PageOf, signal: AbortSignal) => void): (
   return ({ projects }) => {
     const now = new Set<string>()
     for (const p of projects)
-      for (const page of p.pages) {
+      for (const page of p.pads) {
         const key = `${p.dir}\n${page}`
         now.add(key)
         if (taken.has(key)) continue
@@ -270,7 +270,7 @@ export function holdRemote(
       again = true
       setTimeout(connect, ms).unref()
     }
-    const query = new URLSearchParams([['session', session], ...pages.map(p => ['page', p])])
+    const query = new URLSearchParams([['session', session], ...pages.map(p => ['pad', p])])
     const req = (current = get(
       `${base}/api/wp/remote/channel?${query}`,
       res => {
@@ -300,8 +300,8 @@ export function holdRemote(
             if (!data) continue
             if (event === 'event') onEvent(JSON.parse(data) as WpEvent)
             if (event === 'problem') {
-              const { page, error } = JSON.parse(data) as { page: string; error: string }
-              onProblem?.(page, error)
+              const { pad, error } = JSON.parse(data) as { pad: string; error: string }
+              onProblem?.(pad, error)
             }
           }
         })

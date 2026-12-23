@@ -61,23 +61,23 @@ test('a chat says its height; without one it grows', async () => {
 
 test("the page's own chat the plugin adds at the end grows", async () => {
   const { heights: h } = await heights('# P\n\nSome text.\n')
-  assert.equal(h.page, 'auto')
+  assert.equal(h.pad, 'auto')
 })
 
 test("a page chat written as the page's last block grows, unless it says otherwise", async () => {
-  assert.equal((await heights('# P\n\nText.\n\n::chat{name=page}\n')).heights.page, 'auto')
-  assert.equal((await heights('# P\n\nText.\n\n:::chat[Talk]{name=page}\nAbove it.\n:::\n\n')).heights.page, 'auto')
+  assert.equal((await heights('# P\n\nText.\n\n::chat{name=pad}\n')).heights.pad, 'auto')
+  assert.equal((await heights('# P\n\nText.\n\n:::chat[Talk]{name=pad}\nAbove it.\n:::\n\n')).heights.pad, 'auto')
   // what draws nothing after it: a comment, a link's definition
   assert.equal(
-    (await heights('# P\n\n::chat{name=page}\n\n<!-- a note -->\n\n[a]: https://example.com\n')).heights.page,
+    (await heights('# P\n\n::chat{name=pad}\n\n<!-- a note -->\n\n[a]: https://example.com\n')).heights.pad,
     'auto',
   )
   // its own height wins
-  assert.equal((await heights('# P\n\n::chat{name=page height=20rem}\n')).heights.page, '20rem')
+  assert.equal((await heights('# P\n\n::chat{name=pad height=20rem}\n')).heights.pad, '20rem')
 })
 
 test('a chat anywhere else grows too: mid-page, inside another block', async () => {
-  assert.equal((await heights('# P\n\n::chat{name=page}\n\nText after it.\n')).heights.page, 'auto')
+  assert.equal((await heights('# P\n\n::chat{name=pad}\n\nText after it.\n')).heights.pad, 'auto')
   assert.equal((await heights('# P\n\nText.\n\n::chat{name=talk}\n\nMore text.\n')).heights.talk, 'auto')
   assert.equal((await heights('# P\n\n:::details[More]\n::chat{name=talk}\n:::\n')).heights.talk, 'auto')
 })

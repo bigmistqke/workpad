@@ -44,8 +44,8 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   })
   await page.setViewportSize({ width: 900, height: 800 })
   await page.goto(proj.url('d'))
-  const wait = proj.spawn('listen', '--page', 'd')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null, START)
+  const wait = proj.spawn('listen', '--pad', 'd')
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?pad=d'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=logger]')
   await page.check('input[value=pino]')
   await page.click('form[name=logger] button.wp-primary')
@@ -71,7 +71,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
     'still decided',
   )
   await becomes(() => folded(form), false)
-  await becomes(() => decision(form), '✓ decided', 'one word')
+  await becomes(() => decision(form), '✓ handled', 'one word')
   await becomes(async () => /^pino, by you, (just now|\d+s ago) \(/.test(await tip(form)), true)
   await becomes(() => form.locator('input[value=pino]').isChecked(), true)
   await becomes(() => given(option(form, 'pino')), [true, '"✓ your answer"'])
@@ -112,7 +112,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   // Keep: the answer back, nothing to send
   await keep.click()
   await until('kept', async () => (await form.locator('input[value=pino]').isChecked()) || null)
-  await becomes(() => decision(form), '✓ decided')
+  await becomes(() => decision(form), '✓ handled')
   await becomes(async () => /^pino/.test(await tip(form)), true)
   await becomes(() => change.count(), 0)
   await becomes(() => flag(form, 'data-wp-changing'), false)
@@ -178,7 +178,7 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
   await page.goto(proj.url('c'))
   await page.waitForSelector('form[name=logger][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 'c', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--agent', 'claude', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'c', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--agent', 'claude', '--settles', '--text-file', '-'],
     { input: 'Neither for now: keep **console** until the service has a log sink.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -187,8 +187,8 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
   await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   await becomes(() => form.getAttribute('data-wp-decided'), 'chat')
-  await becomes(() => decision(form), '✓ decided')
-  await becomes(async () => /^decided in the chat, by clau, (just now|\d+s ago) \(/.test(await tip(form)), true)
+  await becomes(() => decision(form), '✓ handled')
+  await becomes(async () => /^settled in the chat, by clau, (just now|\d+s ago) \(/.test(await tip(form)), true)
   // the message quoted as the answer, ↗ to it in the chat
   const quote = form.locator('.wp-form-decided-quote')
   // as the chat draws it: markdown, not flattened
@@ -209,14 +209,14 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
 
   // a pick: answering it after all, or keeping the chat's decision
   await option(form, 'winston').click()
-  await until('changing', async () => (await tip(form)).startsWith('changing: decided in the chat → winston') || null)
+  await until('changing', async () => (await tip(form)).startsWith('changing: settled in the chat → winston') || null)
   await becomes(() => decision(form), '● changing')
   await becomes(() => form.locator('button.wp-decided-change:visible[title="Answer winston"]').count(), 1)
   await shoot(page, 'decided-chat-changing', 'form[name=logger]')
   await form.locator('button.wp-decided-keep:visible[title="Keep the chat\'s decision"]').click()
   await until('kept', async () => (await form.locator('input[name=x]:checked').count()) === 0 || null)
-  await becomes(() => decision(form), '✓ decided')
-  await becomes(async () => /^decided in the chat/.test(await tip(form)), true)
+  await becomes(() => decision(form), '✓ handled')
+  await becomes(async () => /^settled in the chat/.test(await tip(form)), true)
   // the ↗ goes to the message in the chat at the form's foot
   await quote.locator('a').click()
   await until('the message in view', () =>
@@ -241,8 +241,8 @@ test('decided: checkboxes and an other option, every picked answer marked and th
     await proj.close()
   })
   await page.goto(proj.url('k'))
-  const wait = proj.spawn('listen', '--page', 'k')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=k'))).json()).length === 1 || null, START)
+  const wait = proj.spawn('listen', '--pad', 'k')
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?pad=k'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=tools]')
   await page.check('input[value=eslint]')
   await page.check('input[value=biome]')
@@ -264,7 +264,7 @@ test('decided: checkboxes and an other option, every picked answer marked and th
   await option(form, 'prettier').click()
   await until('changing', async () => (await tip(form)).startsWith('changing: eslint, biome, oxlint → eslint, prettier, biome, oxlint') || null)
   await option(form, 'prettier').click()
-  await until('as given', async () => /^✓ decided/.test(await decision(form)) || null)
+  await until('as given', async () => /^✓ handled/.test(await decision(form)) || null)
   wait.kill()
   assert.deepEqual(errors, [])
 })
@@ -287,7 +287,7 @@ test('decided: the bar says one word, a long answer stays out of it, the questio
   await page.goto(proj.url('c'))
   await page.waitForSelector('form[name=owner][data-wp-open]')
   const out = proj.run(
-    ['append', '--page', 'c', '--type', 'chat:message', '--data', '{"chat":"owner"}', '--agent', 'claude', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'c', '--type', 'chat:message', '--data', '{"chat":"owner"}', '--agent', 'claude', '--settles', '--text-file', '-'],
     { input: 'Decided: the server owns the messages.\n' },
   )
   assert.equal(out.status, 0, out.stderr)
@@ -307,5 +307,27 @@ test('decided: the bar says one word, a long answer stays out of it, the questio
   assert.ok(sizes.title > sizes.bar.width / 3, `the question keeps its room (${sizes.title} of ${sizes.bar.width})`)
   assert.ok(sizes.inside, 'inside the bar')
   await shoot(page, 'decided-long', 'form[name=owner]')
+  assert.deepEqual(errors, [])
+})
+
+test('decided: an answer an agent received says ✓ received, and ✓ handled once handled', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { d: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('d'))
+  proj.spawn('listen', '--pad', 'd')
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?pad=d'))).json()).length === 1 || null, START)
+  const form = page.locator('form[name=logger]')
+  await page.check('input[value=pino]')
+  await page.click('form[name=logger] button.wp-primary')
+  await until('received', () => flag(form, 'data-wp-received').then(f => f || null))
+  // folded or not, the bar says it once unfolded
+  if (await flag(form, 'data-wp-folded')) await form.locator('.wp-folded .wp-folded-bar > [data-wp-unfold]').click()
+  await becomes(() => decision(form), '✓ received', 'received, not handled yet')
+  await proj.handle('logger')
+  await becomes(() => decision(form), '✓ handled', 'handled')
   assert.deepEqual(errors, [])
 })

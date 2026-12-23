@@ -21,7 +21,7 @@ type Row = IndexChat & { project?: string; base?: string; remote?: string }
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 function row(c: Row) {
-  return html`<li class="wp-convo" data-wp-row data-wp-base="${c.base ?? ''}"${c.remote != null ? html` data-wp-remote` : ''} data-page="${c.page}" data-chat="${c.chat}">
+  return html`<li class="wp-convo" data-wp-row data-wp-base="${c.base ?? ''}"${c.remote != null ? html` data-wp-remote` : ''} data-page="${c.pad}" data-chat="${c.chat}">
     <a class="wp-board-title wp-convo-where" href="${c.url}">${c.title}</a>
     <span class="wp-convo-side"
       >${c.project && html`<span class="wp-board-project">${c.project}</span>`}<time data-ts="${c.ts}"></time>${c.unread >
@@ -44,7 +44,7 @@ export function conversations(chats: Row[]) {
   if (!chats.length) return ''
   const sorted = chats.toSorted((a, b) => b.ts - a.ts)
   return html`<section class="wp-board-column wp-convos wp-window" aria-label="Chats">
-    <header class="wp-board-head wp-window-bar" title="The chats with messages on these pages, the latest first">
+    <header class="wp-board-head wp-window-bar" title="The chats with messages on these pads, the latest first">
       <span class="wp-window-name"><h2 class="wp-window-title">Chats</h2></span>
       <span class="wp-window-state" data-wp-quiet>${plural(chats.length, 'chat', 'chats')}</span>
     </header>

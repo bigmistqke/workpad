@@ -79,11 +79,80 @@ function keepSources(node: MdNode, source: string) {
   }
 }
 
+/** The marker of a `- ( ) label` / `- (x) label` item, as its paragraph's text starts. */
+const RADIO_MARK = /^\(([ xX])\)(?:[ \t]+|$)/
+
+/**
+ * In a form, a list item that starts `( )` / `(x)` is a radio choice and a task item (`[ ]` / `[x]`)
+ * a checkbox choice: the item's first line becomes the label of a `:radio` / `:checkbox` directive,
+ * so everything reading a tree (the page, what a form asks, its status) sees the choice it would
+ * have written by hand. Each list is one group, named by the form (`<form>`, then `<form>-2`, …); the
+ * choice sends its label, `(x)` / `[x]` preselects it. Outside a form nothing changes. A sketch
+ * (`:::iframe`) is HTML as written, and a form nested in a form is its own.
+ */
+function listChoices(node: MdNode, form: { name: string; lists: number } | null = null) {
+  if (node.type === 'containerDirective' && node.name === 'iframe') return
+  if (node.type === 'containerDirective' && node.name === 'form')
+    form = { name: node.attributes?.name || node.attributes?.id || 'form', lists: 0 }
+  if (form && node.type === 'list') {
+    // one group per kind in a list: radios share a name, checkboxes another
+    const groups: Record<string, string> = {}
+    const grouped = (kind: string) =>
+      (groups[kind] ||= `${form!.name}${++form!.lists > 1 ? `-${form!.lists}` : ''}`)
+    for (const item of node.children ?? []) {
+      const lead = item.children?.[0]
+      if (item.type !== 'listItem' || lead?.type !== 'paragraph' || !lead.children?.length) continue
+      const first = lead.children[0]!
+      let kind: 'radio' | 'checkbox' | null = null
+      let checked = false
+      let rest = lead.children
+      if (typeof item.checked === 'boolean') {
+        kind = 'checkbox'
+        checked = item.checked
+      } else if (first.type === 'text') {
+        const m = RADIO_MARK.exec(first.value ?? '')
+        if (m) {
+          kind = 'radio'
+          checked = m[1] !== ' '
+          rest = [{ ...first, value: first.value!.slice(m[0].length) }, ...lead.children.slice(1)]
+        }
+      }
+      if (!kind) continue
+      // the label is the item's first line; what follows it stays in the item, as under a `:radio`
+      const label: MdNode[] = []
+      const after: MdNode[] = []
+      for (const [i, n] of rest.entries()) {
+        const at = n.type === 'text' ? String(n.value).indexOf('\n') : -1
+        if (n.type === 'break' || at >= 0) {
+          if (at >= 0) {
+            if (at > 0) label.push({ ...n, value: n.value!.slice(0, at) })
+            after.push({ ...n, value: n.value!.slice(at) })
+          } else after.push(n)
+          after.push(...rest.slice(i + 1))
+          break
+        }
+        label.push(n)
+      }
+      const words = label.filter(n => n.type !== 'text' || n.value)
+      if (!words.length) continue
+      const attributes: Record<string, string> = { name: grouped(kind) }
+      if (checked) attributes.checked = ''
+      delete item.checked
+      lead.children = [
+        { type: 'textDirective', name: kind, attributes, children: words, position: item.position, data: { listChoice: true } },
+        ...after,
+      ]
+    }
+  }
+  for (const child of node.children ?? []) listChoices(child, form)
+}
+
 /** Markdown → mdast: GFM and directives, with code fences safe inside containers. */
 export function parseMarkdown(source: string): MdNode {
   const tree = parser.parse(hideColonsInFences(source)) as MdNode
   showColons(tree)
   keepSources(tree, source)
+  listChoices(tree)
   return tree
 }
 

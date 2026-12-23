@@ -36,7 +36,7 @@ test(
     await until('the watch had both answers', () => (watch.output().match(/\n/g) ?? []).length === 2 || null, START)
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'temp',
       '--type',
       'chat:message',
@@ -51,21 +51,21 @@ test(
       () =>
         proj
           .events()
-          .some(e => e.page === 'temp' && e.type === 'workpad:flag' && (e.data.ids as string[]).some(id => !id.includes('@'))) ||
+          .some(e => e.pad === 'temp' && e.type === 'workpad:flag' && (e.data.ids as string[]).some(id => !id.includes('@'))) ||
         null,
     )
-    assert.ok(proj.events().some(e => e.page === 'temp'))
+    assert.ok(proj.events().some(e => e.pad === 'temp'))
 
     const out = proj.cli('destroy', 'temp')
     assert.match(out, /destroyed temp: removed its file, and \d+ events from the log/)
-    assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pages/temp.md`), 'the file is gone')
+    assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pads/temp.md`), 'the file is gone')
     assert.deepEqual(
-      proj.events().filter(e => e.page === 'temp'),
+      proj.events().filter(e => e.pad === 'temp'),
       [],
       'its events are gone',
     )
     assert.ok(
-      proj.events().some(e => e.page === 'stays' && e.type === 'lasting'),
+      proj.events().some(e => e.pad === 'stays' && e.type === 'lasting'),
       'the other page keeps its answer',
     )
     await page.waitForSelector('h1:text("Not found")')
@@ -92,7 +92,7 @@ test(
           return String((err as { stderr?: string }).stderr)
         }
       })(),
-      /there is no page temp/,
+      /there is no pad temp/,
     )
     watch.kill()
     assert.deepEqual(
@@ -108,7 +108,7 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
   const log = (e: object) =>
     fs.appendFileSync(
       `${proj.dir}/.workpad/events.ndjson`,
-      JSON.stringify({ ts: '2026-11-26T10:14:00.000Z', page: 'done', action: null, ...e }) + '\n',
+      JSON.stringify({ ts: '2026-11-26T10:14:00.000Z', pad: 'done', action: null, ...e }) + '\n',
     )
   log({ id: 'a1', type: 'quick', action: 'Send', data: { why: 'because it ships' } })
   log({ id: 'c1', type: 'chat:message', data: { chat: 'quick', text: 'Why now?' } })
@@ -128,9 +128,9 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
   const kept = /kept with its answers in (\S+),/.exec(out)?.[1]
   assert.ok(kept, out)
   assert.match(kept, /\.workpad\/archive\/done-\d{4}-\d\d-\d\d\.md$/)
-  assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pages/done.md`), 'it left the pages')
+  assert.ok(!fs.existsSync(`${proj.dir}/.workpad/pads/done.md`), 'it left the pages')
   assert.deepEqual(
-    proj.events().filter(e => e.page === 'done'),
+    proj.events().filter(e => e.pad === 'done'),
     [],
     'and its events the log',
   )

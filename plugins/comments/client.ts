@@ -27,10 +27,11 @@
  * on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
  * so updates and new-content marks don't see comments at all.
  */
-import type { Api, ChatHandle, ChatMessage, PluginMount, PageHandle, WpEvent } from '../../src/define'
+import type { Api, ChatHandle, ChatMessage, PluginMount, PadHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
 import { unhide } from '../../src/client/scroll'
 import { claimScroll, scrolledAround } from '../../src/client/trace.ts'
+import { COMMENT_ICON, QUOTE_ICON } from '../../src/icons.ts'
 
 const NEW = 'comments:new',
   RESOLVE = 'comments:resolve'
@@ -65,7 +66,6 @@ layer.className = 'wp-comments'
 const startButton = document.createElement('button')
 startButton.type = 'button'
 startButton.className = 'wp-comment-start'
-startButton.textContent = 'Comment'
 startButton.hidden = true
 
 // The open thread, above the page by its badge: a part for each open thread, drawn once and kept
@@ -318,7 +318,7 @@ function listGone(list: Thread[]) {
   title.textContent = `${list.length} comment thread${list.length === 1 ? '' : 's'}`
   const note = document.createElement('p')
   note.className = 'wp-orphan-comments-note'
-  note.textContent = `The text ${list.length === 1 ? 'it was' : 'they were'} on is no longer on this page.`
+  note.textContent = `The text ${list.length === 1 ? 'it was' : 'they were'} on is no longer on this pad.`
   const quotes = list.map(t => {
     const quote = document.createElement('blockquote')
     quote.className = 'wp-thread-quote'
@@ -378,7 +378,7 @@ function drawParts() {
         html`<div class="wp-thread-head">
             <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
             ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
-            <p class="wp-thread-detached" hidden>This passage is no longer on the page.</p>
+            <p class="wp-thread-detached" hidden>This passage is no longer on the pad.</p>
           </div>
           <div class="wp-thread-chat"></div>
           <div class="wp-thread-actions">
@@ -437,25 +437,122 @@ function closePopover() {
 let pending: { quote: string; before: string; after: string; block: number; at?: string } | null = null
 
 /**
- * A selection inside the page's text → where the Comment button goes. A form's prose and options are
- * text like any other (a highlight never touches the markup); only its controls and its bar aren't:
- * selecting in a box is editing it, and the bar folds the form.
+ * What the pill and the composer are for: a comment on the page's text, or a quote of a chat
+ * message, sent as a message in that chat.
+ */
+type Mode = 'comment' | 'quote'
+
+/** A quote of a chat message: its chat, the message's id, the selection's text, and whether the chat is in the top layer (docked). */
+let quoting: { chat: string; message: string; quote: string; above: boolean } | null = null
+
+/** What was typed in the composer and not sent, for each mode: back in the box when it opens again. */
+const drafts: Record<Mode, string> = { comment: '', quote: '' }
+
+const elementOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
+
+/** The chat a node is in (its window, `data-chat`): on the page, docked, or in a thread. */
+const chatAt = (n: Node) => elementOf(n)?.closest<HTMLElement>('.wp-chat-window[data-chat]') ?? null
+
+/**
+ * The bubble of the chat message a node is in the text of, if the message is in the log (the page
+ * anchors it, `message:<id>`; one still sending has no id yet). Not in a control of it (a form's box).
+ */
+const bubbleAt = (n: Node) => {
+  const el = elementOf(n)
+  if (!el || el.closest('input, textarea, select, button')) return null
+  const bubble = el.closest<HTMLElement>('.wp-chat-bubble')
+  return bubble?.closest('[id^="message:"]') ? bubble : null
+}
+
+/** The pill, for a comment or a quote: its icon and its word. */
+function pill(mode: Mode) {
+  if (startButton.dataset.wpMode === mode) return
+  startButton.dataset.wpMode = mode
+  startButton.innerHTML = mode === 'quote' ? `${QUOTE_ICON}<span>Quote</span>` : `${COMMENT_ICON}<span>Comment</span>`
+}
+
+/**
+ * Shown or hidden; shown `above`, in the browser's top layer, after what is there (a docked chat
+ * is a popover: the pill and the composer for a quote of it are drawn over it only as popovers
+ * shown after it).
+ */
+function show(el: HTMLElement, on: boolean, above = false) {
+  el.hidden = !on
+  if (on && above) {
+    el.setAttribute('popover', 'manual')
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.showPopover()
+  } else if (el.hasAttribute('popover')) {
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.removeAttribute('popover')
+  }
+}
+
+/** The pill under the end of `range`. */
+function under(range: Range) {
+  const rects = range.getClientRects()
+  const last = rects[rects.length - 1] ?? range.getBoundingClientRect()
+  startButton.style.top = `${last.bottom + scrollY + 6}px`
+  startButton.style.left = `${Math.min(last.right + scrollX - 40, document.body.clientWidth - 110 + scrollX)}px`
+}
+
+/** The text of a selection as the quote keeps it: its lines, no blank lines on end or more than one in a row. */
+const quoteText = (text: string) =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .split('\n')
+    .map(line => line.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+/**
+ * The message a quote sends: the quoted lines each marked `> `, the link to the message it is from
+ * on the line after them (the chat shows it as "↩ from <who>"), a blank line, the reply.
+ */
+const quoteMessage = (q: { message: string; quote: string }, reply: string) =>
+  `${q.quote
+    .split('\n')
+    .map(line => (line ? `> ${line}` : '>'))
+    .join('\n')}\n[from](#message:${q.message})\n\n${reply}`
+
+/**
+ * A selection → the pill under it. In a chat (either end in one): Quote, when it starts and ends in
+ * the text of one message, else nothing; a comment is on the page's text, not a chat's. Elsewhere in
+ * the page's text, Comment. A form's prose and options are text like any other (a highlight never
+ * touches the markup); only its controls and its bar aren't: selecting in a box is editing it, and
+ * the bar folds the form.
  */
 function onSelection() {
   main = root.querySelector('main') ?? root
   const sel = getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) {
-    if (!startButton.matches(':focus')) startButton.hidden = true
+    if (!startButton.matches(':focus')) show(startButton, false)
     return
   }
   const range = sel.getRangeAt(0)
-  const inPage = (n: Node) =>
-    main.contains(n) && !(n instanceof Element ? n : n.parentElement)?.closest('input, textarea, select, button, .wp-window-bar')
-  if (!inPage(range.startContainer) || !inPage(range.endContainer)) {
-    startButton.hidden = true
-    return
+  const chat = chatAt(range.startContainer) ?? chatAt(range.endContainer)
+  if (chat) {
+    const bubble = bubbleAt(range.startContainer)
+    const quote = quoteText(sel.toString())
+    if (!bubble || bubble !== bubbleAt(range.endContainer) || !quote) return show(startButton, false)
+    const window = bubble.closest<HTMLElement>('.wp-chat-window[data-chat]')!
+    quoting = {
+      chat: window.dataset.chat!,
+      message: bubble.closest('[id^="message:"]')!.id.slice('message:'.length),
+      quote,
+      above: !!window.closest(':popover-open'),
+    }
+    pill('quote')
+    under(range)
+    return show(startButton, true, quoting.above)
   }
-  startButton.hidden = !prepare(range)
+  const inPage = (n: Node) =>
+    main.contains(n) && !elementOf(n)?.closest('input, textarea, select, button, .wp-window-bar')
+  if (!inPage(range.startContainer) || !inPage(range.endContainer)) return show(startButton, false)
+  pill('comment')
+  show(startButton, prepare(range))
 }
 
 /**
@@ -486,10 +583,7 @@ function prepare(range: Range): boolean {
     .map(el => el.dataset.wpAt!)
   if (places.length)
     pending.at = places.length > 1 && places.at(-1) !== places[0] ? `${places[0]} – ${places.at(-1)}` : places[0]
-  const rects = range.getClientRects()
-  const last = rects[rects.length - 1] ?? range.getBoundingClientRect()
-  startButton.style.top = `${last.bottom + scrollY + 6}px`
-  startButton.style.left = `${Math.min(last.right + scrollX - 40, document.body.clientWidth - 110 + scrollX)}px`
+  under(range)
   return true
 }
 
@@ -578,23 +672,68 @@ composer.innerHTML = String(
     </div>`,
 )
 
-function startComment() {
-  if (!pending) return
-  composer.querySelector('blockquote')!.textContent = pending.at ? `${pending.at}\n${pending.quote}` : pending.quote
+const box = composer.querySelector('textarea')!
+
+/**
+ * The composer, where the pill was: for a comment on the passage (`pending`), or for a reply to a
+ * quote of a chat message (`quoting`), which goes to that chat. The same box, its words and its draft
+ * the mode's.
+ */
+function openComposer(mode: Mode) {
+  const quote = mode === 'quote' ? quoting?.quote : pending && (pending.at ? `${pending.at}\n${pending.quote}` : pending.quote)
+  if (quote == null) return
+  if (!composer.hidden) closeComposer()
+  composer.dataset.wpMode = mode
+  composer.querySelector('blockquote')!.textContent = quote
+  composer.querySelector('[type=submit]')!.textContent = mode === 'quote' ? 'Send' : 'Comment'
+  box.placeholder = `${mode === 'quote' ? 'Your reply' : 'Your comment'} (Shift+Enter for a new line)`
+  box.value = drafts[mode]
   composer.style.top = startButton.style.top
   const width = Math.min(360, document.body.clientWidth - 32)
   composer.style.width = `${width}px`
   composer.style.left = `${Math.max(16 + scrollX, Math.min(parseFloat(startButton.style.left), document.body.clientWidth - width - 16 + scrollX))}px`
-  composer.hidden = false
-  startButton.hidden = true
-  composer.querySelector('textarea')!.focus({ preventScroll: true })
+  show(startButton, false)
+  show(composer, true, mode === 'quote' && !!quoting?.above)
+  box.focus({ preventScroll: true })
+}
+
+/** The composer closed, what was typed in it kept for the next time it opens in that mode. */
+function closeComposer() {
+  drafts[(composer.dataset.wpMode as Mode | undefined) ?? 'comment'] = box.value
+  show(composer, false)
+}
+
+const startComment = () => openComposer('comment')
+
+/**
+ * Sends the quote and its reply as one message in the quote's chat, through the chat's own sending
+ * (Api.chat: shown at once, in the log once the server has it). Never got there: back in the box.
+ */
+async function sendQuote() {
+  const reply = box.value.trim()
+  if (!reply || !quoting) return
+  const q = quoting
+  const sent = api.chat(q.chat).send(quoteMessage(q, reply))
+  box.value = drafts.quote = ''
+  show(composer, false)
+  quoting = null
+  getSelection()?.removeAllRanges()
+  try {
+    await sent
+  } catch (err) {
+    console.error('comments:', err)
+    quoting = q
+    drafts.quote = reply
+    openComposer('quote')
+    api.toast("Couldn't send the quote", { kind: 'alert', name: 'quote-failed', details: "It's back in the box: send it again." })
+  }
 }
 
 // ---- entry -------------------------------------------------------------------------------------
 
-const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
+const mount: PluginMount = (el: HTMLElement, handle: PadHandle, core: Api) => {
   // the overview and folders are lists, not text to comment on
-  if (handle.kind !== 'page' && handle.kind !== 'file') return
+  if (handle.kind !== 'pad' && handle.kind !== 'file') return
   root = el
   main = root.querySelector('main') ?? root
   api = core
@@ -639,7 +778,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   })
   // keep the selection when the button is pressed
   startButton.addEventListener('mousedown', e => e.preventDefault())
-  startButton.addEventListener('click', startComment)
+  startButton.addEventListener('click', () => openComposer(startButton.dataset.wpMode === 'quote' ? 'quote' : 'comment'))
 
   // as in a chat: Enter sends the comment, Shift+Enter starts a new line; not while an input method
   // is composing (a reply is the thread's chat's, which does the same)
@@ -651,6 +790,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   })
   composer.addEventListener('submit', async e => {
     e.preventDefault()
+    if (composer.dataset.wpMode === 'quote') return sendQuote()
     const text = composer.querySelector('textarea')!.value.trim()
     if (!text || !pending) return
     // optimistic: the thread is on the page at once (append puts the comment in the events), open
@@ -659,8 +799,8 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const shown = api.events().findLast(e => e.type === NEW && e.sending && e.data.text === text)
     // its thread's birth: a chat about the comment (it opens with its text, and a reply in it handles it)
     if (shown) threadChat(shown.id).birth().catch(err => console.error('comments:', err))
-    composer.querySelector('textarea')!.value = ''
-    composer.hidden = true
+    box.value = drafts.comment = ''
+    show(composer, false)
     pending = null
     getSelection()?.removeAllRanges()
     refreshComments()
@@ -672,8 +812,8 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
       // it never got there: the composer again, with the passage and the text
       if (!composer.hidden) return
       pending = where
-      composer.querySelector('textarea')!.value = text
-      composer.hidden = false
+      drafts.comment = text
+      openComposer('comment')
       api.toast("Couldn't send the comment", {
         kind: 'alert',
         name: 'comment-failed',
@@ -682,8 +822,13 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     }
   })
   composer.querySelector('[data-cancel]')!.addEventListener('click', () => {
-    composer.hidden = true
+    closeComposer()
     pending = null
+  })
+  // a quote's composer closes on a click outside it, as on Escape, keeping what was typed
+  document.addEventListener('mousedown', e => {
+    if (composer.hidden || composer.dataset.wpMode !== 'quote' || composer.contains(e.target as Node)) return
+    closeComposer()
   })
 
   gone.addEventListener('click', e => {
@@ -750,8 +895,10 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   })
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
+    // taken, so nothing else does it too (a chat folding, src/client/page/window.ts)
+    if (!composer.hidden || openThread) e.preventDefault()
     if (!composer.hidden) {
-      composer.hidden = true
+      closeComposer()
       pending = null
     } else if (openThread) closePopover()
   })

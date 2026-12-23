@@ -82,7 +82,7 @@ async function act(d: HTMLDialogElement) {
     const res = await fetch(`${target.base}/api/wp/${target.how}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: target.page }),
+      body: JSON.stringify({ pad: target.page }),
     })
     if (!res.ok) {
       const said = ((await res.json().catch(() => null)) as { error?: string } | null)?.error
@@ -161,7 +161,10 @@ function makeMenu(): HTMLElement {
   addEventListener('scroll', hide, true)
   addEventListener('blur', hide)
   m.addEventListener('keydown', e => {
-    if (e.key === 'Escape') return hide()
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      return hide()
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
     const items = [...m.querySelectorAll('button')]

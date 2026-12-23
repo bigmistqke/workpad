@@ -25,14 +25,14 @@ const firstLine = (text: string): string =>
 
 /** A project's chats with messages, from its status and log: the latest active first. */
 export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'events' | 'details'>): IndexChat[] {
-  const statuses = new Map(s.statuses.map(p => [p.page, p]))
+  const statuses = new Map(s.statuses.map(p => [p.pad, p]))
   // each chat's messages as they show: a message a later one replaced (`replaces`) left out
   const replaced = new Set<string>()
   const byChat = new Map<string, WpEvent[]>()
   for (const e of s.events) {
-    if (e.type !== CHAT_MESSAGE || !statuses.has(e.page) || typeof e.data?.chat !== 'string') continue
+    if (e.type !== CHAT_MESSAGE || !statuses.has(e.pad) || typeof e.data?.chat !== 'string') continue
     if (e.data.replaces) replaced.add(String(e.data.replaces))
-    const key = `${e.page}\n${e.data.chat}`
+    const key = `${e.pad}\n${e.data.chat}`
     byChat.set(key, [...(byChat.get(key) ?? []), e])
   }
   const names = namesOf(s.events)
@@ -46,9 +46,9 @@ export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'even
     if (status.dangling?.includes(chat)) continue
     const form = formOfChat(chat, status.asks)
     const label =
-      chat === 'page' ? '' : form ? (s.details(page).find(d => d.name === form)?.question ?? form) : chat
+      chat === 'pad' ? '' : form ? (s.details(page).find(d => d.name === form)?.question ?? form) : chat
     chats.push({
-      page,
+      pad: page,
       title: status.title,
       chat,
       label,

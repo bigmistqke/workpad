@@ -41,7 +41,7 @@ import { everyPage, listen } from '../listen.ts'
 import { line as taskLine, running as runningTasks } from '../../plugins/task/state.ts'
 import { readStdin } from '../stdin.ts'
 import { timer } from '../timers.ts'
-import type { CheckedPage, Listener, PageStatus, Plugin, WpEvent } from '../define.ts'
+import type { CheckedPad, Listener, PadStatus, Plugin, WpEvent } from '../define.ts'
 import {
   pageNow,
   running,
@@ -206,18 +206,27 @@ export function createContext(base: Base) {
         mine = claim()
       }
     }
+    // a server that refuses to start (a project with migration steps left) says why in its log
+    let refused: string | null = null
     if (mine) {
       const log = fs.openSync(proj.logFile, 'a')
+      const from = fs.fstatSync(log).size
       const child = spawn(process.execPath, [CLI, 'serve'], {
         cwd: proj.dir,
         detached: true,
         stdio: ['ignore', log, log],
         env: process.env,
       })
+      child.on('exit', code => {
+        if (!code) return
+        const said = fs.readFileSync(proj.logFile, 'utf8').slice(from).trim().replace(/^workpad: /, '')
+        refused = said || `the server exited with ${code}`
+      })
       child.unref()
     }
     for (let i = 0; i < 75; i++) {
       await changes.next(200)
+      if (refused) throw new Error(`server did not start: ${refused}`)
       const base = await running(proj)
       if (base) return base
     }
@@ -238,7 +247,7 @@ export function createContext(base: Base) {
             : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project"),
       )
     }
-    throw new Error('no server runs for this project; `workpad show <page>` starts it')
+    throw new Error('no server runs for this project; `workpad show <pad>` starts it')
   }
 
   /**
@@ -279,7 +288,7 @@ export function createContext(base: Base) {
   ): Promise<string> {
     const { answeredText, answersLost, droppedWith, ticksLost } = await import('../set.ts') // loaded here: see the imports
     if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
-    const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
+    const events = read(proj.eventsFile).events.filter(e => e.pad === page.id)
     const lost = answersLost(source, next, events)
     // a ticked step is work done, as an answer is said: taking it off needs --drop-answers too
     const ticks = ticksLost(source, next)
@@ -289,7 +298,7 @@ export function createContext(base: Base) {
     if (ticked && !opts['drop-answers']) {
       if (dry) return `; refused as it stands: it takes ${ticked} off, so it needs --drop-answers`
       throw new Error(
-        `this takes ${ticked} off ${page.id}: work done, kept on the page. Nothing was written. --drop-answers takes ${ticks.length === 1 ? 'it' : 'them'} off all the same; \`workpad tick --untick\` unticks one instead`,
+        `this takes ${ticked} off ${page.id}: work done, kept on the pad. Nothing was written. --drop-answers takes ${ticks.length === 1 ? 'it' : 'them'} off all the same; \`workpad tick --untick\` unticks one instead`,
       )
     }
     // a dry run writes and prunes nothing: it says what the log holds of what would go
@@ -302,7 +311,7 @@ export function createContext(base: Base) {
     }
     if (lost.length && !opts['drop-answers'] && !opts['keep-answers'])
       throw new Error(
-        `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the page no longer shows)`,
+        `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the pad no longer shows)`,
       )
     fs.writeFileSync(page.file, next)
     if (!lost.length) return ''
@@ -340,7 +349,7 @@ export function createContext(base: Base) {
   async function remoteCall(proj: Project, route: string, body?: unknown): Promise<any> {
     if (!isShared(proj))
       throw new Error(
-        "a remote's page is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
+        "a remote's pad is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
       )
     const origin = new URL(await needServer()).origin
     const res = await fetch(`${origin}/api/wp/remote/${route}`, {
@@ -389,10 +398,10 @@ export function createContext(base: Base) {
    * the repository (`-/…`) is rendered only for it.
    */
   async function anchorsAt(proj: Project, base: string, id: string): Promise<Anchor[]> {
-    const res = await fetch(`${base}/api/wp/render?page=${encodeURIComponent(id)}`, {
+    const res = await fetch(`${base}/api/wp/render?pad=${encodeURIComponent(id)}`, {
       headers: { 'x-workpad-token': projectToken(proj.wp) },
     })
-    if (!res.ok) throw new Error(`no page ${id} at ${base}`)
+    if (!res.ok) throw new Error(`no pad ${id} at ${base}`)
     return anchorsOf(((await res.json()) as { html?: string }).html ?? '')
   }
 
@@ -400,7 +409,7 @@ export function createContext(base: Base) {
   async function checkAnchor(proj: Project, base: string, id: string, anchor: string) {
     const message = /^message:(.+)$/.exec(anchor)?.[1]
     if (message) {
-      if (readEvents(proj.eventsFile).some(e => e.id === message && e.page === id)) return
+      if (readEvents(proj.eventsFile).some(e => e.id === message && e.pad === id)) return
       console.error(`workpad: no chat message ${message} on ${id}`)
       exit(1)
     }
@@ -475,7 +484,7 @@ export function createContext(base: Base) {
         if (repo ? !/\.(md|markdown)$/i.test(page) : path.extname(page) && !/\.md$/i.test(page)) continue
         if (!repo) page = page.replace(/\.md$/i, '')
         const has = await anchorsFor(page)
-        if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no page ${page}`)
+        if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no pad ${page}`)
         else if (!has.includes(anchor))
           out.push(`a link to \`${page}${hashOf(anchor)}\`, which ${page} doesn't have${nearest(anchor, has)}`)
       }
@@ -487,7 +496,7 @@ export function createContext(base: Base) {
      */
     const events = readEvents(proj.eventsFile)
     const { plugins, warnings } = await projectConfig(proj)
-    const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
+    const pluginProblems = async (page: CheckedPad): Promise<string[]> =>
       (
         await Promise.all(
           plugins.map(async p => {
@@ -514,7 +523,7 @@ export function createContext(base: Base) {
           ...notices.filter(n => !n.startsWith('config: ')),
           ...blockErrors(body),
           ...(await brokenLinks(id, body)),
-          ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.page === id) })),
+          ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.pad === id) })),
         ]),
       ]
     }
@@ -579,7 +588,7 @@ export function createContext(base: Base) {
     const res = await fetch(`${base}/api/wp/blocks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page, texts: [text] }),
+      body: JSON.stringify({ pad: page, texts: [text] }),
     })
     if (!res.ok) throw new Error(`the server could not render the message: ${(await res.text()) || res.statusText}`)
     const out = (await res.json()) as { html?: string[]; problems?: string[][] }
@@ -729,7 +738,7 @@ export function createContext(base: Base) {
     const hears = before.hears(agent, page)
     // a page another agent follows: this one follows it from then on, as a role that hears '*' does;
     // what the other received is not replayed to it. A page no one follows hands it all.
-    const ownFresh = subscriptions(readEvents(proj.eventsFile)).some(e => e.page === page && e.by === agent && e.data?.fresh)
+    const ownFresh = subscriptions(readEvents(proj.eventsFile)).some(e => e.pad === page && e.by === agent && e.data?.fresh)
     const joining = !hears && before.of(page).some(a => a !== agent)
     const already = hears && (before.fresh(agent, page) === null || ownFresh)
     if (!already) subscribe(proj, page, agent, joining ? { own: true, fresh: true } : { own: true })
@@ -738,7 +747,7 @@ export function createContext(base: Base) {
       // a role that doesn't hear its own pages: the page is its own, and nothing of it reaches it
       const r = heard.role(agent)!
       console.error(
-        `you don't hear ${page}: your role ${r.role} hears ${heardText(heard.entries(agent) ?? [])}, not the pages you made, showed or checked`,
+        `you don't hear ${page}: your role ${r.role} hears ${heardText(heard.entries(agent) ?? [])}, not the pads you made, showed or checked`,
       )
       return
     }
@@ -752,18 +761,18 @@ export function createContext(base: Base) {
       }
     }
     const [status, channels, listening] = (await Promise.all([
-      get(`/api/wp/status?page=${encodeURIComponent(page)}`),
+      get(`/api/wp/status?pad=${encodeURIComponent(page)}`),
       get('/api/wp/channels'),
-      get(`/api/wp/listeners?page=${encodeURIComponent(page)}`),
-    ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
-    const p = status?.find(s => s.page === page)
+      get(`/api/wp/listeners?pad=${encodeURIComponent(page)}`),
+    ])) as [PadStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
+    const p = status?.find(s => s.pad === page)
     const waiting = p ? answersFor(p).length : 0
     const answers = `${waiting} answer${waiting === 1 ? '' : 's'} waiting there`
     const how = channels?.some(c => c.session === agent && c.confirmed)
       ? `your channel brings what the reader sends there${waiting ? `, the ${answers} first` : ''}`
       : listening?.some(l => l.agent === agent && !l.unfollowed)
         ? `your listen there brings what the reader sends${waiting ? `, the ${answers} first` : ''}`
-        : `nothing of yours listens on it here: \`workpad listen --wait --page ${relFile(fileOf(proj, page))}\` brings ${waiting ? `the ${answers}, then ` : ''}what the reader sends`
+        : `nothing of yours listens on it here: \`workpad listen --wait --pad ${relFile(fileOf(proj, page))}\` brings ${waiting ? `the ${answers}, then ` : ''}what the reader sends`
     console.error(`you follow ${page}${already ? '' : ' now'}; ${how}`)
   }
 
@@ -800,28 +809,28 @@ export function createContext(base: Base) {
   }
 
   /** The status of one page, as the server says it; an error when there is no such page. */
-  async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
+  async function pageStatus(proj: Project, target: string): Promise<PadStatus> {
     const id = pageNow(proj, target)
-    const p = ((await api(`/api/wp/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
-    if (!p) throw new Error(`no page ${id}`)
+    const p = ((await api(`/api/wp/status?pad=${encodeURIComponent(id)}`)) as PadStatus[]).find(s => s.pad === id)
+    if (!p) throw new Error(`no pad ${id}`)
     return p
   }
 
   async function status() {
     const proj = needProject()
-    const [pages, me]: [PageStatus[], string | null] = await Promise.all([
-      api(`/api/wp/status${pageOpt ? `?page=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
+    const [pages, me]: [PadStatus[], string | null] = await Promise.all([
+      api(`/api/wp/status${pageOpt ? `?pad=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
       whoAmI(proj),
     ])
     const events = readEvents(proj.eventsFile)
     const names = namesOf(events)
-    const busy = pages.filter(p => answersFor(p, 'unreceived').length || waitingOpen(p).length)
+    const busy = pages.filter(p => answersFor(p, 'not-received').length || waitingOpen(p).length)
     // the task lists running on the pages asked about (plugins/task), the latest moved first
     const now = Date.now()
-    const runs = runningTasks(events).filter(r => pages.some(p => p.page === r.page))
+    const runs = runningTasks(events).filter(r => pages.some(p => p.pad === r.page))
     if (!busy.length) console.log('nothing open: every question is answered, and every answer received')
     for (const p of busy) {
-      console.log(`${p.page} (${whose(p, me, names)})`)
+      console.log(`${p.pad} (${whose(p, me, names)})`)
       for (const l of statusLines(p, relFile(p.file))) console.log(`  ${l}`)
     }
     if (runs.length) {
@@ -871,7 +880,7 @@ export function createContext(base: Base) {
             there.eventsFile,
             { page: p.page, exact: true, type },
             (e, again) =>
-              onEvent(e, again, shared ? { project: p.dir, url: `${origin}${p.base}/${address(e.page)}` } : null),
+              onEvent(e, again, shared ? { project: p.dir, url: `${origin}${p.base}/${address(e.pad)}` } : null),
             {
               forAgent: isForAgent,
               agent,
@@ -893,7 +902,7 @@ export function createContext(base: Base) {
               return origin || null
             }
           : options.at,
-        query: { unfollowed: '1', ...(entry && { entry }), ...(type && { type }), ...(agent && { agent }) },
+        query: { unfollowed: '1', ...(entry && { server: entry }), ...(type && { type }), ...(agent && { agent }) },
         onPages: pages => {
           reading = []
           update(pages)

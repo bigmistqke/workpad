@@ -54,7 +54,7 @@ export function Gone() {
     const res = await fetch(wp.url('/api/chat/prune'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: wp.page, chat: name }),
+      body: JSON.stringify({ pad: wp.pad, chat: name }),
     }).catch(() => null)
     if (!res?.ok) {
       wp.toast(`Couldn't remove the chat ${name}`, { kind: 'alert', name: 'chat-remove-failed' })

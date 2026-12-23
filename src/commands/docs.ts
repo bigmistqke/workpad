@@ -38,12 +38,12 @@ export default async function (c: Ctx): Promise<number | void> {
     )
   const shown = (x: { name: string }) => (only ? x.name === only.name : !!opts.all)
   if (!only)
-    console.log(info.pages ? `${info.pages.trim()}\n` : 'The config failed to load, so pages show as their raw text.\n')
+    console.log(info.pages ? `${info.pages.trim()}\n` : 'The config failed to load, so pads show as their raw text.\n')
   if (!only && !opts.all) {
     const rest = plugins.filter(x => !x.menu).map(x => x.name)
     if (rest.length) console.log(`Plugins with nothing on the menu: ${rest.join(', ')}.\n`)
     console.log(
-      `How to write a block: workpad docs <block>, the docs of the plugin that brings it (a plugin by its name too). Working with the board: workpad docs <topic>, the topics ${topics.join(', ')}. Everything at once: workpad docs --all.`,
+      `How to write a block: workpad docs <block>, the docs of the plugin that brings it (a plugin by its name too). Working with workpad: workpad docs <topic>, the topics ${topics.join(', ')}. Everything at once: workpad docs --all.`,
     )
   }
   if (opts.all) for (const t of topics) console.log(`<!-- topic: ${t} -->\n${topic(t)}\n`)
@@ -53,7 +53,7 @@ export default async function (c: Ctx): Promise<number | void> {
     if (e.docs) console.log(`${e.docs.trim()}\n`)
     if (e.events?.length) {
       console.log(
-        'Events it writes (handed out: a `listen` on the page gets them, and `status` counts them; the others only when asked for by type):\n',
+        'Events it writes (handed out: a `listen` on the pad gets them, and `status` counts them; the others only when asked for by type):\n',
       )
       for (const v of e.events)
         console.log(`- \`${v.type}\`${v.handOut ? ' (handed out)' : ''}${v.description ? `: ${v.description}` : ''}`)

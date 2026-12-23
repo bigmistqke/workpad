@@ -7,7 +7,15 @@
  * project mixed; or a column per project, its pages under it. Projects without pages go in neither:
  * they are folded apart, at the end.
  */
-import type { IndexPage, IndexProject, RemoteState } from '../define.ts'
+import type { IndexPad, IndexProject, RemoteState } from '../define.ts'
+
+/**
+ * What Labels ▾ picks for the pads without a label, in the address (`?labels=job,(none)`) and the
+ * browser's memory. A label is any trimmed word, so labelsOf (site.ts) leaves this one out: no
+ * label can be it. NO_LABEL_SAID is how it reads on the menu, the button and the label view.
+ */
+export const NO_LABEL = '(none)'
+export const NO_LABEL_SAID = 'No label'
 
 /** A page changed this recently, with nothing waiting on it, is active; older, quiet. */
 export const ACTIVE_FOR = 3 * 60 * 60 * 1000
@@ -19,10 +27,10 @@ export interface Waiting {
   unreceived: number
 }
 
-export const waitingOn = (p: IndexPage): Waiting => ({
+export const waitingOn = (p: IndexPad): Waiting => ({
   open: p.open.length,
   unread: p.unread,
-  unreceived: p.unreceived,
+  unreceived: p.notReceived,
 })
 
 /** What waits for the reader: not the answers no agent received, which wait for an agent. */
@@ -37,7 +45,7 @@ export const byAttention = (a: Card, b: Card): number =>
 
 /** A page on the board, with the project it is in. */
 export interface Card<P extends IndexProject = IndexProject> {
-  page: IndexPage
+  page: IndexPad
   project: P
   waiting: Waiting
 }
@@ -58,7 +66,7 @@ export function byState<P extends IndexProject>(
 ): StateColumns<P> {
   const columns: StateColumns<P> = { waiting: [], active: [], quiet: [] }
   for (const project of projects)
-    for (const page of project.pages) {
+    for (const page of project.pads) {
       const card = { page, project, waiting: waitingOn(page) }
       // a page with work running on it, or an answer waiting for an agent, is active, however long ago it last changed
       const column =
@@ -83,10 +91,10 @@ export interface ProjectColumn<P extends IndexProject = IndexProject> {
 /** The projects with pages, a column each, the one changed last first. */
 export function byProject<P extends IndexProject>(projects: readonly P[]): ProjectColumn<P>[] {
   return projects
-    .filter(p => p.pages.length)
+    .filter(p => p.pads.length)
     .toSorted((a, b) => b.active - a.active)
     .map(project => {
-      const cards = project.pages
+      const cards = project.pads
         .map(page => ({ page, project, waiting: waitingOn(page) }))
         .sort(byAttention)
       const waiting = cards.reduce(
@@ -103,7 +111,7 @@ export function byProject<P extends IndexProject>(projects: readonly P[]): Proje
 
 /** The projects without pages, folded at the end of either layout: by name. */
 export function withoutPages<P extends IndexProject>(projects: readonly P[]): P[] {
-  return projects.filter(p => !p.pages.length).toSorted((a, b) => a.label.localeCompare(b.label))
+  return projects.filter(p => !p.pads.length).toSorted((a, b) => a.label.localeCompare(b.label))
 }
 
 /**
@@ -162,7 +170,7 @@ export function byLabel<P extends IndexProject>(projects: readonly P[]): LabelCo
   const columns = new Map<string, Card<P>[]>()
   const none: Card<P>[] = []
   for (const project of projects)
-    for (const page of project.pages) {
+    for (const page of project.pads) {
       const card = { page, project, waiting: waitingOn(page) }
       if (!page.labels.length) none.push(card)
       for (const label of page.labels) {
@@ -195,9 +203,9 @@ export interface BoardEntry {
 export function entriesOf(projects: readonly IndexProject[], remotes: readonly RemoteState[] = []): BoardEntry[] {
   const entries = new Map<string, BoardEntry>()
   for (const p of projects) {
-    const e = entries.get(p.entry)
+    const e = entries.get(p.server)
     if (e) e.projects++
-    else entries.set(p.entry, { name: p.entry, projects: 1 })
+    else entries.set(p.server, { name: p.server, projects: 1 })
   }
   for (const r of remotes) {
     const e = entries.get(r.name)
@@ -228,8 +236,8 @@ export function serversOf(projects: readonly IndexProject[], remotes: readonly R
   const servers = new Map<string, BoardServer>([[ROOT, { name: ROOT, pages: 0 }]])
   for (const r of remotes) servers.set(r.name, { name: r.name, pages: 0, remote: r })
   for (const p of projects) {
-    const s = servers.get(p.url != null ? p.entry : ROOT)
-    if (s) s.pages += p.pages.length
+    const s = servers.get(p.url != null ? p.server : ROOT)
+    if (s) s.pages += p.pads.length
   }
   return [...servers.values()]
 }

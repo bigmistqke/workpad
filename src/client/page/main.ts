@@ -8,7 +8,7 @@
  */
 import { Idiomorph } from 'idiomorph'
 import { setData, untilFound } from '../dom'
-import type { Api, PageHandle, PluginMount } from '../../define.ts'
+import type { Api, PadHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
 import { carryMark, countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
 import { currentTheme, setThemePreference, themePreference, type ThemePreference } from './theme'
@@ -624,7 +624,7 @@ addEventListener('pagehide', () => {
 })
 
 async function refresh() {
-  let next: Awaited<ReturnType<PageHandle['render']>>
+  let next: Awaited<ReturnType<PadHandle['render']>>
   try {
     next = await currentPage.render()
   } catch (err) {
@@ -686,10 +686,10 @@ async function refresh() {
   api.rendered()
 }
 
-let currentPage: PageHandle
+let currentPage: PadHandle
 let core: Api
 
-const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi: Api) => {
+const mount: PluginMount = async (root: HTMLElement, handle: PadHandle, coreApi: Api) => {
   currentPage = handle
   core = coreApi
   page = handle.id
@@ -701,7 +701,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   // the root, as a chat's messages can be after the content (what is no longer on the page)
   root.addEventListener('wp-changed', e => markChanged(e.target as Element))
   api = { ...core, theme: currentTheme }
-  const isDir = handle.kind === 'pages' || handle.kind === 'folder'
+  const isDir = handle.kind === 'pads' || handle.kind === 'folder'
 
   themeToggle(root)
   setInterval(tickTimes, 15000)

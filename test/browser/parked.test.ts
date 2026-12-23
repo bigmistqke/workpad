@@ -1,5 +1,5 @@
 // A parked form (`:::form{name=… parked}`): an idea set aside. Its window is folded to its bar, which
-// says "● parked" and not "● unanswered"; a click on the bar unfolds it, and that stays across an
+// says "● parked" and not "● open"; a click on the bar unfolds it, and that stays across an
 // update of the page. It counts nowhere as waiting (the tab title, `workpad status`); answered, it is
 // a form like any other.
 import { test } from 'node:test'
@@ -48,11 +48,11 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
 
   // only the other form counts: the tab title, status
   await until('one counted', async () => (await page.title()).startsWith('(!1) ') || null)
-  const status = proj.cli('status', '--page', 'p')
+  const status = proj.cli('status', '--pad', 'p')
   assert.match(status, /logger/)
   assert.ok(!status.includes('start-history'), status)
   // the API says where it stands: parked
-  const forms = (await page.evaluate(() => fetch('/api/wp/forms?page=p').then(r => r.json()))) as { name: string; state: string }[]
+  const forms = (await page.evaluate(() => fetch('/api/wp/forms?pad=p').then(r => r.json()))) as { name: string; state: string }[]
   assert.deepEqual(
     forms.map(f => [f.name, f.state]),
     [
@@ -81,7 +81,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
 
   // pressed: an answer like any form's, no longer parked, its body shown
   await parked.locator('button[name=action]').click()
-  await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
+  await until('not received', () => parked.getAttribute('data-wp-not-received').then(v => v != null || null))
   await becomes(() => parked.getAttribute('data-wp-parked'), null)
   await becomes(() => folded(parked), false, 'unfolded, as the reader left it')
   await becomes(() => parked.locator('.wp-form-body').isVisible(), true)

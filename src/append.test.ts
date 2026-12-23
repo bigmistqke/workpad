@@ -6,13 +6,14 @@ import { hostRun } from '../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { padsFolder } from '../test/fixture.ts'
 
 
 /** A project in a temporary folder, and the command line run in it. */
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-append-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-append-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_AGENT: 'tester' }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
@@ -35,7 +36,7 @@ function project() {
     const events = fs.readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8').trim().split('\n')
     return events.map(l => JSON.parse(l)).find(e => e.id === id)
   }
-  return { dir, run, close, logged, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
+  return { dir, run, close, logged, file: path.join(dir, '.workpad', 'pads', 'plan.md') }
 }
 
 test("workpad append: the data from a file or stdin, a chat reply's text from a file", () => {
@@ -44,54 +45,54 @@ test("workpad append: the data from a file or stdin, a chat reply's text from a 
     fs.writeFileSync(p.file, '# Plan\n')
     const text = 'It\'s `done` — "quoted", $HOME and a\nsecond line.\n'
     const json = path.join(p.dir, 'reply.json')
-    fs.writeFileSync(json, JSON.stringify({ chat: 'page', text }))
-    const fromFile = p.run(['append', '--page', 'plan', '--type', 'chat:message', '--file', json])
+    fs.writeFileSync(json, JSON.stringify({ chat: 'pad', text }))
+    const fromFile = p.run(['append', '--pad', 'plan', '--type', 'chat:message', '--file', json])
     assert.equal(fromFile.status, 0, fromFile.stderr)
     // only its id comes back: the agent just wrote the rest
     assert.match(fromFile.stdout, /^appended [\w-]+\n$/)
-    assert.deepEqual(p.logged(fromFile.stdout).data, { chat: 'page', text })
+    assert.deepEqual(p.logged(fromFile.stdout).data, { chat: 'pad', text })
 
     const fromStdin = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--file', '-'],
-      JSON.stringify({ chat: 'page', text }),
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--file', '-'],
+      JSON.stringify({ chat: 'pad', text }),
     )
     assert.equal(fromStdin.status, 0, fromStdin.stderr)
-    assert.deepEqual(p.logged(fromStdin.stdout).data, { chat: 'page', text })
+    assert.deepEqual(p.logged(fromStdin.stdout).data, { chat: 'pad', text })
 
     const md = path.join(p.dir, 'reply.md')
     fs.writeFileSync(md, text)
     const textFile = p.run([
       'append',
-      '--page',
+      '--pad',
       'plan',
       '--type',
       'chat:message',
       '--data',
-      '{"chat":"page"}',
+      '{"chat":"pad"}',
       '--text-file',
       md,
     ])
     assert.equal(textFile.status, 0, textFile.stderr)
-    assert.deepEqual(p.logged(textFile.stdout).data, { chat: 'page', text: text.trimEnd() })
+    assert.deepEqual(p.logged(textFile.stdout).data, { chat: 'pad', text: text.trimEnd() })
 
     const textStdin = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"pad"}', '--text-file', '-'],
       text,
     )
     assert.equal(textStdin.status, 0, textStdin.stderr)
     const appended = p.logged(textStdin.stdout)
-    assert.deepEqual(appended.data, { chat: 'page', text: text.trimEnd() })
+    assert.deepEqual(appended.data, { chat: 'pad', text: text.trimEnd() })
 
     // edit takes it the same way
     const edited = p.run(['edit', appended.id, '--text-file', '-'], 'Reworked.\n')
     assert.equal(edited.status, 0, edited.stderr)
     assert.equal(edited.stdout, `edited ${appended.id}\n`)
-    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'page', text: 'Reworked.' })
+    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'pad', text: 'Reworked.' })
 
-    const both = p.run(['append', '--page', 'plan', '--type', 'x', '--data', '{}', '--file', json])
+    const both = p.run(['append', '--pad', 'plan', '--type', 'x', '--data', '{}', '--file', json])
     assert.equal(both.status, 1)
     assert.match(both.stderr, /--data or --file, not both/)
-    const bad = p.run(['append', '--page', 'plan', '--type', 'x', '--file', md])
+    const bad = p.run(['append', '--pad', 'plan', '--type', 'x', '--file', md])
     assert.equal(bad.status, 1)
     assert.match(bad.stderr, /must be JSON/)
   } finally {
@@ -114,13 +115,13 @@ test('workpad append --settles: the reply settles its form, or the forms named; 
         .filter(e => e.type !== 'chat:new')
     const reply = (chat: string, ...rest: string[]) =>
       p.run(
-        ['append', '--page', 'plan', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-', ...rest],
+        ['append', '--pad', 'plan', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-', ...rest],
         'Pino it is.\n',
       )
 
     // bare: the form whose chat it is in, recorded with the message that settled it
     const bare = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
       'Pino it is.\n',
     )
     assert.equal(bare.status, 0, bare.stderr)
@@ -133,15 +134,15 @@ test('workpad append --settles: the reply settles its form, or the forms named; 
     assert.equal(settle.from, 'cli')
 
     // named, from another chat: those forms
-    const named = reply('page', '--settles', 'storage,db')
+    const named = reply('pad', '--settles', 'storage,db')
     assert.equal(named.status, 0, named.stderr)
     assert.match(named.stdout, /\nsettled storage, db\n$/)
 
     // bare in a chat that is no form's: refused, nothing appended
     const before = log().length
-    const notForm = reply('page', '--settles')
+    const notForm = reply('pad', '--settles')
     assert.equal(notForm.status, 1)
-    assert.match(notForm.stderr, /page is no form's chat on plan/)
+    assert.match(notForm.stderr, /pad is no form's chat on plan/)
     // a name the page lacks: refused, listing the open forms, nothing appended
     fs.writeFileSync(p.file, `# Plan\n\n${form('logger')}\n${form('cache')}`)
     const unknown = reply('logger', '--settles', 'cache,nope')
@@ -161,11 +162,11 @@ test("a form in an agent's reply in a comment's thread: a question of the page i
     const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
     fs.writeFileSync(
       path.join(p.dir, '.workpad', 'events.ndjson'),
-      line({ id: 'c1', ts: '2026-01-01T00:00:00Z', page: 'plan', type: 'comments:new', data: { quote: 'pino', text: 'why pino?' } }) +
-        line({ id: 'b1', ts: '2026-01-01T00:00:00Z', page: 'plan', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
+      line({ id: 'c1', ts: '2026-01-01T00:00:00Z', pad: 'plan', type: 'comments:new', data: { quote: 'pino', text: 'why pino?' } }) +
+        line({ id: 'b1', ts: '2026-01-01T00:00:00Z', pad: 'plan', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
     )
     const say = (text: string, ...rest: string[]) =>
-      p.run(['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"comment-c1"}', '--text-file', '-', ...rest], text)
+      p.run(['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"comment-c1"}', '--text-file', '-', ...rest], text)
     const asked = say(':::form{name=logger}\n:radio[Pino]{name=x} :radio[Winston]{name=x}\n:::\n')
     assert.equal(asked.status, 0, asked.stdout + asked.stderr)
 
@@ -198,19 +199,19 @@ test('workpad append: a chat message with problems is refused, printed, and noth
         .map(l => JSON.parse(l))
         .filter(e => e.type === 'chat:message')
     const send = (type: string, data: object, text: string) =>
-      p.run(['append', '--page', 'plan', '--type', type, '--data', JSON.stringify(data), '--text-file', '-'], text)
+      p.run(['append', '--pad', 'plan', '--type', type, '--data', JSON.stringify(data), '--text-file', '-'], text)
 
-    const broken = send('chat:message', { chat: 'page' }, `${BROKEN}\nSee [the steps](#steps) and [this](#nowhere).\n`)
+    const broken = send('chat:message', { chat: 'pad' }, `${BROKEN}\nSee [the steps](#steps) and [this](#nowhere).\n`)
     assert.equal(broken.status, 1, broken.stdout + broken.stderr)
-    assert.match(broken.stdout, /^plan: the message in page\n {2}mermaid: Parse error/)
+    assert.match(broken.stdout, /^plan: the message in pad\n {2}mermaid: Parse error/)
     assert.match(broken.stdout, /\n {2}a link to `#nowhere`, which plan doesn't have/)
     assert.doesNotMatch(broken.stdout, /`#steps`,/, 'a place the page has is no problem')
     assert.match(broken.stderr, /the message has problems; nothing was appended/)
     assert.equal(said().length, 0)
 
-    const good = send('chat:message', { chat: 'page' }, `${DRAWN}\nSee [the steps](#steps).\n`)
+    const good = send('chat:message', { chat: 'pad' }, `${DRAWN}\nSee [the steps](#steps).\n`)
     // a placeholder written as it is, `<id>` bare in the text: no problem, appended as written
-    const placeholder = send('chat:message', { chat: 'page' }, 'Run workpad thread <id> to see it.\n')
+    const placeholder = send('chat:message', { chat: 'pad' }, 'Run workpad thread <id> to see it.\n')
     assert.equal(placeholder.status, 0, placeholder.stdout + placeholder.stderr)
     assert.equal(good.status, 0, good.stdout + good.stderr)
     assert.match(good.stdout, /^appended [\w-]+\n$/)
@@ -235,7 +236,7 @@ test("workpad edit: a message's new text with problems is refused, the message l
   try {
     fs.writeFileSync(p.file, '# Plan\n')
     const sent = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"pad"}', '--text-file', '-'],
       DRAWN,
     )
     assert.equal(sent.status, 0, sent.stdout + sent.stderr)
@@ -267,33 +268,52 @@ test('workpad append --quiet: a chat message flagged quiet, kept through an edit
         .map(l => JSON.parse(l))
         .filter(e => e.type !== 'chat:new')
     const quiet = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--quiet', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"pad"}', '--quiet', '--text-file', '-'],
       'Read src/a.ts\n',
     )
     assert.equal(quiet.status, 0, quiet.stderr)
     const appended = p.logged(quiet.stdout)
-    assert.deepEqual(appended.data, { chat: 'page', text: 'Read src/a.ts', quiet: true })
+    assert.deepEqual(appended.data, { chat: 'pad', text: 'Read src/a.ts', quiet: true })
     const edited = p.run(['edit', appended.id, '--text-file', '-'], 'Read src/a.ts and src/b.ts\n')
     assert.equal(edited.status, 0, edited.stderr)
-    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'page', text: 'Read src/a.ts and src/b.ts', quiet: true })
+    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'pad', text: 'Read src/a.ts and src/b.ts', quiet: true })
 
     const before = events().length
     const settles = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--quiet', '--settles', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--quiet', '--settles', '--text-file', '-'],
       'Pino it is.\n',
     )
     assert.equal(settles.status, 1)
     assert.match(settles.stderr, /--quiet.*--settles|--settles.*quiet/)
     // the flag written in the data is the same flag
     const inData = p.run(
-      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger","quiet":true}', '--settles', '--text-file', '-'],
+      ['append', '--pad', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger","quiet":true}', '--settles', '--text-file', '-'],
       'Pino it is.\n',
     )
     assert.equal(inData.status, 1)
-    const other = p.run(['append', '--page', 'plan', '--type', 'comments:new', '--data', '{"text":"x","quote":"Plan"}', '--quiet'])
+    const other = p.run(['append', '--pad', 'plan', '--type', 'comments:new', '--data', '{"text":"x","quote":"Plan"}', '--quiet'])
     assert.equal(other.status, 1)
     assert.match(other.stderr, /--quiet goes with a chat message/)
     assert.equal(events().length, before, 'nothing appended')
+  } finally {
+    p.close()
+  }
+})
+
+test('--page and `workpad root` are gone: --pad and `workpad where` in their place, the old ones refused', () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n')
+    const old = p.run(['append', '--page', 'plan', '--type', 'note', '--data', '{}'])
+    assert.equal(old.status, 1)
+    assert.match(old.stderr, /Unknown option '--page'/)
+    assert.equal(p.run(['status', '--page', 'plan']).status, 1)
+    assert.equal(p.run(['status', '--pad', 'plan']).status, 0)
+
+    const where = p.run(['where'])
+    assert.equal(where.status, 0, where.stderr)
+    assert.equal(where.stdout.trim(), path.join(p.dir, '.workpad', 'pads'))
+    assert.notEqual(p.run(['root']).status, 0)
   } finally {
     p.close()
   }

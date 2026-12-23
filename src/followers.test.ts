@@ -11,10 +11,11 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { appendEvent, NAME, SUBSCRIBE } from './events.ts'
 import { UNSUBSCRIBE } from './status.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-followers-'))
-fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes'), { recursive: true })
-for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${page}.md`), '# P\n')
+fs.mkdirSync(path.join(padsFolder(dir), 'notes'), { recursive: true })
+for (const page of ['plan', 'notes/a']) fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${page}.md`), '# P\n')
 const proj = projectAt(dir)!
 const server = createServer(proj)
 const http_ = http.createServer((req, res) => void server.handle(req, res))
@@ -27,15 +28,15 @@ after(() => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-const followers = async (page: string) => (await (await fetch(`${base}/api/wp/followers?page=${page}`)).json()) as unknown[]
+const followers = async (page: string) => (await (await fetch(`${base}/api/wp/followers?pad=${page}`)).json()) as unknown[]
 
 test('followers: the agents subscribed to a page or above it, by name, until unsubscribed', async () => {
   assert.deepEqual(await followers('plan'), [])
-  appendEvent(proj.eventsFile, { page: 'plan', type: SUBSCRIBE, data: { own: true } }, 'cli', 'job')
-  appendEvent(proj.eventsFile, { page: '', type: NAME, data: { name: 'Job' } }, 'cli', 'job')
-  appendEvent(proj.eventsFile, { page: 'notes', type: SUBSCRIBE }, 'cli', 'coord')
+  appendEvent(proj.eventsFile, { pad: 'plan', type: SUBSCRIBE, data: { own: true } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: '', type: NAME, data: { name: 'Job' } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: 'notes', type: SUBSCRIBE }, 'cli', 'coord')
   assert.deepEqual(await followers('plan'), [{ agent: 'job', name: 'Job' }])
   assert.deepEqual(await followers('notes/a'), [{ agent: 'coord' }])
-  appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent: 'job' } }, 'cli', 'job')
+  appendEvent(proj.eventsFile, { pad: '', type: UNSUBSCRIBE, data: { agent: 'job' } }, 'cli', 'job')
   assert.deepEqual(await followers('plan'), [])
 })

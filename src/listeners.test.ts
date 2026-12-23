@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRegistry, listenerOf } from './listeners.ts'
 
-const on = (page: string, agent: string | null = null, type: string | null = null) => ({ page, type, agent })
+const on = (page: string, agent: string | null = null, type: string | null = null) => ({ pad: page, type, agent })
 
 test('registry: holds listeners until removed, and lists those covering a page', () => {
   const r = createRegistry()
@@ -41,6 +41,6 @@ test('registry: tells whoever follows it of each change, until they stop', () =>
 })
 
 test('the listener a /api/wp/listen request asks for', () => {
-  assert.deepEqual(listenerOf(new URLSearchParams('page=plan&type=pick&agent=lead')), on('plan', 'lead', 'pick'))
+  assert.deepEqual(listenerOf(new URLSearchParams('pad=plan&type=pick&agent=lead')), on('plan', 'lead', 'pick'))
   assert.deepEqual(listenerOf(new URLSearchParams('')), on(''), 'no page: every page, an unnamed process')
 })

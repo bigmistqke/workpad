@@ -22,7 +22,7 @@ const page = (proj: Project, name: string) => proj.page(name, FORM)
 function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) + '\n',
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) + '\n',
   )
 }
 
@@ -64,7 +64,7 @@ async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, 
 }
 
 const subscribers = async (proj: Project, page: string) =>
-  ((await (await fetch(proj.url(`api/wp/status?page=${page}`))).json()) as { subscribers: string[] }[])[0]!.subscribers
+  ((await (await fetch(proj.url(`api/wp/status?pad=${page}`))).json()) as { subscribers: string[] }[])[0]!.subscribers
 
 test('no role: once its channel is confirmed, an agent hears every page, also one made after its ping', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
@@ -73,10 +73,10 @@ test('no role: once its channel is confirmed, an agent hears every page, also on
   const ch = await channel(proj, 's1')
   assert.deepEqual(await subscribers(proj, 'before'), [], 'unconfirmed: it hears nothing')
   const said = await pingpong(proj, ch, 's1')
-  assert.match(said, /You hear every page, also those made later: 1 page now: before\./)
+  assert.match(said, /You hear every pad, also those made later: 1 pad now: before\./)
   // a page another agent makes later, and one written straight to disk
   proj.run(['new', 'later'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
-  fs.writeFileSync(path.join(proj.dir, '.workpad', 'pages', 'later.md'), FORM)
+  fs.writeFileSync(path.join(proj.dir, '.workpad', 'pads', 'later.md'), FORM)
   page(proj, 'deep/later')
   answer(proj.dir, 'later', 'a1')
   answer(proj.dir, 'deep/later', 'a2')
@@ -84,7 +84,7 @@ test('no role: once its channel is confirmed, an agent hears every page, also on
   assert.deepEqual(await subscribers(proj, 'deep/later'), ['s1'])
   assert.deepEqual(await subscribers(proj, 'later'), ['s1', 's2'], 'in the order they came: s1 by its ping')
   // the agent list says it
-  assert.match(proj.run(['agent', 'list']).stdout, /^s1\n {2}no role: hears every page, also those made later$/m)
+  assert.match(proj.run(['agent', 'list']).stdout, /^s1\n {2}no role: hears every pad, also those made later$/m)
 })
 
 test(
@@ -99,11 +99,11 @@ test(
     const w43 = await channel(proj, 'w43')
     // the coordinator's role by flag; the workers' by the environment a spawner sets
     const leadSaid = await pingpong(proj, lead, 'lead', {})
-    assert.match(leadSaid, /every page/)
+    assert.match(leadSaid, /every pad/)
     const again = proj.run(['agent', 'ping', '--role', 'coordinator'], { env: { CLAUDE_CODE_SESSION_ID: 'lead' } })
-    assert.match(again.stdout, /your role coordinator hears: every page, also those made later/)
+    assert.match(again.stdout, /your role coordinator hears: every pad, also those made later/)
     const said = await pingpong(proj, w42, 'w42', { WORKPAD_ROLE: 'worker', WORKPAD_SET: 'job=42' })
-    assert.match(said, /your role worker \(job=42\) hears: jobs\/42\/, own: 1 page now: jobs\/42\/plan\./)
+    assert.match(said, /your role worker \(job=42\) hears: jobs\/42\/, own: 1 pad now: jobs\/42\/plan\./)
     await pingpong(proj, w43, 'w43', { WORKPAD_ROLE: 'worker', WORKPAD_SET: 'job=43' })
 
     // a worker shows the page it wrote outside its job's folder: its own
@@ -133,7 +133,7 @@ test(
     assert.deepEqual(ids(w43), ['p43'])
     const list = proj.run(['agent', 'list']).stdout
     assert.match(list, /^w42\n {2}role worker \(job=42\): hears jobs\/42\/, own$/m)
-    assert.match(list, /^lead\n {2}role coordinator: hears every page, also those made later$/m)
+    assert.match(list, /^lead\n {2}role coordinator: hears every pad, also those made later$/m)
   },
 )
 
@@ -179,10 +179,10 @@ test('a role changed: the answer waiting on a page the agent hears now comes onc
   await still(ROUND + 2000)
   assert.equal(pushed(ch).filter(m => m.meta.id === 'waits').length, 1, 'once')
   assert.ok(!pushed(ch).some(m => m.meta.id === 'old-job'), 'a page it no longer hears')
-  const listeners = (await (await fetch(proj.url('api/wp/listeners?page=jobs/42/plan'))).json()) as unknown[]
+  const listeners = (await (await fetch(proj.url('api/wp/listeners?pad=jobs/42/plan'))).json()) as unknown[]
   assert.equal(listeners.length, 0, 'nothing listens there for it')
   // the page says no one follows it, and the Stop hook doesn't hold the worker up for it
-  const [p42] = await (await fetch(proj.url('api/wp/status?page=jobs/42/plan'))).json()
+  const [p42] = await (await fetch(proj.url('api/wp/status?pad=jobs/42/plan'))).json()
   assert.deepEqual(p42.subscribers, [])
   const stop = proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: 'w', stop_hook_active: false }) })
   assert.doesNotMatch(stop.stdout, /jobs\/42/)
@@ -204,11 +204,11 @@ test('a git worktree of the project uses its board: its commands and its channel
   for (const name of ['OPENCODE_SESSION_ID', 'WORKPAD_AGENT', 'WORKPAD_ROLE', 'WORKPAD_SET']) delete env[name]
   const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8' })
 
-  const root = run(path.join(wt, 'src'), 'root')
-  assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages')))
+  const root = run(path.join(wt, 'src'), 'where')
+  assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pads')))
   const made = run(wt, 'new', 'jobs/42/plan')
   assert.equal(made.status, 0, made.stderr)
-  assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages', 'jobs', '42', 'plan.md')))
+  assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pads', 'jobs', '42', 'plan.md')))
   const shown = run(wt, 'show', 'jobs/42/plan')
   assert.equal(shown.stdout.trim(), proj.url('jobs/42/plan'), shown.stderr)
   assert.ok(!fs.existsSync(path.join(wt, '.workpad', 'server.json')), 'no server of its own')
@@ -225,8 +225,8 @@ test('a git worktree of the project uses its board: its commands and its channel
 
   // `workpad init` there gives it a board of its own
   const init = run(wt, 'init')
-  assert.match(init.stdout, /a board of its own now/)
-  assert.equal(fs.realpathSync(run(wt, 'root').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
+  assert.match(init.stdout, /a project of its own now/)
+  assert.equal(fs.realpathSync(run(wt, 'where').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pads'))
 })
 
 /** The channel, started in `cwd`, past the handshake. */

@@ -134,7 +134,7 @@ test("the chat's ↓ in a window with a height moves the window's box to the cha
   proj.cliAll(
     Array.from({ length: 25 }, (_, i) => [
       'append',
-      '--page',
+      '--pad',
       'p',
       '--type',
       'chat:message',

@@ -136,7 +136,7 @@ test(
     // the reader answered the second page's form, and nobody listens: the answer waits for an agent
     fs.appendFileSync(
       path.join(proj.dir, '.workpad', 'events.ndjson'),
-      JSON.stringify({ id: 'u1', ts: new Date().toISOString(), page: 'answered', type: 'pick', action: 'Send', data: { x: 'A' } }) + '\n',
+      JSON.stringify({ id: 'u1', ts: new Date().toISOString(), pad: 'answered', type: 'pick', action: 'Send', data: { x: 'A' } }) + '\n',
     )
     const { browser: b, page, errors } = await browser()
     t.after(async () => {

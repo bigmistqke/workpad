@@ -12,11 +12,11 @@ import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright-core'
 import { createHub } from '../../src/hub.ts'
 import { becomes, browser, project as makeProject } from './project.ts'
+import { padsFolder } from '../fixture.ts'
 
 test('footers: one line at 900px and narrower, the path shortened, no separator between parts', { timeout: 60000 }, async t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-footers-')))
-  const file = path.join(root, 'jobs', 'asks', '.workpad', 'pages', 'plan.md')
-  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const file = path.join(padsFolder(path.join(root, 'jobs', 'asks')), 'plan.md')
   fs.writeFileSync(file, '# Plan\n')
   // a long path to the config, so that the footer has more than a line of words
   const machine = path.join(root, 'a-machine-folder-with-quite-a-long-name', 'and-another-one-below-it-to-be-sure')

@@ -7,7 +7,7 @@
  * anchor (`#form:<name>`, `#message:<id>`: the server's FirstAnchors). This page's own are in its
  * corner, not here.
  */
-import type { Api, FirstAnchors, PageHandle, PageStatus } from '../../define.ts'
+import type { Api, FirstAnchors, PadHandle, PadStatus } from '../../define.ts'
 import { firstAnchors } from '../../status.ts'
 import { destinationUrl } from '../../destination.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../../icons.ts'
@@ -45,7 +45,7 @@ interface Waiting {
   /** the page's address, without a hash */
   href: string
   title: string
-  /** its title's badges as HTML, as the page draws them (PageStatus.badges) */
+  /** its title's badges as HTML, as the page draws them (PadStatus.badges) */
   badges: string
   /** its open questions, and the agent's messages not read */
   questions: number
@@ -59,11 +59,11 @@ const waiting = (w: Waiting) => w.questions + w.unread
 
 /** This project's pages with something waiting, but this one. */
 async function here(): Promise<Waiting[]> {
-  const pages = (await (await fetch(url('/api/wp/status'), { cache: 'no-store' })).json()) as PageStatus[]
+  const pages = (await (await fetch(url('/api/wp/status'), { cache: 'no-store' })).json()) as PadStatus[]
   return pages
-    .filter(p => p.page !== current)
+    .filter(p => p.pad !== current)
     .map(p => ({
-      href: pageHref(p.page),
+      href: pageHref(p.pad),
       title: p.title,
       badges: p.badges,
       questions: p.open.length,
@@ -81,18 +81,18 @@ async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
   if (!base) return []
   const entry = base.split('/')[1]
   try {
-    const res = await fetch(`/api/wp/index?entry=${encodeURIComponent(entry ?? '')}`, { cache: 'no-store' })
+    const res = await fetch(`/api/wp/index?server=${encodeURIComponent(entry ?? '')}`, { cache: 'no-store' })
     if (!res.ok) return []
     const projects = (await res.json()) as {
       label: string
       base: string
-      pages: { title: string; badges: string; url: string; open: string[]; unread: number; first: FirstAnchors }[]
+      pads: { title: string; badges: string; url: string; open: string[]; unread: number; first: FirstAnchors }[]
     }[]
     return projects
       .filter(p => p.base !== base)
       .map(p => ({
         label: p.label,
-        pages: p.pages
+        pages: p.pads
           .map(x => ({ href: x.url, title: x.title, badges: x.badges, questions: x.open.length, unread: x.unread, first: x.first }))
           .filter(w => waiting(w) > 0),
       }))
@@ -115,7 +115,7 @@ async function load() {
   box.hidden = total === 0
   if (!total) open(false)
   count.textContent = String(total)
-  toggle.title = awaitingLabel(total, ` on ${all.length === 1 ? 'another page' : `${all.length} other pages`}`)
+  toggle.title = awaitingLabel(total, ` on ${all.length === 1 ? 'another pad' : `${all.length} other pads`}`)
   toggle.setAttribute('aria-label', toggle.title)
   const item = (w: Waiting) => {
     const li = document.createElement('li')
@@ -172,7 +172,7 @@ document.addEventListener('visibilitychange', () => {
   reload()
 })
 
-export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api) {
+export function trackElsewhere(root: HTMLElement, handle: PadHandle, core: Api) {
   current = handle.id
   const nav = root.querySelector('.wp-nav')
   if (!nav) return
@@ -184,6 +184,8 @@ export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api)
   })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !list.hidden) {
+      // taken, so nothing else does it too (a chat folding, window.ts)
+      e.preventDefault()
       open(false)
       toggle.focus()
     }

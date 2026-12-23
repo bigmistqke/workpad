@@ -22,15 +22,15 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   await pingpong(proj, ch, 's1', SOLO)
   // the ping says what the channel covers: none of the pages yet, and which wait elsewhere
   const before = proj.run(['agent', 'ping'], { env }).stdout
-  assert.match(before, /You hear what your role solo hears: own: 0 pages now\./)
-  assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --page <page>`/)
+  assert.match(before, /You hear what your role solo hears: own: 0 pads now\./)
+  assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --pad <pad>`/)
   // the past on their page: another session's message, which a third one received; one no one
   // received; and the reader's answer, still waiting
-  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"pad","text":"old"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
-  proj.run(['listen', '--wait', '--page', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
-  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"unread"}'], {
+  proj.run(['listen', '--wait', '--pad', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
+  proj.run(['append', '--pad', 'theirs', '--type', 'chat:message', '--data', '{"chat":"pad","text":"unread"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
   const old = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'old')!
@@ -38,8 +38,8 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   answer(proj.dir, 'theirs', 'b0')
   const handed = proj.run(['listen', '--channel'], { env })
   assert.equal(handed.status, 0, handed.stderr)
-  assert.match(handed.stdout, /every page, also those made later/)
-  assert.match(handed.stdout, /2 earlier messages from other agents not brought \(on theirs\): `workpad thread <id>` or `workpad events --page <page>` reads them/)
+  assert.match(handed.stdout, /every pad, also those made later/)
+  assert.match(handed.stdout, /2 earlier messages from other agents not brought \(on theirs\): `workpad thread <id>` or `workpad events --pad <pad>` reads them/)
   // the reader's answer comes; other agents' messages from before don't, received by someone or not
   // the catch-up hands the page's past out in the log's order, at once: the two messages before b0
   // would have come before it
@@ -47,7 +47,7 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is not brought')
   assert.ok(!pushed(ch).some(m => m.meta.id === unread.id), 'nor the one no one received')
   const after = proj.run(['agent', 'ping'], { env }).stdout
-  assert.match(after, /: 1 page now: theirs\./)
+  assert.match(after, /: 1 pad now: theirs\./)
   assert.doesNotMatch(after, /Not yours/)
 
   // another session's page, and one made after it: the channel brings their answers
@@ -79,11 +79,11 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   answer(proj.dir, 'theirs', 'b0')
   const taken = proj.run(['listen', '--unfollowed', '--channel'], { env })
   assert.equal(taken.status, 0, taken.stderr)
-  assert.match(taken.stdout, /the channel brings the answers on the pages no one follows/)
+  assert.match(taken.stdout, /the channel brings the answers on the pads no one follows/)
   const note = await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
   assert.equal(
     note.content,
-    'theirs: form q: "Pears" (id b0; `workpad thread b0` shows it with its question), on a page no one follows',
+    'theirs: form q: "Pears" (id b0; `workpad thread b0` shows it with its question), on a pad no one follows',
   )
   await until('received by the session', () =>
     proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'b0' && e.by === 's1'),
@@ -91,16 +91,16 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   // its own page is followed by its channel already: it isn't taken a second time
   answer(proj.dir, 'mine', 'a1')
   await until('its own answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
-  // the pages no one follows were taken before b0 came, each listened on: mine has its channel's listener alone
+  // the pads no one follows were taken before b0 came, each listened on: mine has its channel's listener alone
   assert.equal((await listeners(proj, 'mine')).length, 1, 'not taken as no one’s')
   assert.equal(pushed(ch).filter(m => m.meta.id === 'a1').length, 1, 'once')
   // the page doesn't become the session's: no subscriber added
-  const status = (await (await fetch(proj.url('api/wp/status?page=theirs'))).json()) as { subscribers: string[] }[]
+  const status = (await (await fetch(proj.url('api/wp/status?pad=theirs'))).json()) as { subscribers: string[] }[]
   assert.deepEqual(status[0]!.subscribers, ['s2'])
 
   // its session comes back and listens: the page drops out, and the answer is its alone
   assert.equal(proj.run(['handled', 'b0'], { env }).status, 0)
-  const back = proj.spawn('listen', '--wait', '--page', 'theirs', '--agent', 's2')
+  const back = proj.spawn('listen', '--wait', '--pad', 'theirs', '--agent', 's2')
   // a process started: it may take START to listen
   await until('only s2 listens on theirs', async () => {
     const l = (await listeners(proj, 'theirs')) as unknown as { agent: string }[]
@@ -147,7 +147,7 @@ for (const via of ['show', 'check'])
       // followed already: a second time adds nothing, and nothing comes twice, over the channel's next rounds
       assert.match(proj.run([via, 'written'], { env }).stderr, /^you follow written; your channel brings/)
       assert.equal(
-        proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === 'written' && e.by === 's1').length,
+        proj.events().filter(e => e.type === 'workpad:subscribe' && e.pad === 'written' && e.by === 's1').length,
         1,
       )
       await still(ROUND + 1000)

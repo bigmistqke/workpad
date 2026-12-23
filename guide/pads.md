@@ -1,8 +1,8 @@
-# Pages
+# Pads
 
-Each page is a conversation between you and the agent that writes it:
+Each pad is a conversation between you and the agent that writes it:
 forms you answer, a chat under each form, comments on any passage, and a
-page that shows at a glance what waits on whom.
+pad that shows at a glance what waits on whom.
 
 ````markdown
 # Release plan
@@ -36,27 +36,27 @@ Not started.
 - **A chat under every form,** to ask about a question without answering
   it: a message is never a submit. `:::chat{name=…}` puts one anywhere,
   and in a form adds another chat to it, between its prose. A form is a
-  window: its bar holds the question and where it stands ("● unanswered").
+  window: its bar holds the question and where it stands ("● open").
   Each chat is a window where it is (in a form, a band across the form's,
   a speech bubble in its bar for its title), its title in its bar (its
   label, else its name) and, while you have unread messages there, a
   badge with how many, left of its ↘; it shows every message and the box
   to reply in. You read and answer a chat where it is. Its ↘ (or the
   same ↘ by its row in ☰) docks it, when you want to keep talking while you read elsewhere: the chat's
-  window lifts out of the page to the bottom right, above the bar, where it
+  window lifts out of the pad to the bottom right, above the bar, where it
   stays while you scroll, and a slim bar in its place says "in the dock" (a
   click on that brings it back). On a wide screen (from 1240 px) it grows up
-  to under the header and wider with the screen, and the page moves left to
+  to under the header and wider with the screen, and the pad moves left to
   stay centred beside it, so it covers nothing. It is the same chat, not a copy: what you
   typed, where you were in it and a link to one of its messages are its
   own. One chat at a time: docking another puts the first back, and its ✕
   does too; its ↖ puts it back and takes you there. Esc and a click
   elsewhere leave it docked, and ☰ opens over it. Nothing docks by itself
-  when the agent writes. The docked chat is in the page's address (`?dock=chat:<name>`), so a link or a reload keeps it docked. An open form and a chat fold
+  when the agent writes. The docked chat is in the pad's address (`?dock=chat:<name>`), so a link or a reload keeps it docked. An open form and a chat fold
   to their bar: the chevron at the bar's end, or a click on the bar, folds
-  it and unfolds it. Folded, an open form still says "● unanswered" and
+  it and unfolds it. Folded, an open form still says "● open" and
   still waits for you; a folded chat's bar still counts its unread
-  messages, and a new one unfolds nothing. What you folded is in the page's
+  messages, and a new one unfolds nothing. What you folded is in the pad's
   address (`?fold=`); going to it from ☰, a pill or a link unfolds it.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
@@ -79,7 +79,7 @@ Not started.
   Folded, it shows none of the chats' messages: a new one from the agent
   is counted on the chat's bar and in ☰, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open
-  question says "● unanswered" in its bar.
+  question says "● open" in its bar.
 - **The bar at the bottom right.** One floating pill: what waits for you,
   one pill per kind and drawn as the overview's (an icon and how many),
   each only while there is any, then ☰. The pills go to the next open
@@ -87,16 +87,16 @@ Not started.
   whose ✕ puts it away until another comes), the next answer not received
   (a clock) and the next new block ("new"); a shift-click to the one
   before; once you went to one, the number says where you are among them
-  ("2/5"). ☰ opens the page's table of contents above the bar, numbered as
-  the page is: its `##` and `###` (2, 2.1), and under them its questions
+  ("2/5"). ☰ opens the pad's table of contents above the bar, numbered as
+  the pad is: its `##` and `###` (2, 2.1), and under them its questions
   (a box, ticked once decided; its own chat a bubble at the line's end),
   its other chats (a bubble) and its comments (a bubble with two lines),
-  the page's own chat last; an icon is blue while it waits for you; the
+  the pad's own chat last; an icon is blue while it waits for you; the
   section you are reading is lit. **All · Forms · Chats · Needs You ·
-  Dangling** at its foot: everything on the page; the questions; the
+  Dangling** at its foot: everything on the pad; the questions; the
   chats and comments (two toggles above them hide either kind); only what
   waits for you (the default, with a dot while something does); and, while
-  there is any, what is no longer on the page (a chat whose form or block
+  there is any, what is no longer on the pad (a chat whose form or block
   was removed, a comment whose text is gone); your choice is kept.
   A heading's line takes you to the heading, a question's to the question;
   its chat's bubble, a chat's or a comment's line to that chat, open in
@@ -104,29 +104,29 @@ Not started.
   the chat, or puts it back. Esc or a click outside closes it. The tab title
   gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
-  comment, in a small line: "not received: no one follows this page — it
+  comment, in a small line: "not received: no one follows this pad — it
   waits until an agent listens", or "not received: \<agent> isn't listening"
-  when the agent that follows the page runs no listen (it stays in the log
-  for whoever listens next), "waiting for an agent to receive it", "received by \<agent>", "handled". One no
+  when the agent that follows the pad runs no listen (it stays in the log
+  for whoever listens next), "not received yet", "received by \<agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
   warning colour, and a pill in the bar at the bottom right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended
   twice); one that never gets through says so, with a button to try again.
-- **Who listens.** The dot at the end of the header is green while the page
-  is live and its answers reach its agent: one that follows the page (made,
-  showed or listened on it) listens there, or, on a page nobody follows,
-  anyone listens. In the warning colour when the page's agent isn't
-  listening ("Job isn't listening; answers wait unreceived"), whoever else
+- **Who listens.** The dot at the end of the header is green while the pad
+  is live and its answers reach its agent: one that follows the pad (made,
+  showed or listened on it) listens there, or, on a pad nobody follows,
+  anyone listens. In the warning colour when the pad's agent isn't
+  listening ("Job isn't listening; answers are not received"), whoever else
   listens; grey when nobody follows or listens (answers wait in the log),
-  and a ring while the page reconnects. A click on it lists who listens,
+  and a ring while the pad reconnects. A click on it lists who listens,
   each by name (`--agent`, `WORKPAD_AGENT`, or an agent's session), and
-  which of the page's agents isn't listening.
-- **What waits on other pages.** The header shows an inbox with how much
-  waits for you on other pages; it opens a list of those pages, and a page
-  in it opens at the first thing. The overview marks the same pages with
+  which of the pad's agents isn't listening.
+- **What waits on other pads.** The header shows an inbox with how much
+  waits for you on other pads; it opens a list of those pads, and a pad
+  in it opens at the first thing. The overview marks the same pads with
   the inbox.
 - **Messages are markdown.** Comments, replies and chat messages, yours
-  and the agent's: code, lists, links, `#12`, rendered like a page, but
+  and the agent's: code, lists, links, `#12`, rendered like a pad, but
   blocks show as written. Raw HTML shows as text there too (below).
 - **Pictures in a chat.** Paste or drop a screenshot into a chat's box: it
   is uploaded to the project's `.workpad/assets/chat/` and put in your message
@@ -134,33 +134,33 @@ Not started.
   agent is handed the file's path with your message, so it can look at it,
   and shows you one by naming a file in its own message (`![](shot.png)`).
   It needs no token, as a message doesn't, but is refused from another
-  site's page; it takes png, jpeg, gif or webp, up to 20 MB.
+  site's pad; it takes png, jpeg, gif or webp, up to 20 MB.
 - **Who said what.** Each agent in a chat shows as itself: its messages
   under the name it gave itself (`workpad agent name`), else the first four
   characters of its session, the whole id on hover; a new run where the
-  author changes, and a colour of its own, the same on every page, on its
+  author changes, and a colour of its own, the same on every pad, on its
   name and its bubble's left edge. Two agents in one chat are told apart at
   a glance.
 - **Comments.** Select any passage and comment on it; the agent replies in
-  the thread or edits the page. Passages are found again after edits. A
+  the thread or edits the pad. Passages are found again after edits. A
   thread with a reply you haven't read has a dot on its badge.
 - **What changed.** A block you haven't seen gets a bar until it has been
   in view a moment. What you saw is kept in the log (`workpad:flag`), not
   the browser, so coming back, in any browser, shows what changed since,
-  and the page's status counts it. `:::quiet` content never counts as new.
+  and the pad's status counts it. `:::quiet` content never counts as new.
 - **Reading.** Updates keep your place: focus, typed values, what you
   unfolded and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the
-  project's pages and markdown documents, and repository files rendered at
+  project's pads and markdown documents, and repository files rendered at
   `/-/`.
-- **No HTML runs on a page.** Raw HTML in a page or a message shows as the
-  text it is, so nothing written into a page can run a script there or
+- **No HTML runs on a pad.** Raw HTML in a pad or a message shows as the
+  text it is, so nothing written into a pad can run a script there or
   send a form elsewhere: all projects of a server share its origin. Write
   the block instead (`:::details[…]` for `<details>`, `:::form` for a
   form, `![](…)` or `::image{src}` for `<img>`); `workpad check` names each
   raw tag and what to write. A `<` meant as text is `\<`. A link or an
   image goes only to http(s), mailto or the server's own addresses. HTML
   meant to run goes in a `:::iframe` sketch: it is served from an address
-  of its own (`/_/sandbox/…`), sandboxed, and reaches nothing of the page.
-  Pages are sent with a Content-Security-Policy that runs only the
+  of its own (`/_/sandbox/…`), sandboxed, and reaches nothing of the pad.
+  Pads are sent with a Content-Security-Policy that runs only the
   server's own scripts.

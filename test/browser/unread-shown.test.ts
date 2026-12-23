@@ -14,7 +14,7 @@ test('append refuses a chat message or a comment without its text, and nothing i
   const proj = await project({ pages: { p: PAGE } })
   t.after(() => proj.close())
   const append = (type: string, data?: string) =>
-    proj.run(['append', '--page', 'p', '--type', type, ...(data === undefined ? [] : ['--data', data])])
+    proj.run(['append', '--pad', 'p', '--type', type, ...(data === undefined ? [] : ['--data', data])])
 
   for (const [type, data, missing] of [
     ['chat:message', '{}', /chat and text are missing/],
@@ -51,7 +51,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     JSON.stringify({
       id: 'mx4uzhxq-2be4b1',
       ts: new Date().toISOString(),
-      page: 'p',
+      pad: 'p',
       type: 'chat:message',
       action: null,
       data: {},
@@ -64,8 +64,8 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
   await page.waitForSelector('[data-chat=talk] textarea', { state: 'attached' })
   const awaiting = () =>
     page.evaluate(async () => {
-      const pages = (await (await fetch('/api/wp/pages')).json()) as { page: string; awaiting: number }[]
-      return pages.find(p => p.page === 'p')!.awaiting
+      const pages = (await (await fetch('/api/wp/pads')).json()) as { pad: string; awaiting: number }[]
+      return pages.find(p => p.pad === 'p')!.awaiting
     })
   const toast = page.locator('[data-pill=unread]')
   // past the unread toast's 1 s delay (src/client/page/waiting.ts)
@@ -79,7 +79,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     const r = await fetch('/api/wp/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'p', type: 'chat:message', data: {} }),
+      body: JSON.stringify({ pad: 'p', type: 'chat:message', data: {} }),
     })
     return { status: r.status, body: await r.json() }
   })
@@ -89,7 +89,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
 
   // a whole message, out of view: unread, counted, and the toast goes to it
   const sent = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
+    proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
   )
   await toast.waitFor({ state: 'visible' })
   await becomes(() => toast.getAttribute('aria-label'), 'unread: 1')

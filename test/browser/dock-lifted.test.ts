@@ -11,10 +11,10 @@ import type { Page } from 'playwright'
 import { becomes, browser, project, until, type Project } from './project.ts'
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 /** The agent's messages `texts` in `chat`, in one go (cliAll). */
 const sayAll = (proj: Project, page: string, chat: string, texts: string[]) =>
-  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
 const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 const DOCKED = '.wp-chat-window[data-wp-docked]:popover-open'
@@ -113,7 +113,7 @@ test("a finished question's chat docks: drawn while its form shows only its card
   say(proj, 'q', 'pick', 'About the logger.')
   // the agent settles it with its reply
   const out = proj.run(
-    ['append', '--page', 'q', '--type', 'chat:message', '--data', '{"chat":"pick"}', '--settles', '--text-file', '-'],
+    ['append', '--pad', 'q', '--type', 'chat:message', '--data', '{"chat":"pick"}', '--settles', '--text-file', '-'],
     {
       input: 'Pino it is.\n',
     },

@@ -29,10 +29,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { CommandContext, Listener, PageStatus, Plugin } from '../../src/define.ts'
+import type { CommandContext, Listener, PadStatus, Plugin, WpEvent } from '../../src/define.ts'
 import { parseValues } from '../../src/roles.ts'
 import { identity, stopReminder, workpadCommand, type ChannelState } from '../../src/agents.ts'
-import { read, receivedBy } from '../../src/events.ts'
+import { receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { doctor, startedWithChannel, START_WITH_CHANNEL } from './doctor.ts'
 import { recordSession, workpadAt } from './session.ts'
@@ -62,7 +62,7 @@ export default function claude(): Plugin {
     commands: {
       hook: {
         description:
-          "what Claude Code runs on an event: record the session for the channel; then session pings the channel (when set up and not confirmed), and stop confirms the pong it finds in the conversation, then, when the session's pages have something left for the agent, continues the turn once",
+          "what Claude Code runs on an event: record the session for the channel; then session pings the channel (when set up and not confirmed), and stop confirms the pong it finds in the conversation, then, when the session's pads have something left for the agent, continues the turn once",
         args: '<session|stop>',
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
@@ -78,12 +78,12 @@ export default function claude(): Plugin {
       },
       channel: {
         description:
-          "the MCP channel Claude Code starts with each session (with the development-channels flag): pushes the reader's answers on the session's pages into it",
+          "the MCP channel Claude Code starts with each session (with the development-channels flag): pushes the reader's answers on the session's pads into it",
         run: channel,
       },
       doctor: {
         description:
-          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file (both where Claude Code runs, named beside the pages' project when it is another folder), the session started with the channels flag, the server up at the project's version, a channel for this session, its ping confirmed",
+          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file (both where Claude Code runs, named beside the pads' project when it is another folder), the session started with the channels flag, the server up at the project's version, a channel for this session, its ping confirmed",
         run: doctor,
       },
       install: {
@@ -169,7 +169,10 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, text), await channelState(ctx, agent))
+  const left = await stopReminder(ctx, agent, {
+    inFlight: log => inFlight(log, agent, text),
+    channel: () => channelState(ctx, agent),
+  })
   // the turn ends, unless the reminder below sends it on: then its next end is the one (turns.ts)
   if (!left || input.stop_hook_active) recordTurn(ctx.project.wp, agent, true)
   if (!left) return void (confirmed && console.log(JSON.stringify({ systemMessage: confirmed })))
@@ -297,12 +300,12 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
     // the channel takes its pages on once told: give it a moment, as the reminder reads who listens
     const until = Date.now() + 3000
     while (Date.now() < until) {
-      const mine = ((await ctx.status()) as PageStatus[]).filter(p => p.subscribers.includes(agent)).map(p => p.page)
-      const held = new Set(((await get('/api/wp/listeners')) as Listener[]).filter(l => l.agent === agent).map(l => l.page))
+      const mine = ((await ctx.status()) as PadStatus[]).filter(p => p.subscribers.includes(agent)).map(p => p.pad)
+      const held = new Set(((await get('/api/wp/listeners')) as Listener[]).filter(l => l.agent === agent).map(l => l.pad))
       if (mine.every(p => held.has(p))) break
       await new Promise(r => setTimeout(r, 200))
     }
-    return `workpad: confirmed this session's channel by its pong in the conversation (${code}): answers on your pages come to you now`
+    return `workpad: confirmed this session's channel by its pong in the conversation (${code}): answers on your pads come to you now`
   }
   return null
 }
@@ -313,9 +316,9 @@ async function confirmFromTranscript(ctx: CommandContext, agent: string | null, 
  * apart by the transcript: an answer that reached the agent is in it, by its id (the channel's
  * message names it). Without a transcript, none: better a reminder too many than one missed.
  */
-function inFlight(ctx: CommandContext, agent: string | null, text: string | null): Set<string> {
+function inFlight(log: WpEvent[], agent: string | null, text: string | null): Set<string> {
   if (!agent || text === null) return new Set()
-  const received = receivedBy(read(ctx.eventsFile).events, agent)
+  const received = receivedBy(log, agent)
   return new Set([...received].filter(id => !text.includes(id)))
 }
 

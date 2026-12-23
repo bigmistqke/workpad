@@ -19,11 +19,11 @@ test(
     await page.click('form[name=q] button')
     await page.waitForSelector('form[name=q][data-wp-state=sent]')
     // the agent receives the answer, then replies in its chat
-    proj.cli('listen', '--page', 'p', '--wait')
+    proj.cli('listen', '--pad', 'p', '--wait')
     const message = proj.logged(
       proj.cli(
         'append',
-        '--page',
+        '--pad',
         'p',
         '--type',
         'chat:message',

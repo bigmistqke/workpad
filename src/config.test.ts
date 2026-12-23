@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { findProjectDir, linkedWorktree, noProject, pageId, project as projectAt, resolveProject } from './config.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 test('a linked git worktree uses its main checkout’s board, unless its .workpad/ has pages of its own', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-worktree-')))
@@ -12,7 +13,7 @@ test('a linked git worktree uses its main checkout’s board, unless its .workpa
   // what `git worktree add` leaves: a .git file in the worktree, its folder in the main .git
   fs.mkdirSync(path.join(main, '.git', 'worktrees', 'wt'), { recursive: true })
   fs.writeFileSync(path.join(main, '.git', 'worktrees', 'wt', 'commondir'), '../..\n')
-  fs.mkdirSync(path.join(main, '.workpad', 'pages'), { recursive: true })
+  padsFolder(main)
   fs.mkdirSync(path.join(wt, 'src'), { recursive: true })
   fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'wt')}\n`)
   assert.deepEqual(linkedWorktree(path.join(wt, 'src')), { root: wt, main })
@@ -24,10 +25,10 @@ test('a linked git worktree uses its main checkout’s board, unless its .workpa
   fs.writeFileSync(path.join(wt, '.workpad', 'config.ts'), 'export default {}\n')
   assert.equal(findProjectDir(path.join(wt, 'src')), main)
   // a pages folder of its own: its own board
-  fs.mkdirSync(path.join(wt, '.workpad', 'pages'))
+  fs.mkdirSync(path.join(wt, '.workpad', 'pads'))
   assert.equal(findProjectDir(path.join(wt, 'src')), wt)
   // a main checkout without .workpad/: the worktree's own
-  fs.rmSync(path.join(wt, '.workpad', 'pages'), { recursive: true })
+  fs.rmSync(path.join(wt, '.workpad', 'pads'), { recursive: true })
   fs.rmSync(path.join(main, '.workpad'), { recursive: true })
   assert.equal(findProjectDir(path.join(wt, 'src')), wt)
 })
@@ -35,7 +36,7 @@ test('a linked git worktree uses its main checkout’s board, unless its .workpa
 test('-C wins over WORKPAD_PROJECT, which wins over the current folder; each finds its project upward', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-resolve-')))
   const [a, b, c] = ['a', 'b', 'c'].map(n => path.join(tmp, n)) as [string, string, string]
-  for (const p of [a, b, c]) fs.mkdirSync(path.join(p, '.workpad', 'pages'), { recursive: true })
+  for (const p of [a, b, c]) padsFolder(p)
   fs.mkdirSync(path.join(b, 'src', 'deep'), { recursive: true })
   assert.deepEqual(resolveProject({ cwd: a, env: {} }), { folder: a, via: null, dir: a })
   assert.deepEqual(resolveProject({ cwd: a, env: { WORKPAD_PROJECT: c } }), {
@@ -80,7 +81,7 @@ test('-C into a linked worktree follows the worktree rule: its main checkout’s
   const wt = path.join(tmp, 'wt')
   fs.mkdirSync(path.join(main, '.git', 'worktrees', 'wt'), { recursive: true })
   fs.writeFileSync(path.join(main, '.git', 'worktrees', 'wt', 'commondir'), '../..\n')
-  fs.mkdirSync(path.join(main, '.workpad', 'pages'), { recursive: true })
+  padsFolder(main)
   fs.mkdirSync(wt)
   fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'wt')}\n`)
   assert.equal(resolveProject({ cwd: tmp, env: {}, flag: 'wt' }).dir, main)
@@ -88,7 +89,7 @@ test('-C into a linked worktree follows the worktree rule: its main checkout’s
 
 test('pageId refuses a name that climbs out of the pages folder', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-pageid-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   try {
     const proj = projectAt(dir)
     assert.throws(() => pageId(proj, 'a/../../x'), /\.\./)

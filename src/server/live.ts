@@ -51,7 +51,7 @@ export function createLive({ project, tell }: ServerContext, deps: LiveDeps) {
   function pageChanged(id: string) {
     deps.onChange?.()
     deps.lookAgain()
-    tell({ type: 'change', page: id })
+    tell({ type: 'change', pad: id })
   }
 
   // The log's lines as last read for the tabs: what changed since (lines added, an agent's event
@@ -89,15 +89,15 @@ export function createLive({ project, tell }: ServerContext, deps: LiveDeps) {
     const concerned = new Set<string>()
     for (const e of changed) {
       // an event of no page (an agent's name, a role): every page may show it
-      if (!e.page) return tell({ type: 'events' })
-      concerned.add(e.page)
-      concerned.add(deps.nowId(e.page, log))
+      if (!e.pad) return tell({ type: 'events' })
+      concerned.add(e.pad)
+      concerned.add(deps.nowId(e.pad, log))
       // a page that moved: its tabs at the old address hear it too
       if (e.type === MOVED && typeof e.data?.from === 'string') concerned.add(e.data.from)
     }
-    tell({ type: 'events', pages: [...concerned] })
+    tell({ type: 'events', pads: [...concerned] })
     // a served file is a page once the log names it (site.ts, pages): the unfollowed pages may grow
-    if (changed.some(e => isRepoId(e.page))) deps.lookAgain()
+    if (changed.some(e => isRepoId(e.pad))) deps.lookAgain()
   }
 
   // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the

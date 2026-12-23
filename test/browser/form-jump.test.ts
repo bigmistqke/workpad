@@ -64,7 +64,7 @@ test(
       JSON.stringify({
         id: 'm0',
         ts: new Date(Date.now() - 1000).toISOString(),
-        page: 'p',
+        pad: 'p',
         type: 'chat:message',
         data: { chat: 'notes', text: 'A word from the agent.' },
         from: 'cli',
@@ -139,7 +139,7 @@ test('the bar’s pills put the anchor of where they went in the URL, in no new 
       p: `# P\n\n${filler}:::form{name=first}\nOne?\n\n:radio[A]{name=a}\n:::\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::form{name=second}\nTwo?\n\n:radio[A]{name=b}\n:::\n\n${filler}`,
     },
   })
-  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'Hello.' }))
+  proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'Hello.' }))
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -182,7 +182,7 @@ export default defineConfig({ plugins: [comments()] })
     })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'p',
       '--type',
       'comments:new',
@@ -191,9 +191,9 @@ export default defineConfig({ plugins: [comments()] })
     )
     const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
     // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
-    proj.cli('append', '--page', 'p', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
+    proj.cli('append', '--pad', 'p', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
     const reply = proj.logged(
-      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'because' })),
+      proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'because' })),
     )
     const { browser: b, page, errors } = await browser()
     t.after(async () => {

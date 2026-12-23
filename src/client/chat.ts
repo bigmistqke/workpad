@@ -4,8 +4,8 @@
  * A chat, headless (Api.chat): its messages, what of them is unread, where the reader's latest went,
  * and sending, for a plugin that draws a chat of its own, and for the chat block itself
  * (plugins/chat/client.tsx), which is one more consumer. And the box the reader writes in
- * (`composer`, `bindComposer`): Enter sends, Shift+Enter starts a new line, an input method's
- * composing is left alone, what is typed is kept as a draft until it is sent, pictures pasted or
+ * (`composer`, `bindComposer`): Enter sends, Shift+Enter starts a new line, ↑ and ↓ go through
+ * what the reader sent in the chat, an input method's composing is left alone, what is typed is kept as a draft until it is sent, pictures pasted or
  * dropped are uploaded and go with the message, and a message that never got there goes back in the
  * box with a toast. One implementation for the chat block's box and every plugin's.
  */
@@ -156,6 +156,11 @@ export interface Composer {
     box: HTMLTextAreaElement,
     options?: { after?: (message: string | undefined) => Promise<unknown>; sending?: () => void; failed?: string },
   ): Promise<void>
+  /**
+   * ↑ and ↓ in `box`: through the reader's earlier messages in the chat, as a shell's history, when
+   * the caret is on the box's first line (↑) or last (↓). Whether it took the key.
+   */
+  recall(box: HTMLTextAreaElement, e: KeyboardEvent): boolean
   /** let go of what it holds: the reader's own files drawn for thumbnails */
   dispose(): void
 }
@@ -171,7 +176,12 @@ export const writeBox = (box: HTMLTextAreaElement, value: string) => {
  * forms keep theirs), pictures uploaded to the chat plugin (`POST /api/chat/upload`) and kept with the
  * draft, and sending, with its failure. `options.send` sends in place of a message in the chat.
  */
-export function createComposer(api: Api, handle: Pick<ChatHandle, 'name' | 'send'>, options: ComposerOptions = {}): Composer {
+export function createComposer(
+  api: Api,
+  // its messages only read (a Reactive, or a framework's accessor of one): what the reader sent
+  handle: Pick<ChatHandle, 'name' | 'send'> & { messages: () => ChatMessage[] },
+  options: ComposerOptions = {},
+): Composer {
   const draft = options.draft === false ? null : (options.draft ?? handle.name)
   const draftKey = draft === null ? null : `wp-chat-draft:${location.pathname}|${draft}`
   const picturesKey = draft === null ? null : `wp-chat-draft-pictures:${location.pathname}|${draft}`
@@ -221,8 +231,37 @@ export function createComposer(api: Api, handle: Pick<ChatHandle, 'name' | 'send
   // the uploads under way, by picture: what a send waits for
   const uploading = new Map<number, Promise<void>>()
   const send = options.send ?? ((text: string) => handle.send(text))
+  // ↑/↓ through what the reader sent (recall): where in it the box is, -1 what they were typing,
+  // 0 their newest message, 1 the one before; and what the box held at each place they left, so a
+  // half-typed message, or a recalled one edited, is there again when they come back to it
+  let at = -1
+  const edits = new Map<number, string>()
+  const history = () =>
+    handle
+      .messages()
+      .filter(m => m.from === 'reader' && m.text.trim())
+      .map(m => m.text)
+      .reverse()
   return {
     pictures,
+    recall(box, e) {
+      const up = e.key === 'ArrowUp'
+      if ((!up && e.key !== 'ArrowDown') || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return false
+      const { value, selectionStart: start, selectionEnd: end } = box
+      // a selection, or a line to move to first: the box's own
+      if (start !== end) return false
+      if (up ? value.lastIndexOf('\n', start - 1) !== -1 : value.indexOf('\n', end) !== -1) return false
+      const list = history()
+      const to = up ? at + 1 : at - 1
+      if (to < -1 || to >= list.length) return false
+      e.preventDefault()
+      edits.set(at, value)
+      at = to
+      writeBox(box, edits.get(at) ?? list[at] ?? '')
+      // the caret at its end, as a shell puts it
+      box.setSelectionRange(box.value.length, box.value.length)
+      return true
+    },
     attach(files) {
       const added = files.map(
         (file): Picture => ({
@@ -279,6 +318,9 @@ export function createComposer(api: Api, handle: Pick<ChatHandle, 'name' | 'send
       const text = [...sent.flatMap(p => (p.address ? [`![](${p.address})`] : [])), ...(typed ? [typed] : [])].join('\n')
       if (!text && !after) return
       if (text) {
+        // sent: the history starts again from the newest, with nothing of it edited
+        at = -1
+        edits.clear()
         writeBox(box, '')
         show(list.filter(p => !sent.includes(p)))
         letGo(sent)
@@ -316,13 +358,14 @@ export const filesOf = (data: DataTransfer | null): File[] => [...(data?.files ?
  */
 export function bindComposer(
   api: Api,
-  handle: Pick<ChatHandle, 'name' | 'send'>,
+  handle: Pick<ChatHandle, 'name' | 'send'> & { messages: () => ChatMessage[] },
   box: HTMLTextAreaElement,
   options: ComposerOptions = {},
 ): () => void {
   const c = createComposer(api, handle, options)
   c.restore(box)
   const keydown = (e: KeyboardEvent) => {
+    if (c.recall(box, e)) return
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
     e.preventDefault()
     void c.post(box)

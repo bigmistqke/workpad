@@ -33,10 +33,10 @@ test('a listen on the unfollowed pages starts on each page as it joins, and stop
     started.push(`${p.dir}:${p.page}`)
     signal.addEventListener('abort', () => stopped.push(`${p.dir}:${p.page}`))
   })
-  update({ projects: [{ dir: 'a', base: '/x/a', pages: ['plan'] }] })
-  update({ projects: [{ dir: 'a', base: '/x/a', pages: ['plan', 'notes'] }, { dir: 'b', base: '/x/b', pages: ['plan'] }] })
+  update({ projects: [{ dir: 'a', base: '/x/a', pads: ['plan'] }] })
+  update({ projects: [{ dir: 'a', base: '/x/a', pads: ['plan', 'notes'] }, { dir: 'b', base: '/x/b', pads: ['plan'] }] })
   assert.deepEqual(started, ['a:plan', 'a:notes', 'b:plan'], 'each once')
-  update({ projects: [{ dir: 'b', base: '/x/b', pages: ['plan'] }] })
+  update({ projects: [{ dir: 'b', base: '/x/b', pads: ['plan'] }] })
   assert.deepEqual(stopped, ['a:plan', 'a:notes'])
   update({ projects: [] })
   assert.deepEqual(stopped, ['a:plan', 'a:notes', 'b:plan'])
@@ -72,7 +72,7 @@ test('listen and a channel hold their line to a server at an https address', { t
     if (before === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED
     else process.env.NODE_TLS_REJECT_UNAUTHORIZED = before
   })
-  await listen({ at: async () => base, query: { page: 'p' } })
+  await listen({ at: async () => base, query: { pad: 'p' } })
   holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} }, 'the-token')
   for (let i = 0; i < 100 && !held.includes('/api/wp/channel'); i++) await new Promise(r => setTimeout(r, 20))
   assert.deepEqual(held.toSorted(), ['/api/wp/channel', '/api/wp/listen'])

@@ -22,7 +22,7 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
   const plan = path.join(proj.dir, 'plan.json')
   fs.writeFileSync(plan, PLAN)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
-  proj.cli('append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'task-faster', text: TEXT }))
+  proj.cli('append', '--pad', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'task-faster', text: TEXT }))
   const id = proj.events().find(e => e.type === 'chat:message' && e.data?.text === TEXT)!.id
   await page.setViewportSize({ width: 1100, height: 800 })
   return { proj, page, errors, id }
@@ -67,7 +67,7 @@ test("an unread message in a task list's chat: the overview card's chat pill lan
 
 test("an unread message in a task list's chat: on another page, the header's menu of what waits elsewhere goes the same way", { timeout: 60000 }, async t => {
   const { proj, page, errors, id } = await setup(t)
-  fs.writeFileSync(path.join(proj.dir, '.workpad/pages/other.md'), '# Other\n\nNothing here.\n')
+  fs.writeFileSync(path.join(proj.dir, '.workpad/pads/other.md'), '# Other\n\nNothing here.\n')
   await page.goto(proj.url('other'))
   const toggle = page.locator('.wp-elsewhere-toggle')
   await toggle.waitFor({ state: 'visible' })
@@ -119,10 +119,10 @@ test('dangling: an unread message in a chat gone from the page and a reply in a 
     await b.close()
     await proj.close()
   })
-  proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'removed', text: 'In a chat whose block is gone.' }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'removed', text: 'In a chat whose block is gone.' }))
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'comments:new',
@@ -131,11 +131,11 @@ test('dangling: an unread message in a chat gone from the page and a reply in a 
   )
   const comment = proj.events().find(e => e.type === 'comments:new')!
   // the thread's chat, born as the page's comments plugin opens it
-  proj.cli('append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
-  proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'A reply, passage gone.' }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'A reply, passage gone.' }))
 
   // the server's status does not count them
-  const [q] = (await (await fetch(proj.url('api/wp/status?page=q'))).json()) as { unread?: unknown[]; dangling?: string[] }[]
+  const [q] = (await (await fetch(proj.url('api/wp/status?pad=q'))).json()) as { unread?: unknown[]; dangling?: string[] }[]
   assert.deepEqual(q?.dangling, ['removed'])
   assert.equal(q?.unread?.length, 1, 'only the comment reply on the server: it cannot tell a passage is gone')
 

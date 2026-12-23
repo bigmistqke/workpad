@@ -9,6 +9,7 @@ import path from 'node:path'
 import { findBlock, getBlock, selectBlocks, setBlocks } from './set.ts'
 import { appendEvent } from './events.ts'
 import { run as workpad } from './cli.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const FORMS = `# Plan
 
@@ -56,11 +57,11 @@ const sink = () => {
 function project() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-select-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-select-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_AGENT: 'tester' }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
-  const file = path.join(dir, '.workpad', 'pages', 'plan.md')
+  const file = path.join(dir, '.workpad', 'pads', 'plan.md')
   writes.set(dir, 0)
   const run = async (args: string[], input?: string) => {
     const [stdout, stderr] = [sink(), sink()]
@@ -97,10 +98,10 @@ test('selectBlocks: a type, attributes, and what a bare word means', () => {
   assert.equal(selectBlocks(FORMS, 'other').many, false)
   assert.throws(
     () => selectBlocks(FORMS, 'form[name=nope]'),
-    /no block on the page fits "form\[name=nope\]"[\s\S]*#form:other/,
+    /no block on the pad fits "form\[name=nope\]"[\s\S]*#form:other/,
   )
   assert.throws(() => selectBlocks(FORMS, 'form[name'), /can't read the selector/)
-  assert.throws(() => selectBlocks(FORMS, 'nope'), /no block #nope on the page/)
+  assert.throws(() => selectBlocks(FORMS, 'nope'), /no block #nope on the pad/)
   assert.deepEqual(selectBlocks(FORMS, 'form[parked]').blocks[0].attrs, { name: 'start-mr', parked: '' })
 })
 
@@ -209,9 +210,9 @@ test('remove over many blocks: one write, answers judged for the set, a dry run 
   const log = path.join(p.dir, '.workpad', 'events.ndjson')
   try {
     fs.writeFileSync(p.file, FORMS)
-    appendEvent(log, { page: 'plan', type: 'start-mr', data: { x: 'a' } })
-    appendEvent(log, { page: 'plan', type: 'start-docker', data: { x: 'b' } })
-    appendEvent(log, { page: 'plan', type: 'start-docker', data: { x: 'c' } })
+    appendEvent(log, { pad: 'plan', type: 'start-mr', data: { x: 'a' } })
+    appendEvent(log, { pad: 'plan', type: 'start-docker', data: { x: 'b' } })
+    appendEvent(log, { pad: 'plan', type: 'start-docker', data: { x: 'c' } })
 
     const dry = await p.run(['remove', 'plan', 'form[name^=start-]', '--dry-run'])
     assert.equal(dry.status, 0, dry.stderr)
@@ -246,7 +247,7 @@ test('remove over many blocks: one write, answers judged for the set, a dry run 
     assert.equal(fs.readFileSync(p.file, 'utf8'), FORMS.slice(0, FORMS.indexOf(':::chat')).replace(/\n+$/, '\n'))
     const none = await p.run(['remove', 'plan', 'form[name=nope]'])
     assert.equal(none.status, 1)
-    assert.match(none.stderr, /no block on the page fits/)
+    assert.match(none.stderr, /no block on the pad fits/)
   } finally {
     p.close()
   }

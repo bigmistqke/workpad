@@ -86,7 +86,7 @@ test('maximized: a page set in tabs, one per item and nothing else there, fills 
       m: `# Maximize\n\n::::tabs{same-height}\n\n:::item[A]\n::iframe[A]{src="a.html" height=300 wide}\n:::\n\n:::item[B]\n::iframe[B]{src="a.html" height=300 wide}\n:::\n\n::::\n`,
     },
   })
-  fs.writeFileSync(path.join(proj.dir, '.workpad/pages/a.html'), '<!doctype html><p>A page</p>')
+  fs.writeFileSync(path.join(proj.dir, '.workpad/pads/a.html'), '<!doctype html><p>A page</p>')
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

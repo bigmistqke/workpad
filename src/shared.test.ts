@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { VERSION } from './package.ts'
 import { hostRun } from '../test/host-run.ts'
 import { stopChildren, stopProcess } from '../test/servers.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
@@ -61,8 +62,8 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   const dirs: string[] = []
   const make = (rel: string) => {
     const dir = path.join(root, rel)
-    fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), PAGE)
+    padsFolder(dir)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), PAGE)
     dirs.push(dir)
     return dir
   }
@@ -112,7 +113,7 @@ async function serve(m: Awaited<ReturnType<typeof machine>>) {
 test('a listen with no server waits for one, starts none, and gets the answer once one is served', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
-  const wait = m.run(a, 'listen', '--wait', '--page', 'plan')
+  const wait = m.run(a, 'listen', '--wait', '--pad', 'plan')
   await new Promise(r => setTimeout(r, 600))
   assert.equal(wait.exitCode, null, 'still waiting')
   assert.equal(await health(m.port), null, 'no server started')
@@ -127,14 +128,14 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   // the wait finds the server and says it listens; then the reader answers
   await until('the wait to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?pad=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
   await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
+    body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
   })
   await until('the wait to exit', () => wait.exitCode != null)
   assert.equal(JSON.parse(wait.output()).data.x, 'A')
@@ -185,7 +186,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
     http.createServer((req, res) => {
       if (req.url.startsWith('/api/wp/health')) {
         res.setHeader('content-type', 'application/json')
-        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ entry: 'rg', dir, base: '/a' }] }))
+        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ server: 'rg', dir, base: '/a' }] }))
       }
       if (req.url === '/api/wp/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
@@ -234,7 +235,7 @@ test('an older workpad never replaces a newer shared server: it uses it', async 
   assert.equal((await health(m.port))?.version, '999.0.0')
 })
 
-test('a listen without --page in a project of an entry listens on every page of the entry', async () => {
+test('a listen without --pad in a project of an entry listens on every page of the entry', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const b = m.make('jobs/b')
@@ -243,14 +244,14 @@ test('a listen without --page in a project of an entry listens on every page of 
     fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
+      body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x } }),
     })
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?pad=plan`)).json()) as {
       agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
-  const own = m.run(a, 'listen', '--wait', '--page', 'plan', '--agent', 'a-agent')
+  const own = m.run(a, 'listen', '--wait', '--pad', 'plan', '--agent', 'a-agent')
   const coordinator = m.run(a, 'listen', '--agent', 'lead')
   await until('both to listen', async () => (await listeners('a')).length === 2)
   // held on every project of the entry, so b's page says who listens
@@ -332,10 +333,10 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   const m = await machine()
   const a = m.make('jobs/a')
   await serve(m)
-  const listen = m.run(a, 'listen', '--page', 'plan')
+  const listen = m.run(a, 'listen', '--pad', 'plan')
   await until('the listen to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?pad=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
@@ -354,7 +355,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
     await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
+      body: JSON.stringify({ pad: 'plan', type: 'notes:new', data: { text: 'here' } }),
     })
     return listen.output().trim()
   })
@@ -371,11 +372,11 @@ test('listen --unfollowed takes the pages no session follows, in every project o
       await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
+        body: JSON.stringify({ pad: 'plan', type: 'pick', action: 'Send', data: { x } }),
       })
     ).json()) as { id: string }
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?pad=plan`)).json()) as {
       agent: string | null
     }[]
   const receivedBy = (dir: string, id: string) =>
@@ -396,7 +397,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   m.cli(b, 'handled', waiting.id, '--agent', 'lead')
 
   // a's own session listens on its page: the coordinator takes b's only
-  const own = m.run(a, 'listen', '--page', 'plan', '--agent', 'a-agent')
+  const own = m.run(a, 'listen', '--pad', 'plan', '--agent', 'a-agent')
   await until("a's own listen", async () => (await listeners('a')).length === 1)
   const coordinator = m.run(a, 'listen', '--unfollowed', '--agent', 'lead')
   await until('the coordinator on b', async () => (await listeners('b')).some(l => l.agent === 'lead'))

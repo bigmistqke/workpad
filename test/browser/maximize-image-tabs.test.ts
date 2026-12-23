@@ -26,7 +26,7 @@ const PAGE = `# Pictures
 for (const which of ['Settings bubble', 'Alone'])
   test(`maximized: a tall picture fits the window under its bar, nothing scrolls (${which})`, { timeout: 60000 }, async t => {
     const proj = await project({ pages: { m: PAGE } })
-    fs.writeFileSync(`${proj.dir}/.workpad/pages/tall.svg`, TALL)
+    fs.writeFileSync(`${proj.dir}/.workpad/pads/tall.svg`, TALL)
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()

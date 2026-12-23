@@ -21,6 +21,7 @@ import {
   withImagePaths,
   UploadError,
 } from './uploads.ts'
+import { padsFolder } from '../../test/fixture.ts'
 
 /** A 1×1 PNG. */
 const PNG = Buffer.from(
@@ -92,12 +93,12 @@ test("an agent is handed a message's pictures with their paths on disk; the text
   const b = storeUpload(wp, JPEG)
   const text = `look ![](/rg/develop${a.url}) and ![x](${b.url})\n\n![](${a.url}) again, ![](https://example.com/c.png)`
   assert.deepEqual(imagePaths(text, wp), [a.path, b.path])
-  const e = { id: '1', page: 'p', type: 'chat:message', ts: '', data: { chat: 'page', text } } as unknown as WpEvent
+  const e = { id: '1', pad: 'p', type: 'chat:message', ts: '', data: { chat: 'pad', text } } as unknown as WpEvent
   const handed = withImagePaths(e, wp)
   assert.equal(handed.data.text, `${text}\n\nimages: ${a.path}, ${b.path}`)
   assert.equal(e.data.text, text, 'the event itself unchanged')
   // none kept: the event as it is
-  const plain = { ...e, data: { chat: 'page', text: 'no pictures ![](x.png)' } } as WpEvent
+  const plain = { ...e, data: { chat: 'pad', text: 'no pictures ![](x.png)' } } as WpEvent
   assert.equal(withImagePaths(plain, wp), plain)
 })
 
@@ -158,8 +159,8 @@ test("a project's chat pictures take MAX_UPLOADS_TOTAL at most: one that would p
 
 test('the chat plugin keeps a picture without the project token, as a chat message, and serves it to anyone', async () => {
   const dir = tmp('wp-upload-server-')
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Q\n')
+  padsFolder(dir)
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'q.md'), '# Q\n')
   // a picture named by its content, from before each had a uuid, kept in the chat's assets
   fs.mkdirSync(path.join(dir, '.workpad', 'assets', 'chat'), { recursive: true })
   fs.writeFileSync(path.join(dir, '.workpad', 'assets', 'chat', '0123456789abcdef.png'), PNG)

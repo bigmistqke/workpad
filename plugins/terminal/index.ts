@@ -100,7 +100,7 @@ export default function terminal(): Plugin {
           'POST /resize': json(
             {
               description:
-                'the size that fits the terminal in a page (`viewer`: that drawer); `active`: the reader uses this drawer now, so the session takes its size',
+                'the size that fits the terminal in a pad (`viewer`: that drawer); `active`: the reader uses this drawer now, so the session takes its size',
               body: { id: 'string', viewer: 'string', cols: 'number', rows: 'number', active: 'boolean?' },
             },
             ({ body }) =>
@@ -121,7 +121,7 @@ export default function terminal(): Plugin {
           'POST /open': json(
             {
               description:
-                'show the page at path in the browser tab whose drawer the reader used last, for session id or, without one, of all; how many were shown',
+                'show the pad at path in the browser tab whose drawer the reader used last, for session id or, without one, of all; how many were shown',
               body: { id: 'string?', path: 'string' },
             },
             ({ body }) => term.open(body.id as string | undefined, body.path as string),
@@ -140,7 +140,7 @@ export default function terminal(): Plugin {
       '': {
         description:
           "print a link that opens the terminal drawer in this browser (it gives the browser the project's token); with --new, open a tab with the shell; with a program after --, run it in a new tab",
-        args: '[page]',
+        args: '[pad]',
         options: {
           new: { type: 'boolean?', description: 'open a new tab with the shell' },
         },
@@ -150,22 +150,22 @@ export default function terminal(): Plugin {
             const body = (await call(ctx, 'POST', '/start', { program: ctx.rest })) as { session: string }
             console.error(`workpad: started in tab ${body.session}`)
           }
-          console.log(await ctx.authLink(`${ctx.pagePath(ctx.positionals[0])}?terminal=open`))
+          console.log(await ctx.authLink(`${ctx.padPath(ctx.positionals[0])}?terminal=open`))
         },
       },
       open: {
         description:
-          "show a page in the browser tab whose drawer the reader used last (from a program in a terminal tab: that tab's drawer)",
-        args: '<page|file>',
+          "show a pad in the browser tab whose drawer the reader used last (from a program in a terminal tab: that tab's drawer)",
+        args: '<pad|file>',
         async run(ctx) {
-          if (!ctx.positionals[0]) throw new Error('usage: workpad terminal open <page|file>')
+          if (!ctx.positionals[0]) throw new Error('usage: workpad terminal open <pad|file>')
           // a program in a tab knows its tab; anything else gets the drawer the reader used last
           const id = process.env.WORKPAD_TERMINAL || undefined
-          const path = ctx.pagePath(ctx.positionals[0])
+          const path = ctx.padPath(ctx.positionals[0])
           const { shown } = (await call(ctx, 'POST', '/open', { id, path })) as { shown: number }
           if (!shown)
             throw new Error(
-              `no browser shows ${id ? `terminal tab ${id}` : 'the terminal drawer'} right now; the page is at ${await ctx.server()}${path}`,
+              `no browser shows ${id ? `terminal tab ${id}` : 'the terminal drawer'} right now; the pad is at ${await ctx.server()}${path}`,
             )
           console.log(`opened ${path} ${id ? `where tab ${id}'s drawer is` : 'where the drawer you used last is'}`)
         },

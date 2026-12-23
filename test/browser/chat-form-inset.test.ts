@@ -37,7 +37,7 @@ test('a form in a chat message: its body spaced as the same form on the page', {
   await page.waitForSelector('[data-chat=talk] textarea')
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'p',
     '--type',
     'chat:message',
@@ -74,7 +74,7 @@ test("a message's text sits as far from the bubble's bottom edge as from its top
   })
   await page.goto(proj.url('p'))
   await page.waitForSelector('[data-chat=talk] textarea')
-  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'One line.' }))
+  proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'One line.' }))
   const bubble = page.locator('[data-chat=talk] .wp-chat-bubble', { has: page.locator('p', { hasText: 'One line.' }) })
   await bubble.waitFor()
   const { top, bottom } = await bubble.evaluate(el => {

@@ -13,28 +13,28 @@
  *                      live like any project's overview
  *   /<folder>/…        a project, as its own server serves it at / (createServer with a base), by its folder's name
  *   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
- *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=root: the root's, not the remotes'),
+ *   /api/wp/index every project's pages and what is open on them, as JSON (?server=root: the root's, not the remotes'),
  *                      for a page's menu of what waits elsewhere
  *   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
- *   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
+ *   /api/wp/projects, …/pads, …/forms, …/chats, …/subscriptions, …/agents
  *                      the API's lists (state.ts) across every project, each item with its
  *                      project's path (`project`): every open form of the machine in one ask
  *   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
  *                      project; projects that appear meanwhile are followed too
- *   /api/wp/listen?entry=<name>[&as=<who>]
+ *   /api/wp/listen?server=<name>[&as=<who>]
  *                      a listen over the whole root, for as long as the connection is open: held on
  *                      every page of its projects, also those that appear meanwhile; its stream is
  *                      told the root's projects (listeners.ts). Any number run
- *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
+ *   /api/wp/listen?unfollowed[&server=<name>][&agent=<who>]
  *                      a listen on the pages no one follows, across every project (or the root's):
- *                      held on each, and told them (`event: pages`) as they change (listeners.ts)
- *   /api/wp/remote/channel?session=<who>&page=<remote page>…
+ *                      held on each, and told them (`event: pads`) as they change (listeners.ts)
+ *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
  *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
  *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
- *                      (remote-relay.ts); `event: problem` for a page that can't be found now
- *   /api/wp/remote/page?page=<remote page>   where a remote's page is: { name, page, project, base }
- *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's page, its handled marks
- *   /api/wp/remote/thread?page=<remote page>  what `workpad thread` reads of it: { events, source }
+ *                      (remote-relay.ts); `event: problem` ({ pad, error }) for a pad that can't be found now
+ *   /api/wp/remote/pad?pad=<remote page>     where a remote's pad is: { name, pad, project, base }
+ *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's pad ({ pad, type, data, agent }), its handled marks ({ pad, ids, agent })
+ *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { name, pad, events, source }
  *                      The remote routes take a token of a project this server serves, from a
  *                      command (no Origin): they write as an agent, with the remote's token
  *
@@ -77,6 +77,9 @@ import type { LiveEvent } from './state.ts'
 import type { IndexProject, Listener } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 import { projectIndex } from './project-index.ts'
+import { isNewProject, ownRefusal } from './steps.ts'
+import { recordNew } from './migrate.ts'
+import { migrations } from './migrations.ts'
 
 /**
  * The file of the token that asks a shared server to make way (POST /api/wp/shutdown): its
@@ -236,6 +239,9 @@ export function createHub({
       }
   }
 
+  /** the projects not served for steps left, said once each */
+  const refused = new Set<string>()
+
   function sync(projects: RootProject[]) {
     // projects come and go: the overview lists them
     setImmediate(() => touch())
@@ -253,6 +259,17 @@ export function createHub({
       if (served.has(key)) continue
       const project = projectAt(p.dir)
       if (!project) continue
+      // a project with workpad's own steps left isn't served as if its data were new; its other
+      // projects are (a plugin's steps it doesn't know here: those its project's server refuses)
+      const refusal = solo ? null : ownRefusal(project.wp, migrations)
+      if (refusal) {
+        if (!refused.has(key)) console.log(`workpad: ${p.base} (${p.dir}) is not served: ${refusal.replace(/`workpad migrate/g, `\`workpad -C ${p.dir} migrate`)}`)
+        refused.add(key)
+        continue
+      }
+      refused.delete(key)
+      // a new project (a fresh clone) is recorded before the reader's answers give it a log
+      if (!solo && isNewProject(project.wp)) void recordNew(project)
       const server = createServer(project, {
         base: p.base,
         // a lone project is no entry of a root: it renders as a server of its own does
@@ -277,7 +294,7 @@ export function createHub({
   // lists every project's pages; rendered and live like any project's, so it looks like one
   // (a solo server has none: its one project is at /)
   const overviewDir = path.join(state, 'overview')
-  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
+  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pads'), { recursive: true })
   const overview = solo ? null : projectAt(overviewDir)!
   const shutdownToken = overview ? projectToken(overview.wp) : ''
   const root = !overview ? null : createServer(overview, {
@@ -355,7 +372,7 @@ export function createHub({
   const indexOf = (s: Served): Promise<IndexProject> =>
     projectIndex(
       {
-        entry: s.entry,
+        server: s.entry,
         group: s.group,
         name: s.name,
         label: [s.group, s.name].filter(Boolean).join(' › '),
@@ -408,15 +425,16 @@ export function createHub({
           pid: process.pid,
           version,
           ...(solo ? { dir: solo.dir, base: '' } : { dir, overview: overview!.dir }),
-          projects: list(),
+          // each project with the server (the root, or a remote) that names it
+          projects: list().map(({ entry, ...p }) => ({ server: entry, ...p })),
         })
       }
       if (p === '/api/wp/index') {
-        const entry = url.searchParams.get('entry')
+        const server = url.searchParams.get('server')
         return sendJson(
           res,
           200,
-          (await index()).filter(x => !entry || x.entry === entry),
+          (await index()).filter(x => !server || x.server === server),
         )
       }
       if (!solo && p === '/api/wp/shutdown' && req.method === 'POST') {
@@ -446,7 +464,7 @@ export function createHub({
       if (p === '/api/wp/listen' && crossSite(req, origins))
         return sendJson(res, 403, { error: 'refused: sent from a page of another site' })
       if (p === '/api/wp/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
-      if (p === '/api/wp/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
+      if (p === '/api/wp/listen' && url.searchParams.has('server')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
       const what = /^\/api\/wp\/(\w+)$/.exec(p)?.[1]
       if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
@@ -514,7 +532,7 @@ export function createHub({
    * told the entry's projects, at once and whenever they change. The command itself reads their logs.
    */
   function listenEntry(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
-    const entry = q.get('entry')!
+    const entry = q.get('server')!
     const mine = () => [...served.values()].filter(s => s.entry === entry)
     const el: EntryListen = { entry, listener: listenerOf(q), held: new Map(), tell: () => {} }
     for (const s of mine()) hold(s, el)
@@ -538,7 +556,7 @@ export function createHub({
   function listenUnfollowed(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
     let telling = false
     const ul: UnfollowedListen = {
-      entry: q.get('entry'),
+      entry: q.get('server'),
       listener: listenerOf(q),
       held: new Map(),
       pages: new Map(),
@@ -549,8 +567,8 @@ export function createHub({
           telling = false
           const projects = [...ul.pages]
             .filter(([, pages]) => pages.length)
-            .map(([s, pages]) => ({ dir: s.dir, base: s.base, pages }))
-          stream.send('pages', { projects })
+            .map(([s, pages]) => ({ dir: s.dir, base: s.base, pads: pages }))
+          stream.send('pads', { projects })
         })
       },
     }
@@ -649,8 +667,8 @@ export function createHub({
     }
     if (what === 'channel' && req.method === 'GET') {
       const session = url.searchParams.get('session')
-      const pages = url.searchParams.getAll('page')
-      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and page required' })
+      const pages = url.searchParams.getAll('pad')
+      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and pad required' })
       let stop = () => {}
       const stream = holdStream(req, res, () => {
         closers.delete(stream.end)
@@ -662,19 +680,19 @@ export function createHub({
         pages,
         relayed,
         e => stream.send('event', e),
-        (page, error) => stream.send('problem', { page, error }),
+        (page, error) => stream.send('problem', { pad: page, error }),
       )
       return
     }
-    if (what === 'page' && req.method === 'GET') {
-      const r = find(url.searchParams.get('page'))
+    if (what === 'pad' && req.method === 'GET') {
+      const r = find(url.searchParams.get('pad'))
       if (!r) return
-      return sendJson(res, 200, { name: r.name, page: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
+      return sendJson(res, 200, { name: r.name, pad: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
     }
     if (what === 'thread' && req.method === 'GET') {
-      const r = find(url.searchParams.get('page'))
+      const r = find(url.searchParams.get('pad'))
       if (!r) return
-      return sendJson(res, 200, { name: r.name, page: r.page, ...(await relay.thread(r)) })
+      return sendJson(res, 200, { name: r.name, pad: r.page, ...(await relay.thread(r)) })
     }
     if ((what === 'append' || what === 'handled') && req.method === 'POST') {
       let body: Record<string, unknown>
@@ -683,7 +701,7 @@ export function createHub({
       } catch (err) {
         return sendJson(res, 400, { error: (err as Error).message })
       }
-      const r = find(body.page)
+      const r = find(body.pad)
       if (!r) return
       const agent = typeof body.agent === 'string' && body.agent ? body.agent : null
       if (what === 'handled') {

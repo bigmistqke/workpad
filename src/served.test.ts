@@ -1,5 +1,5 @@
 // A markdown file of the project served at /-/<path> (a job's file, outside the pages folder) is a page
-// like those in .workpad/pages once the log names it: `workpad status` lists its open forms and
+// like those in .workpad/pads once the log names it: `workpad status` lists its open forms and
 // `workpad thread` shows an answer with its form.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { appendEvent } from './events.ts'
 import { run as workpad } from './cli.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const JOB = `# Job
 
@@ -32,8 +33,8 @@ const sink = () => {
 function project(t: { after(fn: () => void): void }) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-served-')))
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-served-home-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# Plan\n')
+  padsFolder(dir)
+  fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# Plan\n')
   fs.mkdirSync(path.join(dir, 'job'))
   fs.writeFileSync(path.join(dir, 'job', 'job.md'), JOB)
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_STATE: path.join(home, 'state'), WORKPAD_AGENT: 'tester' }
@@ -55,21 +56,21 @@ function project(t: { after(fn: () => void): void }) {
 test("a served file's answer: status lists it as not received, and thread shows it with its form", async t => {
   const p = project(t)
   // the reader answers the job file's form, as its page in the browser sends it
-  const answer = appendEvent(p.eventsFile, { page: '-/job/job.md', type: 'go', data: { x: 'yes' } })
+  const answer = appendEvent(p.eventsFile, { pad: '-/job/job.md', type: 'go', data: { x: 'yes' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.match(status.stdout, /-\/job\/job\.md/, `status names the job file:\n${status.stdout}`)
   assert.match(status.stdout, /go/, `and its form:\n${status.stdout}`)
   const thread = await p.run(['thread', answer.id])
   assert.equal(thread.status, 0, thread.stderr)
-  assert.doesNotMatch(thread.stdout, /no longer on the page/, thread.stdout)
+  assert.doesNotMatch(thread.stdout, /no longer on the pad/, thread.stdout)
   assert.match(thread.stdout, /Yes/, `the form as written, its choice marked:\n${thread.stdout}`)
 })
 
 test('in a project with no page of its own, status still asks about a served file the log names', async t => {
   const p = project(t)
-  fs.rmSync(path.join(p.dir, '.workpad', 'pages', 'plan.md'))
-  appendEvent(p.eventsFile, { page: '-/job/job.md', type: 'go', data: { x: 'no' } })
+  fs.rmSync(path.join(p.dir, '.workpad', 'pads', 'plan.md'))
+  appendEvent(p.eventsFile, { pad: '-/job/job.md', type: 'go', data: { x: 'no' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.match(status.stdout, /-\/job\/job\.md/, status.stdout)
@@ -77,7 +78,7 @@ test('in a project with no page of its own, status still asks about a served fil
 
 test('a served file the log never named is no page: status leaves it out', async t => {
   const p = project(t)
-  appendEvent(p.eventsFile, { page: 'plan', type: 'chat:message', data: { chat: 'page', text: 'hi' } })
+  appendEvent(p.eventsFile, { pad: 'plan', type: 'chat:message', data: { chat: 'pad', text: 'hi' } })
   const status = await p.run(['status'])
   assert.equal(status.status, 0, status.stderr)
   assert.doesNotMatch(status.stdout, /job\.md/, status.stdout)

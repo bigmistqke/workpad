@@ -29,8 +29,8 @@ import type {
 } from '@bigmistqke/workpad'
 
 export interface Workpad {
-  /** this page's id */
-  page: string
+  /** this pad's id */
+  pad: string
   /** every event recorded for this page. Reactive. */
   events(): WpEvent[]
   /** the latest event of a type, e.g. the last submit of a form. Reactive. */
@@ -99,7 +99,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
       const attention = signal(api.attention)
       const delivery = signal(api.delivery)
       const value: Workpad = {
-        page: api.page,
+        pad: api.pad,
         events,
         last: type => events().findLast(e => e.type === type),
         append: api.append,

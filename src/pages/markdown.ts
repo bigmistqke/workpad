@@ -66,7 +66,7 @@ instead('details summary', '`:::details[…]`')
 instead('a', 'a markdown link, `[text](address)`')
 instead('img picture', 'a markdown image, `![alt](file.png)`, or `::image{src=…}`')
 instead('video', '`::video{src=…}`')
-instead('iframe', '`::iframe{src=…}` for a page, or HTML in a `:::iframe` sketch')
+instead('iframe', '`::iframe{src=…}` for a web page, or HTML in a `:::iframe` sketch')
 instead('script style link canvas svg', 'a sketch: HTML in a `:::iframe`, which runs it in a frame of its own')
 instead('form input select option textarea button label fieldset', '`:::form` and its fields (`workpad docs form`)')
 instead('table thead tbody tr th td', 'a markdown table')
@@ -85,7 +85,7 @@ instead('p', 'a blank line between paragraphs')
 /** Raw HTML on a page, by its tag, for whoever wrote it (`workpad check`): it shows as text; what to write instead. */
 function rawHtmlProblem(tag: string): string {
   const where = `\`${tag}\` is raw HTML and shows as text`
-  if (tag === '<!--') return `${where}: a comment shows on the page; leave it out`
+  if (tag === '<!--') return `${where}: a comment shows on the pad; leave it out`
   const use = INSTEAD[tag]
   if (use) return `${where}: write ${use} instead`
   return `${where}: workpad has no block for it. A \`<\` meant as text is written \`\\<\`; else say it in words`
@@ -494,6 +494,8 @@ export interface FormOption {
   recommended: boolean
   /** an answer not on the list: it sends what the reader types */
   other: boolean
+  /** written as a list item (`- ( ) label`, `- [ ] label`), not a directive; its line in the form's source (from 1) */
+  line: number | null
 }
 
 /** What a form asks, as written: the question, its options and its buttons. */
@@ -540,6 +542,7 @@ function describeForm(node: MdNode): FormDetail {
           kind: n.name,
           recommended: 'recommended' in a,
           other: 'other' in a,
+          line: n.data?.listChoice ? (n.position?.start?.line ?? null) : null,
         })
       if (n.name === 'button') buttons.push(text || 'Send')
     }
@@ -1064,7 +1067,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   let unnamed = chat?.first ?? 1
   const inChat = chat ? { name: chat.name, next: () => unnamed++ } : null
   const base = {
-    page,
+    pad: page,
     file,
     dir: path.dirname(file),
     parseAttrs,
@@ -1244,7 +1247,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
         /* as written */
       }
       if (id && !id.startsWith('message:') && !ids.includes(id))
-        problem(`a link to \`${url}\`, which this page doesn't have${nearest(id, ids)}`)
+        problem(`a link to \`${url}\`, which this pad doesn't have${nearest(id, ids)}`)
     }
   }
   // blocks of one plugin can share a stylesheet (the form and its fields): linked once

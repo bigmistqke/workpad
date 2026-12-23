@@ -86,7 +86,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     return m.color ? m : null
   })
   assert.equal(mark.frame, 'solid', 'framed all round: a window')
-  assert.equal(mark.word, '"● unanswered"')
+  assert.equal(mark.word, '"● open"')
   assert.equal(mark.color, true, 'in the accent')
   assert.ok(mark.after, 'after the title')
 
@@ -95,10 +95,10 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
   await becomes(async () => (await dot())[0], false)
 
-  const wait = proj.spawn('listen', '--wait', '--page', 'q')
+  const wait = proj.spawn('listen', '--wait', '--pad', 'q')
   await until(
     'the wait listens',
-    async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+    async () => (await (await fetch(proj.url('api/wp/listeners?pad=q'))).json()).length === 1 || null,
     START,
   )
   await becomes(
@@ -108,7 +108,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   )
   await until('the dot says an agent listens', async () => {
     const [agent, title] = await dot()
-    return (agent && title === 'Live · one listens on this page') || null
+    return (agent && title === 'Live · one listens on this pad') || null
   })
   // a click on the dot lists who listens
   await page.click('.wp-live')
@@ -144,7 +144,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   assert.ok(!s.title.startsWith('(!'), 'the badge is gone')
 
   // a live update: the marks stay, the new block is marked new
-  const file = `${proj.dir}/.workpad/pages/q.md`
+  const file = `${proj.dir}/.workpad/pads/q.md`
   fs.writeFileSync(
     file,
     fs.readFileSync(file, 'utf8').replace('Intro paragraph.', 'Intro paragraph.\n\nA new paragraph.'),
@@ -182,7 +182,7 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -199,7 +199,7 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
     true,
   )
   // the page asks only the one question
-  assert.match(proj.cli('status', '--page', 'q'), /nobody listens for pick\n/)
+  assert.match(proj.cli('status', '--pad', 'q'), /nobody listens for pick\n/)
   assert.deepEqual(errors, [], 'no console errors')
 })
 
@@ -221,7 +221,7 @@ test(
     )
     await becomes(() => page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
-    const wait = proj.spawn('listen', '--wait', '--page', 'q')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
     await page.keyboard.press('Enter')
     const got = JSON.parse(await until('the wait got the message', () => wait.output(), START))
@@ -230,7 +230,7 @@ test(
 
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -247,7 +247,7 @@ test(
     // a message is markdown
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'q',
       '--type',
       'chat:message',
@@ -264,7 +264,7 @@ test(
       () => proj.events().some(e => e.type === 'workpad:flag' && e.data.ids.includes(noted.id)) || null,
     )
     // a chat block asks nothing: the page has no open question
-    assert.match(proj.cli('status', '--page', 'q'), /nothing open/)
+    assert.match(proj.cli('status', '--pad', 'q'), /nothing open/)
     assert.deepEqual(errors, [], 'no console errors')
   },
 )
@@ -280,7 +280,7 @@ test('a message taller than the window is read once it fills the window', { time
   await page.waitForSelector('[data-chat=notes] .wp-chat textarea')
   const code = Array.from({ length: 40 }, (_, i) => `const line${i} = ${i}`).join('\n')
   const text = ['A long answer.', ...Array.from({ length: 3 }, () => '```ts\n' + code + '\n```')].join('\n\n')
-  proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'notes', text }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'notes', text }))
   const message = page.locator('[data-chat=notes] [data-wp-message]')
   await message.waitFor()
   await page.waitForSelector('[data-chat=notes] [data-wp-message] pre')
@@ -327,7 +327,7 @@ test(
     await becomes(() => page.textContent('.wp-elsewhere-toggle'), '2')
     await becomes(
       () => page.getAttribute('.wp-elsewhere-toggle', 'aria-label'),
-      'Awaiting you: 2 questions and messages on another page',
+      'Awaiting you: 2 questions and messages on another pad',
     )
     await becomes(() => page.locator('.wp-elsewhere-list').isHidden(), true, 'closed until clicked')
     await page.click('.wp-elsewhere-toggle')
@@ -403,24 +403,24 @@ test(
     await page.click('form[name=ask] button')
     await until(
       'says nobody follows',
-      async () => (await line()) === 'not received: no one follows this page — it waits until an agent listens' || null,
+      async () => (await line()) === 'not received: no one follows this pad — it waits until an agent listens' || null,
     )
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
-    const first = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
+    const first = proj.spawn('listen', '--wait', '--pad', 'q', '--type', 'ask')
     const old = JSON.parse(await until('the first wait got the old answer', () => first.output(), START))
     assert.equal(old.data.why, 'nobody hears this')
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
-    const wait = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
     await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'heard')
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
-    await becomes(async () => await line() !== 'not received: no one follows this page — it waits until an agent listens', true)
+    await becomes(async () => await line() !== 'not received: no one follows this pad — it waits until an agent listens', true)
     assert.deepEqual(errors, [])
   },
 )
@@ -468,7 +468,7 @@ Nothing to answer.
   // the form in it says so too
   await becomes(
     () => page.$eval('form[name=ask] .wp-form-state', el => getComputedStyle(el, '::before').content),
-    '"● unanswered"',
+    '"● open"',
   )
   // answered: the dot is plain again
   await page.check('input[value=Yes]')

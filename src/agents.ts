@@ -10,9 +10,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
+import type { AgentAnswer, AgentItem, CommandContext, Hearing, PadStatus, WpEvent } from './define.ts'
 import { contextLine, repliedInChat, replyChat } from './chat-hooks.ts'
-import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle, waitingOpen } from './status.ts'
+import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, subscriptions, toHandle, waitingOpen } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running, span } from '../plugins/task/state.ts'
@@ -20,7 +20,7 @@ import { isStale, line, running, span } from '../plugins/task/state.ts'
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
 /** What is open on a page, in short phrases; the command that picks it up comes last, once. */
-const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
+const openOn = (p: PadStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
 /**
  * Who an agent session is on the boards: `WORKPAD_AGENT` when set (any harness can set it), else the
@@ -28,11 +28,11 @@ const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p
  */
 export const identity = (session: string | null): string | null => process.env.WORKPAD_AGENT || session
 
-/** The one listen for these pages, stopping at the first answer: a --page each. */
-const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** The one listen for these pages, stopping at the first answer: a --pad each. */
+const waitOn = (pages: PadStatus[]) => `workpad listen --wait ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
-/** A confirmed channel takes these pages on: a --page each, and it exits at once. */
-const takeOn = (pages: PageStatus[]) => `workpad listen --channel ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** A confirmed channel takes these pages on: a --pad each, and it exits at once. */
+const takeOn = (pages: PadStatus[]) => `workpad listen --channel ${pages.map(p => `--pad ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING =
@@ -72,7 +72,7 @@ export const talkedForms = (events: WpEvent[], page: string, open: string[], cou
   open.filter(name =>
     events.some(
       e =>
-        e.page === page &&
+        e.pad === page &&
         e.type === CHAT_MESSAGE &&
         !isQuiet(e) &&
         typeof e.data?.chat === 'string' &&
@@ -93,13 +93,13 @@ export const talkedMark = (names: string[], talked: string[]): string =>
  * entry naming it), all of it is its, and nothing is from before.
  */
 export function waitingFor(
-  p: PageStatus,
+  p: PadStatus,
   events: WpEvent[],
   heard: Pick<Hearing, 'fresh'>,
   agent: string,
   had: ReadonlySet<string> = receivedBy(events, agent),
-): { mine: PageStatus; before: AgentAnswer[] } {
-  const from = heard.fresh(agent, p.page)
+): { mine: PadStatus; before: AgentAnswer[] } {
+  const from = heard.fresh(agent, p.pad)
   const at = from ? events.findIndex(e => e.id === from) : -1
   if (at < 0) return { mine: p, before: [] }
   const later = new Set(events.slice(at + 1).map(e => e.id))
@@ -122,11 +122,11 @@ const age = (ms: number) => (ms >= 2 * 86_400_000 ? `${Math.round(ms / 86_400_00
  * oldest), the command that takes the page up (its channel then brings those too), and the latest
  * one's id for `workpad thread`. Empty when nothing waits.
  */
-export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<Hearing, 'fresh'>, agent: string, now = Date.now()): string {
+export function backlogText(pages: PadStatus[], events: WpEvent[], heard: Pick<Hearing, 'fresh'>, agent: string, now = Date.now()): string {
   const had = receivedBy(events, agent)
   const lines: string[] = []
   for (const p of pages) {
-    if (!heard.fresh(agent, p.page)) continue
+    if (!heard.fresh(agent, p.pad)) continue
     const { before } = waitingFor(p, events, heard, agent, had)
     const waiting = waitingOpen(p)
     if (!before.length && !waiting.length) continue
@@ -138,19 +138,19 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     const comments = before.filter(e => e.type !== CHAT_MESSAGE && repliedInChat(e.type))
     const answers = before.filter(e => !repliedInChat(e.type))
     const what = [
-      ...(waiting.length ? [`${counted(waiting.length, 'unanswered form')}`] : []),
+      ...(waiting.length ? [`${counted(waiting.length, 'open form')}`] : []),
       ...of(chats, 'chat message'),
       ...of(comments, 'comment'),
       ...of(answers, 'answer'),
     ]
     const latest = before.at(-1)
     lines.push(
-      `- ${p.page}${p.title && p.title !== p.page ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --page ${p.page}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
+      `- ${p.pad}${p.title && p.title !== p.pad ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --pad ${p.pad}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
     )
   }
   if (!lines.length) return ''
   return [
-    `Waiting on the board from before you confirmed: not brought to you, and not yours to see to unless you take a page up (its command; your channel then brings what waits there). It stays on its page and in \`workpad status\`; ages are the oldest's. \`workpad thread <id>\` reads one.`,
+    `Waiting from before you confirmed: not brought to you, and not yours to see to unless you take a pad up (its command; your channel then brings what waits there). It stays on its pad and in \`workpad status\`; ages are the oldest's. \`workpad thread <id>\` reads one.`,
     ...lines,
   ].join('\n')
 }
@@ -162,34 +162,45 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
 export async function stopReminder(
   ctx: CommandContext,
   session: string | null,
-  /**
-   * answers the session's channel sent that haven't reached it yet: Claude Code holds a channel's
-   * message while a turn runs, and gives it to the agent once the turn ends, which starts a turn of
-   * its own. Holding this one up for them would send it on about an answer it is about to get.
-   */
-  inFlight: Set<string> = new Set(),
-  /** what the plugin can tell of the session's channel (ChannelState) */
-  channel?: ChannelState,
+  {
+    inFlight = () => new Set(),
+    channel,
+  }: {
+    /**
+     * answers the session's channel sent that haven't reached it yet, out of the log: Claude Code
+     * holds a channel's message while a turn runs, and gives it to the agent once the turn ends,
+     * which starts a turn of its own. Holding this one up for them would send it on about an answer
+     * it is about to get.
+     */
+    inFlight?: (log: WpEvent[]) => Set<string>
+    /** what the plugin can tell of the session's channel (ChannelState), asked only when a reminder needs it */
+    channel?: () => Promise<ChannelState>
+  } = {},
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
   const log = read(ctx.eventsFile).events
   // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded. They
   // only mark a reminder that is said anyway: a chat that talked is no reason to go on by itself
   const since = turnStart(ctx.project.wp, session)
-  const talkedOn = (p: PageStatus) =>
-    since === null ? [] : talkedForms(log, p.page, waitingOpen(p), e => Date.parse(e.ts) > since)
+  const talkedOn = (p: PadStatus) =>
+    since === null ? [] : talkedForms(log, p.pad, waitingOpen(p), e => Date.parse(e.ts) > since)
   // on a page it hears only through '*', what it was handed or came after it came to hear it:
   // not what earlier sessions left waiting there (waitingFor)
   const heard = await ctx.hearing()
+  // a session with no role and no subscription hears no page: no need to ask the server for one
+  // (this runs after every turn, often under load)
+  const hearsAny =
+    heard.entries(session) !== null || subscriptions(log).some(s => s.by === session && !s.data?.unfollowed)
   const had = receivedBy(log, session)
-  const mine = (await ctx.status())
+  const arriving = inFlight(log)
+  const mine = (hearsAny ? await ctx.status() : [])
     .filter(p => p.subscribers.includes(session))
     .map(p => waitingFor(p, log, heard, session, had).mine)
     // what is on its way to the session is no reason to hold the turn up (see `inFlight`): an answer
     // it was handed, or a chat whose last message from the reader is
     .map(p =>
-      inFlight.size
-        ? { ...p, forAgent: p.forAgent.filter(i => !(inFlight.has(i.id) && (i.kind === 'reply' || i.state === 'unhandled'))) }
+      arriving.size
+        ? { ...p, forAgent: p.forAgent.filter(i => !(arriving.has(i.id) && (i.kind === 'reply' || i.state === 'unhandled'))) }
         : p,
     )
   const loose = mine.filter(p => p.unheard.length || p.forAgent.length)
@@ -198,27 +209,29 @@ export async function stopReminder(
   const stale = running(log).filter(p => p.by === session && isStale(p, now))
   if (!loose.length && !stale.length) return null
   // what is left, without the command line: the reason says what to do
-  const said = (p: PageStatus) => {
+  const said = (p: PadStatus) => {
     const lines = openOn(p, { waiting: false }).filter(l => !l.startsWith('→'))
     const these = talkedOn(p)
     if (these.length) lines.push(`still open: ${talkedMark(these, these)}`)
     return lines.join('; ')
   }
   const shown = `workpad: ${[
-    ...loose.map(p => `${p.page}: ${said(p)}`),
+    ...loose.map(p => `${p.pad}: ${said(p)}`),
     ...stale.map(p => `${p.page}: ${line(p, now)}`),
   ].join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
-  const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'unreceived').length)
+  const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'not-received').length)
+  // the channel only says how to wait, so it is asked only when there is something to wait for
+  const state = toWait.length && channel ? await channel() : undefined
   const reason = loose
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
         todo.push(waitAdvice(
-            channel,
-            `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`,
-            `its channel doesn't bring this page's answers yet: run \`workpad listen --channel --page ${relFile(p.file)}\` (it exits at once)`,
+            state,
+            `run \`workpad listen --wait --pad ${relFile(p.file)}\` in the background`,
+            `its channel doesn't bring this pad's answers yet: run \`workpad listen --channel --pad ${relFile(p.file)}\` (it exits at once)`,
           ))
       const { answers, comments } = toHandle(p)
       if (answers.length)
@@ -229,21 +242,21 @@ export async function stopReminder(
         todo.push(`reply in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
       const chats = chatsToReply(p)
       if (chats.length) todo.push(`reply in the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
-      return `On your workpad page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
+      return `On your pad ${p.pad}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
     })
     .concat(
       toWait.length > 1
         ? [`Before ending your turn, ${waitAdvice(
-            channel,
-            `run one listen for these pages in the background: \`${waitOn(toWait)}\``,
-            `its channel doesn't bring these pages' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
+            state,
+            `run one listen for these pads in the background: \`${waitOn(toWait)}\``,
+            `its channel doesn't bring these pads' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
           )}.`]
         : [],
     )
     .concat(
       stale.map(
         p =>
-          `Your task list ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} "<line>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
+          `Your task list ${p.id} on pad ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} "<line>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
       ),
     )
     .join('\n')
@@ -308,19 +321,19 @@ const NPX = ['npx', '@bigmistqke/workpad']
 
 /** The pong a channel pushes into its session for `workpad agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `workpad: pong. Answers on your workpad pages will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <page>\` makes a page yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
+  `workpad: pong. Answers on your workpad pads will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --pad <pad>\` makes a pad yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] | (() => readonly WpEvent[])) =>
-  `${e.page}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
+  `${e.pad}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
 
 /**
  * An answer a channel brings from an ssh remote's page (its page named as here, `mini:rg/develop/
  * workpad-dev`, src/remote-relay.ts): as answerLine, with the commands that reach it, each with
- * `--page`, since the event is in that remote's log, not this project's.
+ * `--pad`, since the event is in that remote's log, not this project's.
  */
 export const remoteLine = (e: WpEvent) =>
-  `${e.page}: ${describe(e)} (id ${e.id}; on a remote's page: \`workpad thread ${e.id} --page ${e.page}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --page ${e.page} …\`, or \`workpad handled ${e.id} --page ${e.page}\`)`
+  `${e.pad}: ${describe(e)} (id ${e.id}; on a remote's pad: \`workpad thread ${e.id} --pad ${e.pad}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'}; reply with \`workpad append --pad ${e.pad} …\`, or \`workpad handled ${e.id} --pad ${e.pad}\`)`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
@@ -332,7 +345,7 @@ export const unfollowedLine = (
   from: { project: string; url: string } | null,
   log?: readonly WpEvent[] | (() => readonly WpEvent[]),
 ) =>
-  `${answerLine(e, again, log)}, on a page no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
+  `${answerLine(e, again, log)}, on a pad no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
 
 /**
  * The log of `file` as answerLine reads it for a chat message's context: read when asked, and again
@@ -359,4 +372,4 @@ export function logReader(file: string): () => readonly WpEvent[] {
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
-  'Act on each as on an answer from `workpad listen`, then handle it. A chat message or a comment: answer it in its chat or thread, whole (`workpad append`): the answer goes in the reply, not on the page; change the page only for what the talk settled, and end the reply with a link to the section you changed. A form\'s answer: a reply in its chat when you have something to say, else `workpad handled <id>`. Nothing more is needed.'
+  'Act on each as on an answer from `workpad listen`, then handle it. A chat message or a comment: answer it in its chat or thread, whole (`workpad append`): the answer goes in the reply, not on the pad; change the pad only for what the talk settled, and end the reply with a link to the section you changed. A form\'s answer: a reply in its chat when you have something to say, else `workpad handled <id>`. Nothing more is needed.'

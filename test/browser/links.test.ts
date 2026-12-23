@@ -32,7 +32,7 @@ test(
     const proj = await project({
       pages: {
         decisions: DECISIONS,
-        plan: `# Plan\n\nSee [the docker question](decisions.md#form:docker-mr), [why](decisions#details:why-not-podman) and [the page's chat](decisions.md#chat:page).\n`,
+        plan: `# Plan\n\nSee [the docker question](decisions.md#form:docker-mr), [why](decisions#details:why-not-podman) and [the page's chat](decisions.md#chat:pad).\n`,
         broken: `# Broken\n\nSee [the docker question](decisions.md#form:whiteboard-docker-mr), [gone](nowhere.md#form:x), [out](https://example.com/a#b) and [here](#broken).\n`,
       },
     })
@@ -48,7 +48,7 @@ test(
       wrong.stdout,
       /a link to `decisions#form:whiteboard-docker-mr`, which decisions doesn't have; nearest: #form:docker-mr/,
     )
-    assert.match(wrong.stdout, /a link to `nowhere#form:x`: there is no page nowhere/)
+    assert.match(wrong.stdout, /a link to `nowhere#form:x`: there is no pad nowhere/)
     assert.doesNotMatch(wrong.stdout, /example\.com/, 'a link to another site is not checked')
 
     // every page at once: only the broken one is listed
@@ -66,7 +66,7 @@ test(
     const proj = await project({ pages: { decisions: DECISIONS } })
     t.after(() => proj.close())
 
-    const file = path.join(proj.dir, '.workpad', 'pages', 'decisions.md')
+    const file = path.join(proj.dir, '.workpad', 'pads', 'decisions.md')
     const rendered = proj
       .cli('anchors', 'decisions')
       .trim()
@@ -93,7 +93,7 @@ test(
     const before = fs.readFileSync(file, 'utf8')
     const missing = proj.run(['settle', 'decisions', 'nope', '--replace-with', '-'], { input: 'x' })
     assert.equal(missing.status, 1)
-    assert.match(missing.stderr, /no block #form:nope on the page/)
+    assert.match(missing.stderr, /no block #form:nope on the pad/)
     assert.equal(fs.readFileSync(file, 'utf8'), before)
   },
 )
@@ -122,7 +122,7 @@ test('anchors: a selector lists only the blocks that fit; --json is one object p
       '#chat:notes',
       '#form:docker-later',
       '#chat:docker-later',
-      '#chat:page',
+      '#chat:pad',
     ],
   )
   assert.deepEqual(all[2], { anchor: '#form:docker-mr', type: 'form', name: 'docker-mr', label: 'docker-mr', attrs: { name: 'docker-mr' } })

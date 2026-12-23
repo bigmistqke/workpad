@@ -19,8 +19,9 @@ import { versionsOf } from '../set.ts'
 import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
 import { chip, countText, parts } from '../parts.ts'
+import { SHARED_FROM, together } from '../../plugins/task/state.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
-import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, FirstAnchors, IndexPad, Plugin, RemoteState, RenderContext, Rendered, StoredPad, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import { serveSandboxed } from './sandbox.ts'
@@ -32,6 +33,8 @@ import {
   entriesOf,
   serversOf,
   labelHue,
+  NO_LABEL,
+  NO_LABEL_SAID,
   spreadHues,
   total,
   withoutPages,
@@ -43,8 +46,8 @@ import {
 } from './board.ts'
 import { conversations } from './conversations.ts'
 
-type PagesPage = Extract<StoredPage, { kind: 'pages' }>
-type FolderPage = Extract<StoredPage, { kind: 'folder' }>
+type PagesPage = Extract<StoredPad, { kind: 'pads' }>
+type FolderPage = Extract<StoredPad, { kind: 'folder' }>
 interface Content {
   html: string | Html
   title?: string | null
@@ -72,7 +75,7 @@ const THEME_SCRIPT = raw(
  * place while a section in it shows, and its summary names their headings (src/client/page/gone.ts).
  */
 const GONE = html`<details class="wp-frame-gone" data-wp-frame="gone" hidden>
-  <summary>No longer on this page<span class="wp-frame-gone-counts"></span></summary>
+  <summary>No longer on this pad<span class="wp-frame-gone-counts"></span></summary>
 </details>`
 
 const CODE_LANG: Record<string, string> = {
@@ -95,7 +98,7 @@ const CODE_LANG: Record<string, string> = {
   yaml: 'yaml',
 }
 
-/** Frontmatter is the core's; the page starts after it (a page's own is cut off by the site: PageSource.body). */
+/** Frontmatter is the core's; the page starts after it (a page's own is cut off by the site: PadSource.body). */
 const body = (source: string) => source.replace(FRONTMATTER, '')
 
 /** A page's title as text: its first heading's (headingTitle: no badges, directives their labels), else its name. */
@@ -125,7 +128,7 @@ function headingText(source: string): string | null {
   return (heading && headingTitle(heading).text) || null
 }
 
-function crumbs(id: string, name: string, base: string, entry?: RenderContext['entry']) {
+function crumbs(id: string, name: string, base: string, entry?: RenderContext['server']) {
   const parts = id ? id.split('/') : []
   // under a shared server, the overview of every project comes first, by its own name
   const above = entry ? html`<a href="/">workpad</a> / ` : ''
@@ -140,7 +143,7 @@ const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 const toAnchor = (url: string, anchor: string | null | undefined, view?: Record<string, string>) =>
   anchor ? destinationUrl(url, { view: view ?? {}, anchor }) : url
 
-function pageList(pages: PagesPage['pages'], base: string) {
+function pageList(pages: PagesPage['pads'], base: string) {
   return html`<ul class="wp-index">
     ${pages.map(
       p =>
@@ -468,14 +471,14 @@ type BoardProject = NonNullable<PagesPage['projects']>[number] & { entryHue?: nu
  * What waits on a page, as solid pills stacked at the top right of its row: one for its open
  * questions, one for the agent's messages not read and one for the answers no agent received (they
  * wait for an agent, not the reader), each with its icon and count, each a link to the first of its kind on the page
- * (its anchor: IndexPage.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
+ * (its anchor: IndexPad.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
  * its rows', so quiet: no news of their own (fresh.ts).
  */
 function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
   const pill = (kind: 'question' | 'unread' | 'unreceived', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${toAnchor(url, first?.[kind], kind === 'unread' ? first?.views?.unread : undefined)}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${toAnchor(url, first?.[kind === 'unreceived' ? 'notReceived' : kind], kind === 'unread' ? first?.views?.unread : undefined)}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet
@@ -500,7 +503,7 @@ function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
  * A link to the page with the task list's window docked there (`?dock=task:<id>`, plugins/dock and
  * plugins/task), as the pills link to what waits.
  */
-function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
+function taskLine(p: NonNullable<IndexPad['tasks']>[number], url: string) {
   const count =
     p.n != null && p.total != null ? countText(p.n, p.total) : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
@@ -550,23 +553,49 @@ function card(c: Card<BoardProject>, withProject: boolean) {
   </li>`
 }
 
-/** how many of a card's running task lists show before the rest fold under "+N more…" */
-const TASKS_SHOWN = 2
-
 /**
- * A card's running task lists, the latest to move first: the first TASKS_SHOWN shown, so folded the
- * card still says the latest updates, and the rest in a fold under "+N more…" ("Show less" when open). The fold is keyed by
- * its page (data-wp-fold), so a live update keeps it open or closed as the reader left it.
+ * A card's running task lists: one or two a line each (taskLine), the latest to move first. From
+ * SHARED_FROM on they are said together, as the page's corner card says them (plugins/task/client.ts,
+ * state.ts together): a fold whose summary is a bar of all their steps across the row, a segment per task list (taskSegment), how many
+ * (`6 task lists`) with the steps done of all, and the one that moved last with when; unfolded, a
+ * line each (taskRow). The fold is keyed by its page (data-wp-fold), so a live update keeps it open
+ * or closed as the reader left it.
  */
 function taskLines(c: Card<BoardProject>) {
   const tasks = [...(c.page.tasks ?? [])].sort((a, b) => b.ts.localeCompare(a.ts))
-  const shown = tasks.slice(0, TASKS_SHOWN).map(p => taskLine(p, c.page.url))
-  const rest = tasks.slice(TASKS_SHOWN)
-  if (!rest.length) return shown
-  return html`${shown}<details class="wp-board-tasks-more" data-wp-fold="${`tasks:${c.project.base}:${c.page.page}`}">
-      <summary><span class="wp-board-more-closed">+${String(rest.length)} more…</span><span class="wp-board-more-open">Show less</span></summary>
-      ${rest.map(p => taskLine(p, c.page.url))}
+  if (tasks.length < SHARED_FROM) return tasks.map(p => taskLine(p, c.page.url))
+  const { text, done, total, newest } = together(tasks)
+  const stale = tasks.every(p => p.stale)
+  return html`<details class="wp-board-tasks" data-wp-fold="${`tasks:${c.project.base}:${c.page.pad}`}"${stale ? html` data-stale` : ''}>
+      <summary class="wp-board-tasks-summary" aria-expanded="false" title="${`${text}: running`}"
+        ><span class="wp-board-tasks-bar">${tasks.map(taskSegment)}</span
+        ><span class="wp-board-task-head"><span class="wp-board-task-title">${text}</span>${total ? chip(countText(done, total)) : ''}</span
+        ><span class="wp-board-task-line"><span class="wp-board-task-text">newest: ${newest.title || newest.id}</span><span class="wp-board-task-when">${time(Date.parse(newest.ts))}</span></span
+      ></summary>
+      <span class="wp-board-tasks-rows">${tasks.map(p => taskRow(p, c.page.url))}</span>
     </details>`
+}
+
+/**
+ * A task list's part of its card's summary bar (taskLines): as wide as its steps are many among all
+ * of theirs (one step's room without a count), filled as far as it is, dimmed when stale.
+ */
+function taskSegment(p: NonNullable<IndexPad['tasks']>[number]) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<span class="wp-board-tasks-segment" style="flex-grow:${String(p.total || 1)}"${p.stale ? html` data-stale` : ''}><span style="width:${width}"></span></span>`
+}
+
+/**
+ * A running task list unfolded from its card's summary (taskLines): one line, its bar, its title and
+ * its count, as a row of the corner card's list; a link to it docked on its page, as taskLine is.
+ */
+function taskRow(p: NonNullable<IndexPad['tasks']>[number], url: string) {
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : '0%'
+  return html`<a class="wp-board-task-row" href="${url}?dock=task:${encodeURIComponent(p.id)}"${p.stale ? html` data-stale` : ''} title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
+    ><span class="wp-board-task-bar"><span style="width:${width}"></span></span
+    ><span class="wp-board-task-title">${p.title || p.id}</span
+    >${p.n != null && p.total != null ? chip(countText(p.n, p.total)) : ''}</a
+  >`
 }
 
 /**
@@ -574,16 +603,16 @@ function taskLines(c: Card<BoardProject>) {
  * overview's `in:` tells it from a local path by that, and its name's `mini:` is in its entry's hue
  * among the board's (spreadHues: two entries never alike; projectName).
  */
-const remoteOf = (p: { url?: string; entry: string; entryHue?: number }) =>
-  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+const remoteOf = (p: { url?: string; server: string; entryHue?: number }) =>
+  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.server))}"` : ''
 
 /**
  * A project's name on a card: another machine's (`mini: develop`, remote-board.ts) with its `mini:`
  * in its entry's colour, from the row's --wp-entry-hue (remoteOf), and its path beside it in a
  * column of its own (base.css), so a long path folds under itself; a local one as it is.
  */
-function projectName(p: { url?: string; entry: string; label: string }) {
-  const host = `${p.entry}:`
+function projectName(p: { url?: string; server: string; label: string }) {
+  const host = `${p.server}:`
   return p.url != null && p.label.startsWith(host)
     ? html`<span class="wp-board-host">${host}</span><span class="wp-board-path">${p.label.slice(host.length).trimStart()}</span>`
     : p.label
@@ -611,7 +640,7 @@ function marks(c: Card<BoardProject>) {
 const removable = (c: Card<BoardProject>) => {
   if (c.project.url != null) return ''
   const { open, unread, unreceived } = c.waiting
-  return html` data-wp-remove="${c.page.page}" data-wp-title="${c.page.title}" data-wp-waiting="${`${open} ${unread} ${unreceived}`}"`
+  return html` data-wp-remove="${c.page.pad}" data-wp-title="${c.page.title}" data-wp-waiting="${`${open} ${unread} ${unreceived}`}"`
 }
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {
@@ -634,14 +663,14 @@ function columnBar(title: Html | string, state: string | null, opts: { note?: st
   </header>`
 }
 
-const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
+const pagesCount = (n: number) => (n === 1 ? '1 pad' : `${n} pads`)
 
 /** The projects without pages, folded into one column at the end: a window, its bar the fold's summary. */
 function emptyColumn(projects: BoardProject[]) {
   if (!projects.length) return ''
   return html`<details class="wp-board-column wp-board-empty wp-window">
     <summary class="wp-board-head wp-window-bar">
-      <span class="wp-window-name"><h2 class="wp-window-title">Without pages</h2></span>
+      <span class="wp-window-name"><h2 class="wp-window-title">Without pads</h2></span>
       <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
     </summary>
     <ul class="wp-board-cards">
@@ -684,6 +713,8 @@ interface FilterRow {
   count: string
   state?: string
   end?: Html
+  /** what names the row instead of a chip: the labels' row for pads without one */
+  plain?: string
 }
 
 /**
@@ -703,21 +734,23 @@ function filterMenu(kind: 'labels' | 'servers', name: string, aria: string, rows
       ${rows.map(
         r =>
           html`<label class="wp-filter-row"${r.state ? html` data-state="${r.state}"` : ''}
-            ><input type="checkbox" value="${r.value}" checked /><span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span
+            ><input type="checkbox" value="${r.value}" checked />${r.plain != null ? html`<span class="wp-filter-plain">${r.plain}</span>` : html`<span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span>`}
             ><span class="wp-filter-count">${r.count}</span
-            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.value}">only</button
+            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.plain ?? r.value}">only</button
             >${r.end ?? ''}</label
           >`,
       )}
     </div>`
 }
 
-/** Labels ▾: a row a label in use, its count of pages; no state at the row's end. */
+/** Labels ▾: a row a label in use, its count of pages, then No label for the pads without one; no state at a row's end. */
 function labelsMenu(columns: LabelColumn[]) {
-  const rows = columns.flatMap(c =>
+  const rows: FilterRow[] = columns.flatMap(c =>
     c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
   )
-  return filterMenu('labels', 'Labels', 'Show only the pages with the labels picked', rows)
+  const without = columns.find(c => c.label == null)
+  rows.push({ value: NO_LABEL, hue: 0, count: pagesCount(without?.cards.length ?? 0), plain: NO_LABEL_SAID })
+  return filterMenu('labels', 'Labels', 'Show only the pads with the labels picked', rows)
 }
 
 /**
@@ -727,7 +760,7 @@ function labelsMenu(columns: LabelColumn[]) {
  */
 function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
   const count = (s: BoardServer) =>
-    s.remote?.state === 'down' && s.pages === 0 ? (s.remote.local ? 'not running' : 'can’t reach') : s.pages === 1 ? '1 page' : `${s.pages} pages`
+    s.remote?.state === 'down' && s.pages === 0 ? (s.remote.local ? 'not running' : 'can’t reach') : s.pages === 1 ? '1 pad' : `${s.pages} pads`
   const rows = servers.map(s => ({
     value: s.name,
     hue: hues.get(s.name) ?? labelHue(s.name),
@@ -737,7 +770,7 @@ function serversMenu(servers: BoardServer[], hues: Map<string, number>) {
       ? html`<span class="wp-board-remote-dot" title="${s.remote.error ? `${s.name}: ${s.remote.error}` : `${s.name}: ${REMOTE_SAID[s.remote.state]}`}"></span>`
       : html`<span class="wp-filter-nodot"></span>`,
   }))
-  return filterMenu('servers', 'Servers', 'Show only the pages of the servers picked', rows)
+  return filterMenu('servers', 'Servers', 'Show only the pads of the servers picked', rows)
 }
 
 function board(
@@ -750,7 +783,7 @@ function board(
   // each entry a hue of its own, in the config's order (spreadHues): the menu's chips, a remote card's edge
   const hues = spreadHues(entriesOf(given, remotes).map(e => e.name))
   const servers = serversOf(given, remotes)
-  const projects = given.map(p => ({ ...p, entryHue: hues.get(p.entry) }))
+  const projects = given.map(p => ({ ...p, entryHue: hues.get(p.server) }))
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -769,7 +802,7 @@ function board(
     const p = col.project
     // the bar only names the project (another machine's `mini:` in its entry's colour, as on a
     // card): what waits shows on its cards, and how many there are in the column itself
-    const hue = p.url != null ? html` style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+    const hue = p.url != null ? html` style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.server))}"` : ''
     return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}"${hue}>
       ${columnBar(projectName(p), null, { note: p.dir.replace(os.homedir(), '~') })}
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
@@ -778,8 +811,8 @@ function board(
   // a label's column: the pages with it, a page with two labels in both; the pages without one last
   const labelColumn = (col: LabelColumn<BoardProject>) =>
     html`<section class="wp-board-column wp-window wp-board-label">
-      ${columnBar(col.label ?? 'Without a label', pagesCount(col.cards.length), {
-        note: col.label == null ? 'Pages with no labels in their frontmatter' : `Pages labelled ${col.label}`,
+      ${columnBar(col.label ?? NO_LABEL_SAID, pagesCount(col.cards.length), {
+        note: col.label == null ? 'Pads with no labels in their frontmatter' : `Pads labelled ${col.label}`,
       })}
       ${cards(col.cards, projects.length > 1)}
     </section>`
@@ -787,7 +820,7 @@ function board(
   // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
     html`<section class="wp-board-column wp-window wp-board-docs" data-wp-base="${p.base}">
-      ${columnBar(html`<a href="${p.url ?? `${p.base}/`}">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
+      ${columnBar(html`<a href="${p.url ?? `${p.base}/`}">${p.label}</a>`, 'no pads', { note: p.dir.replace(os.homedir(), '~') })}
       <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
@@ -804,7 +837,7 @@ function board(
         ${raw(SEARCH_ICON)}<span class="wp-board-tokens"></span><input
           type="search"
           class="wp-board-search"
-          placeholder="Search pages, projects, files"
+          placeholder="Search pads, projects, files"
           aria-label="Search the overview"
           aria-keyshortcuts="/"
           autocomplete="off"
@@ -822,9 +855,9 @@ function board(
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>
-      ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
-      ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
-      ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)}
+      ${stateColumn('waiting', 'Waiting for you', 'Pads with a question for you, a message you haven’t read or an answer no agent received')}
+      ${stateColumn('active', 'Active', `Pads changed in the last ${hours} hours or with work running, nothing waiting on them`)}
+      ${stateColumn('quiet', 'Quiet', `Pads not changed in the last ${hours} hours, nothing waiting on them`)}
       ${chats} ${documents} ${emptyColumn(empty)}
     </div>
     ${many &&
@@ -1052,21 +1085,21 @@ export function createRender(
     })
   }
 
-  async function content(page: StoredPage, ctx: RenderContext): Promise<Content> {
+  async function content(page: StoredPad, ctx: RenderContext): Promise<Content> {
     const { project } = ctx
     switch (page.kind) {
-      case 'page':
+      case 'pad':
         // the "Not found" page (no file) has no versions: the reader has seen nothing of the page it
         // stands for, and a flag on that page's name would take the name from `workpad new`
         return markdown(page.body, page.id, page.file, ctx, page.file !== '')
-      case 'pages': {
+      case 'pads': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
         const footer = html`<div class="wp-meta">${parts(
           [
             { value: html`<code>${project.dir}</code>`, shrinks: true },
             project.files && { value: html`<a href="${ctx.base ?? ''}/-/">files</a>` },
-            { value: html`<a href="${ctx.base ?? ''}/_/docs">how to write pages</a>` },
+            { value: html`<a href="${ctx.base ?? ''}/_/docs">how to write pads</a>` },
           ],
           { line: true },
         )}</div>`
@@ -1076,7 +1109,7 @@ export function createRender(
             p.chats.map(c => ({
               ...c,
               base: p.base,
-              remote: p.url != null ? p.entry : undefined,
+              remote: p.url != null ? p.server : undefined,
               project: page.projects!.length > 1 ? p.label : undefined,
             })),
           )
@@ -1105,9 +1138,9 @@ export function createRender(
             nav: remotes.length > 0 ? remoteStates(remotes) : undefined,
           }
         }
-        const list = page.pages.length
-          ? pageList(page.pages, ctx.base ?? '')
-          : html`<p class="wp-meta">No pages yet.</p>`
+        const list = page.pads.length
+          ? pageList(page.pads, ctx.base ?? '')
+          : html`<p class="wp-meta">No pads yet.</p>`
         const view = page.id
           ? html`<h1>${page.id}</h1>
               ${conversations(page.chats ?? [])}${list}
@@ -1170,7 +1203,7 @@ export function createRender(
     }
   }
 
-  return async function render(page: StoredPage, ctx: RenderContext): Promise<Rendered> {
+  return async function render(page: StoredPad, ctx: RenderContext): Promise<Rendered> {
     let out: Content
     try {
       out = await content(page, ctx)
@@ -1183,11 +1216,11 @@ export function createRender(
     )
     const styles = out.styles.map(s => ctx.asset(s))
     // the page's own stylesheet (`style: session.css`), beside the page: linked last, after the project's
-    const own = page.kind === 'page' ? page.frontmatter.style : undefined
+    const own = page.kind === 'pad' ? page.frontmatter.style : undefined
     let ownStyle: string | undefined
     if (own !== undefined) {
       const file = typeof own === 'string' && own.trim() ? path.resolve(path.dirname(page.file), own.trim()) : null
-      if (!file) (out.problems ??= []).push(`frontmatter: \`style\` takes the path of a stylesheet beside the page, not \`${String(own)}\``)
+      if (!file) (out.problems ??= []).push(`frontmatter: \`style\` takes the path of a stylesheet beside the pad, not \`${String(own)}\``)
       else if (!within(file, ctx.project.dir) || !file.endsWith('.css'))
         (out.problems ??= []).push(`frontmatter: \`style: ${own}\` is not a .css file in the project`)
       else if (!fs.existsSync(file)) (out.problems ??= []).push(`frontmatter: \`style: ${own}\`: no such file`)
@@ -1207,7 +1240,7 @@ export function createRender(
             ></button>
           </nav>`
         : html`<nav class="wp-nav" data-wp-frame="header">
-            <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}</span
+            <span>${crumbs(page.id, ctx.server?.label || ctx.project.name, ctx.base ?? '', ctx.server)}</span
             >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}${out.nav ?? ''}<span
               data-wp-slot="header"
             ></span
@@ -1263,15 +1296,15 @@ export function createDocs(blocks: () => ResolvedBlocks) {
       const lines = all.filter(t => t.menu!.group === group).map(t => `  ${t.name.padEnd(width)}${t.menu!.summary}`)
       return lines.length ? `${title}\n${lines.join('\n')}` : ''
     }).filter(Boolean)
-    return `# Pages
+    return `# Pads
 
-A page is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
+A pad is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a pad.
 
 \`\`\`\`text
 ${groups.join('\n\n')}
 \`\`\`\`
 
-Examples: a page per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a page: \`examples/.workpad/pages/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
+Examples: a pad per job an agent has (ask, compare, progress, review, explain, discuss, act), each written for real work, a line before each block on why that one. Read the one for your job before writing a pad: \`examples/.workpad/pads/<job>.md\` in workpad's repository, https://github.com/bigmistqke/workpad/tree/main/examples.
 `
   }
 }

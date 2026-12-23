@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { prune, pruneEvents, read as readEvents } from '@bigmistqke/workpad/log'
-import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
+import { definePlugin, step, type Plugin, type WpEvent } from '@bigmistqke/workpad'
 import { failure, json } from '../../src/routes.ts'
 import { anchorTaken, cssLength, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
@@ -21,6 +21,7 @@ import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } fr
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 import { chatsByName } from '../../src/chat-model.ts'
 import { chatContext } from '../../src/chat-hooks.ts'
+import { blockVersion } from '../../src/block-version.ts'
 
 const style = 'style.css'
 
@@ -166,7 +167,44 @@ const chat: Block = {
 }
 
 /** The chat at the bottom of every page (see `end`): for what is about none of its questions. */
-export const PAGE_CHAT = 'page'
+export const PAGE_CHAT = 'pad'
+
+/** That chat's block, named `name`, as `end` writes it. */
+const padChat = (name: string) => `::chat[Questions or remarks about this pad]{name=${name}}`
+
+/** An event of the pad's own chat, its name `pad` where it was `page`. */
+const ownChatIsPad = (e: WpEvent): WpEvent => (e.data.chat === 'page' ? { ...e, data: { ...e.data, chat: 'pad' } } : e)
+
+/**
+ * The reader's seen flags of the chat at the bottom of every pad, under its old name (as 0.30 wrote
+ * its title, and as it is now), which no pad's text holds for the step's `blocks` to carry.
+ */
+const endChatFlags = () => {
+  const now = blockVersion('chat:pad', padChat('pad'))
+  return new Map(
+    ['::chat[Questions or remarks about this page]{name=page}', padChat('page')].map(text => [blockVersion('chat:page', text), now]),
+  )
+}
+
+/** The plugin's migration steps (src/steps.ts). */
+export const migrations = [
+  step(1, "the pad's own chat is pad", {
+    // after the log says pad: the seen flags carried below are found by their pad
+    after: { workpad: 2 },
+    events: {
+      'chat:message': ownChatIsPad,
+      'chat:new': ownChatIsPad,
+      'workpad:flag': e => {
+        const map = endChatFlags()
+        const ids = e.data.ids
+        if (!Array.isArray(ids) || !ids.some(id => map.has(id))) return e
+        return { ...e, data: { ...e.data, ids: ids.map(id => map.get(id) ?? id) } }
+      },
+    },
+    blocks: { chat: b => (b.attrs.name === 'page' ? { ...b, attrs: { ...b.attrs, name: 'pad' } } : b) },
+    links: { '#chat:page': '#chat:pad' },
+  }),
+]
 
 /**
  * How tall the chat is (ChatProps.height): its own `height` when it says one, else nothing, which
@@ -191,12 +229,12 @@ function heightOf(c: DirectiveContext): string | null {
 const mayName = (body: string, name: string) =>
   new RegExp(`(?:\\bname|\\bid)\\s*=\\s*["']?${name}(?![\\w-])|#${name}(?![\\w-])`).test(body)
 
-/** `page: false`: no chat at the bottom of every page. */
+/** `pad: false`: no chat at the bottom of every pad. */
 export interface ChatOptions {
-  page?: boolean
+  pad?: boolean
 }
 
-export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}): Plugin {
+export default function chatPlugin({ pad: pageChat = true }: ChatOptions = {}): Plugin {
   return definePlugin({
     name: 'chat',
     // a chat at the bottom of every page, for questions that are about none of its forms: not on a
@@ -211,7 +249,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         !page.id.startsWith('-/') &&
         own !== false &&
         !(mayName(page.body, PAGE_CHAT) && read.chatNames(page.body).includes(PAGE_CHAT))
-      return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}\n\n` : ''}::${GONE_BLOCK}`
+      return `${withChat ? `${padChat(PAGE_CHAT)}\n\n` : ''}::${GONE_BLOCK}`
     },
     public: builtinPublic('chat'),
     // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/assets/chat/, and
@@ -227,14 +265,14 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
           'POST /prune': json(
             {
               description:
-                "remove one chat's messages on a page from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
+                "remove one chat's messages on a pad from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ pad, chat }` → `{ messages, answers }`",
               auth: false,
-              body: { page: 'string', chat: 'string' },
+              body: { pad: 'string', chat: 'string' },
             },
             ({ body, req }) => {
               const site = req.headers.get('sec-fetch-site')
-              if (site && site !== 'same-origin' && site !== 'none') throw failure('only the page itself removes a chat', 403)
-              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat), () => ctx.assetsDir)
+              if (site && site !== 'same-origin' && site !== 'none') throw failure('only the pad itself removes a chat', 403)
+              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.pad), String(body.chat), () => ctx.assetsDir)
             },
           ),
           'POST /upload': json(
@@ -270,7 +308,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       }
     },
     blocks: {
-      chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the page or under a form' } },
+      chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the pad or under a form' } },
       [THREAD_BLOCK]: thread,
       [GONE_BLOCK]: gone,
     },
@@ -286,32 +324,32 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       'chat:new': {
         requires: ['chat', 'source'],
         description:
-          "a chat's birth, once per chat on a page: `{ chat, source }`, `source` `document` for a chat the page's markdown draws (the server writes it when it first renders the page with it), else the name of the plugin that opened it (see below)",
+          "a chat's birth, once per chat on a pad: `{ chat, source }`, `source` `document` for a chat the pad's markdown draws (the server writes it when it first renders the pad with it), else the name of the plugin that opened it (see below)",
       },
     },
     commands: {
       prune: {
         description:
-          "remove chats' messages from the log, and the answers to the forms in them, the page kept: for a question taken off a page, so its talk doesn't stay behind. Name the chats, or `--gone` for every chat whose block is no longer on the page, the ones `workpad check` lists",
-        args: '<page|file> <chat> [<chat>…]',
+          "remove chats' messages from the log, and the answers to the forms in them, the pad kept: for a question taken off a pad, so its talk doesn't stay behind. Name the chats, or `--gone` for every chat whose block is no longer on the pad, the ones `workpad check` lists",
+        args: '<pad|file> <chat> [<chat>…]',
         options: {
-          gone: { type: 'boolean?', description: 'prune every chat whose block is gone from the page, instead of naming them' },
+          gone: { type: 'boolean?', description: 'prune every chat whose block is gone from the pad, instead of naming them' },
         },
         async run(ctx) {
           const [target, ...named] = ctx.positionals
           const gone = ctx.options.gone === true
           if (!target || (!named.length && !gone) || (named.length && gone))
             throw new Error(
-              'usage: workpad chat prune <page|file> <chat> [<chat>…]\n       workpad chat prune <page|file> --gone\n(name the chats or give --gone, not both)',
+              'usage: workpad chat prune <pad|file> <chat> [<chat>…]\n       workpad chat prune <pad|file> --gone\n(name the chats or give --gone, not both)',
             )
-          const page = ctx.page(target)
+          const page = ctx.pad(target)
           let chats = [...new Set(named)]
           if (gone) {
             // the render says which chats the page draws: the same a `workpad check` goes by (`check`, below)
-            const res = await fetch(`${await ctx.server()}/api/wp/render?page=${encodeURIComponent(page)}`)
-            if (!res.ok) throw new Error(`no such page: ${page}`)
+            const res = await fetch(`${await ctx.server()}/api/wp/render?pad=${encodeURIComponent(page)}`)
+            if (!res.ok) throw new Error(`no such pad: ${page}`)
             const { data = null } = (await res.json()) as { data?: unknown }
-            chats = [...chatsGone(readEvents(ctx.eventsFile).events.filter(e => e.page === page), chatsDrawn(data)).keys()]
+            chats = [...chatsGone(readEvents(ctx.eventsFile).events.filter(e => e.pad === page), chatsDrawn(data)).keys()]
             if (!chats.length) {
               console.log(`no chats gone on ${page}`)
               return
@@ -327,6 +365,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       },
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
+    migrations,
     archive: archiveChats,
     // messages gone for good (`workpad prune`, `destroy`): their pictures go with them (uploads.ts)
     removed: (events, ctx) => void removePictures(events, () => ctx.assetsDir),

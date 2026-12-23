@@ -6,7 +6,7 @@
  * the pages no one follows.
  */
 import crypto from 'node:crypto'
-import type { Follower, Listener, PagesSource, WpEvent } from '../define.ts'
+import type { Follower, Listener, PadsSource, WpEvent } from '../define.ts'
 import { appendEvent, namesOf, readEvents } from '../events.ts'
 import { createRegistry, follows } from '../listeners.ts'
 import { checkRole, hearing, rolesOf, ROLE, sameRole } from '../roles.ts'
@@ -18,7 +18,7 @@ export interface ListeningDeps {
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
   /** the project's pages, the served files the log names among them (site.ts) */
-  pages(events: WpEvent[]): PagesSource['pages']
+  pages(events: WpEvent[]): PadsSource['pads']
 }
 
 export function createListening({ project, config, tell }: ServerContext, deps: ListeningDeps) {
@@ -74,7 +74,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
       const now = rolesOf(readEvents(project.eventsFile)).get(agent)
       const role = given ?? (confirmed && !now ? null : undefined)
       if (role === undefined || sameRole(now, role, given === null ? {} : values)) return
-      appendEvent(project.eventsFile, { page: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
+      appendEvent(project.eventsFile, { pad: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
     }
     if (typeof body.code === 'string') {
       const id = pings.get(body.code)
@@ -136,7 +136,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
             u.held.delete(page)
           }
         for (const page of pages)
-          if (!u.held.has(page)) u.held.set(page, registry.add({ ...u.listener, page, unfollowed: true }))
+          if (!u.held.has(page)) u.held.set(page, registry.add({ ...u.listener, pad: page, unfollowed: true }))
         const now = JSON.stringify(pages)
         if (now !== u.told) {
           u.told = now
@@ -196,7 +196,7 @@ export function createListening({ project, config, tell }: ServerContext, deps: 
 
   // who follows what, as the log said when last looked at: a change is told as the listeners' is
   const followingOf = (log: WpEvent[]) =>
-    JSON.stringify([subscriptions(log).map(e => [e.by, e.page]), [...rolesOf(log)]])
+    JSON.stringify([subscriptions(log).map(e => [e.by, e.pad]), [...rolesOf(log)]])
   let following = followingOf(readEvents(project.eventsFile))
 
   /** Take the agents' names and who follows what from the log `log`: whether either changed since. */

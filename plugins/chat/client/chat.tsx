@@ -50,12 +50,17 @@ export function Chat(props: ChatProps) {
   // a band across the window it is in, its title a speech bubble: in a form, or a task list's (ChatProps.band)
   const banded = () => !bare && (!!props.form || !!props.band)
   const messages = useMessages(props, chat)
+  /** A message's author as the chat names them, for a quote's "↩ from <who>" (bubble.tsx fromLinks). */
+  const who = (id: string) => {
+    const m = messages().find(x => x.id === id)
+    return m && (m.name ?? m.from)
+  }
   // the box to write in
   let box!: HTMLTextAreaElement
   let win: HTMLElement | undefined
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
   let list!: HTMLElement
-  const { thumbs, restore, remove, attach, post, state, settle } = useComposer(props, chat, () => box.focus(), () => list)
+  const { thumbs, restore, remove, attach, recall, post, state, settle } = useComposer(props, chat, () => box.focus(), () => list)
   const { dragEnter, dragOver, dragLeave, drop } = useDrop(() => win, () => box.focus(), attach)
   const { grows, noGlimpse, docked } = useWindow(props, banded, () => win, () => list)
   useScroll({ win: () => win, list: () => list, home: () => home, grows, noGlimpse, docked })
@@ -118,7 +123,7 @@ export function Chat(props: ChatProps) {
                       )}
                     </Show>
                   </span>
-                  <Bubble text={m().text} event={m().event} />
+                  <Bubble text={m().text} event={m().event} who={who} />
                   <Show when={m().delivery}>
                     {d => (
                       <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
@@ -197,8 +202,10 @@ export function Chat(props: ChatProps) {
         <div class="wp-chat-input">
           <textarea
             ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
-            // Enter sends, Shift+Enter starts a new line; not while an input method is composing
+            // Enter sends, Shift+Enter starts a new line; not while an input method is composing.
+            // ↑ and ↓ on its first or last line go through what the reader sent
             onKeyDown={(e: KeyboardEvent) => {
+              if (recall(box, e)) return
               if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault()
                 post(box)

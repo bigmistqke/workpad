@@ -9,7 +9,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // a page's events, gone from the log, the page kept: all of them (it starts over), or one type,
   // or one event
   const target = positionals[0]
-  if (!target) throw new Error('usage: workpad prune <page|file> [--type <type>] [--id <event id>]')
+  if (!target) throw new Error('usage: workpad prune <pad|file> [--type <type>] [--id <event id>]')
   const proj = needProject()
   const id = pageNow(proj, target)
   const gone = pruneEvents(
@@ -21,7 +21,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const removed = gone.length
   const which = [opts.type && `of type ${opts.type}`, opts.id && `with id ${opts.id}`].filter(Boolean).join(', ')
   console.log(
-    `pruned ${removed} event${removed === 1 ? '' : 's'} of ${id}${which ? ` (${which})` : ''} from the log; the page stays`,
+    `pruned ${removed} event${removed === 1 ? '' : 's'} of ${id}${which ? ` (${which})` : ''} from the log; the pad stays`,
   )
   return
 }

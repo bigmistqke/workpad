@@ -19,7 +19,7 @@
  *
  * Without a role: an agent whose channel is confirmed hears every page (the one-agent-one-workpad
  * case); one whose channel isn't hears the pages it subscribed to (made, showed, checked, listened
- * on). Besides its role, an agent hears what it subscribed to by name (`listen --page`, `listen
+ * on). Besides its role, an agent hears what it subscribed to by name (`listen --pad`, `listen
  * --channel`); the pages it made, showed or checked only when its role hears `own`.
  *
  * Every page, from the moment it came to hear it: the board outlives sessions, and what earlier
@@ -28,7 +28,7 @@
  * after it was given the role, at its confirm for no role (Hearing.fresh): its channel pushes
  * nothing from before, and the turn-end check counts only what it was handed there. What was
  * waiting is said once instead, when it confirms (`workpad agent ping`), with how to take a page
- * up: `listen --page`, `listen --channel` (with or without a page), making, showing or checking it,
+ * up: `listen --pad`, `listen --channel` (with or without a page), making, showing or checking it,
  * or a role entry naming it (a folder, a page) make the page its own, and then what waits there
  * comes too. Nothing is lost: it stays on the page, in its counts and in `workpad status`.
  */
@@ -59,8 +59,8 @@ function entryProblem(entry: unknown): string | null {
   if (typeof entry !== 'string' || !entry) return 'an entry is a non-empty string'
   if (entry === '*' || entry === 'own') return null
   if (/\s/.test(entry)) return `${JSON.stringify(entry)} has a space`
-  if (entry.includes('*')) return `${JSON.stringify(entry)}: '*' stands alone (every page); a folder ends in / (jobs/)`
-  if (entry.startsWith('/')) return `${JSON.stringify(entry)}: a page id has no leading / (jobs/, not /jobs/)`
+  if (entry.includes('*')) return `${JSON.stringify(entry)}: '*' stands alone (every pad); a folder ends in / (jobs/)`
+  if (entry.startsWith('/')) return `${JSON.stringify(entry)}: a pad id has no leading / (jobs/, not /jobs/)`
   for (const [, name] of entry.matchAll(PLACEHOLDER))
     if (!NAME.test(name!)) return `${JSON.stringify(entry)}: a {name} is letters, digits, - and _`
   if (/[{}]/.test(entry.replace(PLACEHOLDER, ''))) return `${JSON.stringify(entry)}: a { without its }`
@@ -83,7 +83,7 @@ export function checkRoles(roles: unknown, where: string | null): Roles {
     const hears = (role as { hears?: unknown }).hears
     const entries = typeof hears === 'string' ? [hears] : hears
     if (!Array.isArray(entries) || !entries.length)
-      throw new Error(`${at}: hears is '*', a page id, a folder ending in /, 'own', or a list of them`)
+      throw new Error(`${at}: hears is '*', a pad id, a folder ending in /, 'own', or a list of them`)
     for (const entry of entries) {
       const problem = entryProblem(entry)
       if (problem) throw new Error(`${at}: ${problem}`)
@@ -177,7 +177,7 @@ export function rolesOf(events: WpEvent[]): Map<string, AgentRole> {
         values: (e.data?.values as Record<string, string>) ?? {},
         id: e.id,
       })
-    else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string' && e.data.page === undefined)
+    else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string' && e.data.pad === undefined)
       roles.delete(e.data.agent)
   }
   return roles
@@ -258,7 +258,7 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
     const ownCounts = own === null || own.includes('*') || own.includes('own')
     const why: { id: string; channel: boolean; fresh: boolean }[] = []
     for (const s of subs.get(agent) ?? [])
-      if (covers(s.page, page) && (ownCounts || !s.data?.own))
+      if (covers(s.pad, page) && (ownCounts || !s.data?.own))
         why.push({ id: s.id, channel: !!s.data?.channel, fresh: !!s.data?.fresh })
     const r = assigned.get(agent)
     const by = own?.filter(e => e !== 'own' && entryHears(e, page, () => false)) ?? []
@@ -292,4 +292,4 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
 
 /** What an agent's role hears, in words: `every page`, or its entries joined. */
 export const heardText = (entries: readonly string[]): string =>
-  entries.includes('*') ? 'every page, also those made later' : entries.join(', ')
+  entries.includes('*') ? 'every pad, also those made later' : entries.join(', ')

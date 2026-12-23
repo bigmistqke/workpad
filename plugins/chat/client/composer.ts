@@ -44,6 +44,8 @@ export function useComposer(
     focus()
   }
   const attach = (files: File[]) => composer.attach(files)
+  /** ↑ and ↓ through what the reader sent in the chat (createComposer): whether it took the key */
+  const recall = (box: HTMLTextAreaElement, e: KeyboardEvent) => composer.recall(box, e)
   /**
    * Send what is in the box, then `after` with the message's id (none when the box was empty).
    * Optimistic (createComposer): the message is in the chat at once, grey until the server has it,
@@ -69,5 +71,5 @@ export function useComposer(
   const state = () => (props.form ? wp.forms().find(f => f.name === props.form)?.state : undefined)
   const settle = (box: HTMLTextAreaElement) =>
     post(box, message => wp.append('form:settle', message ? { form: props.form, message } : { form: props.form }))
-  return { thumbs, restore, remove, attach, post, state, settle }
+  return { thumbs, restore, remove, attach, recall, post, state, settle }
 }

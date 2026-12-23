@@ -65,16 +65,16 @@ function board() {
 
 /** Session A made x, the reader wrote in its chat, A received it and left; the form is unanswered. */
 function sessionALeft(log: string) {
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
-  const message = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'pick', text: 'still there?' } })
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
+  const message = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pick', text: 'still there?' } })
   receive(log, message, 'A')
-  const comment = appendEvent(log, { page: 'x', type: 'comments:new', data: { text: 'typo', quote: 'Plan' } })
+  const comment = appendEvent(log, { pad: 'x', type: 'comments:new', data: { text: 'typo', quote: 'Plan' } })
   return { message, comment }
 }
 
 /** B confirms its channel without a role: every page, from now on. */
 const confirm = (log: string, agent = 'B') =>
-  appendEvent(log, { page: '', type: ROLE, data: { role: null, values: {} } }, 'cli', agent)
+  appendEvent(log, { pad: '', type: ROLE, data: { role: null, values: {} } }, 'cli', agent)
 
 /** What B's channel hands out on x now, as the claude channel asks for it. */
 async function pushed(log: string, agent = 'B'): Promise<WpEvent[]> {
@@ -106,12 +106,12 @@ test('the confirm says what waits from before, by page, with the command that ta
   const now = Date.now() + 3 * 3_600_000
   const text = backlogText(status(), readEvents(log), hearing(readEvents(log)), 'B', now)
   const lines = text.split('\n')
-  assert.match(lines[0]!, /^Waiting on the board from before you confirmed: not brought to you/)
+  assert.match(lines[0]!, /^Waiting from before you confirmed: not brought to you/)
   assert.match(lines[0]!, /`workpad thread <id>` reads one/)
   assert.equal(lines.length, 2, 'only x: y has nothing waiting')
   assert.equal(
     lines[1],
-    `- x "Plan X": 1 unanswered form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --page x\`; latest: \`workpad thread ${comment.id}\``,
+    `- x "Plan X": 1 open form, 1 chat message (3 h), 1 comment (3 h) → \`workpad listen --channel --pad x\`; latest: \`workpad thread ${comment.id}\``,
   )
   // nothing waiting: nothing said
   const empty = board()
@@ -125,22 +125,22 @@ test('an answer on that page after the confirm reaches the new session', async (
   const { log } = board()
   sessionALeft(log)
   confirm(log)
-  const answer = appendEvent(log, { page: 'x', type: 'pick', data: { choice: 'pears' } })
+  const answer = appendEvent(log, { pad: 'x', type: 'pick', data: { choice: 'pears' } })
   assert.deepEqual((await pushed(log)).map(e => e.id), [answer.id])
 })
 
-test('taking the page up hands out what waited there: listen --page, or the channel catching up without agents’ talk', async () => {
+test('taking the page up hands out what waited there: listen --pad, or the channel catching up without agents’ talk', async () => {
   const { log } = board()
   const { message, comment } = sessionALeft(log)
   // A said something in x's chat before it left, which no one received
-  const talk = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
+  const talk = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'done, see above' } }, 'cli', 'A')
   const role = confirm(log)
-  // `workpad listen --page x` hands out from the whole log, as any listen does
+  // `workpad listen --pad x` hands out from the whole log, as any listen does
   const listened: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => listened.push(e.id), { follow: false, mark: false, agent: 'B', forAgent: handedOut })
   assert.deepEqual(listened, [message.id, comment.id, talk.id])
-  // the page is B's now (listen --channel --page x): the channel catches up with the past, once
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
+  // the page is B's now (listen --channel --pad x): the channel catches up with the past, once
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   const heard = hearing(readEvents(log))
   assert.equal(heard.fresh('B', 'x'), null)
   const caught: string[] = []
@@ -166,7 +166,7 @@ test('taking the page up hands out what waited there: listen --page, or the chan
     interval: 20,
     signal: stop.signal,
   })
-  const later = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'back again' } }, 'cli', 'A')
+  const later = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'back again' } }, 'cli', 'A')
   for (let i = 0; i < 100 && !live.includes(later.id); i++) await new Promise(r => setTimeout(r, 20))
   stop.abort()
   await following
@@ -176,12 +176,12 @@ test('taking the page up hands out what waited there: listen --page, or the chan
 test('a catch-up ends where the page was taken up: an agent’s message written after, before the hand-out read the log, comes', async () => {
   const { log } = board()
   const { message, comment } = sessionALeft(log)
-  const before = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
+  const before = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'done, see above' } }, 'cli', 'A')
   confirm(log)
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   // B takes x up here; A answers before B's hand-out has read the log
   const takenAt = readEvents(log).at(-1)!.id
-  const after = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'and one more' } }, 'cli', 'A')
+  const after = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pad', text: 'and one more' } }, 'cli', 'A')
   const heard = hearing(readEvents(log))
   const caught: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => caught.push(e.id), {
@@ -205,28 +205,28 @@ test("the new session's turn-end check names only what it was handed, not what t
   assert.equal(await stopReminder(ctx, 'B'), null, 'nothing of x is B’s')
   // A's turn-end check still names it: x is A's page
   const forA = await stopReminder(ctx, 'A')
-  assert.match(forA!.reason, /On your workpad page x/)
+  assert.match(forA!.reason, /On your pad x/)
   // an answer after the confirm is B's to see to
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'pick', text: 'now?' } })
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'pick', text: 'now?' } })
   const forB = await stopReminder(ctx, 'B')
-  assert.match(forB!.reason, /On your workpad page x: 1 answer no agent received/)
+  assert.match(forB!.reason, /On your pad x: 1 answer no agent received/)
   assert.doesNotMatch(forB!.reason, /comment/, 'the old comment is not B’s')
 })
 
 test('a quiet message of the agent’s is no reply: the turn-end check still asks for one in its chat', async () => {
   const { log, ctx } = board()
-  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
-  const message = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'why?' } })
+  appendEvent(log, { pad: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
+  const message = appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'why?' } })
   receive(log, message, 'A')
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'Read src/a.ts', quiet: true } }, 'cli', 'A')
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'Read src/a.ts', quiet: true } }, 'cli', 'A')
   const left = await stopReminder(ctx, 'A')
   assert.match(left!.reason, /reply in the chat talk/)
-  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'because' } }, 'cli', 'A')
+  appendEvent(log, { pad: 'x', type: 'chat:message', data: { chat: 'talk', text: 'because' } }, 'cli', 'A')
   assert.doesNotMatch((await stopReminder(ctx, 'A'))?.reason ?? '', /chat talk/, 'a reply ends it')
 })
 
 test('a quiet message in a form’s chat is no talk about it: the reminder doesn’t mark the form', () => {
-  const quiet = { id: 'q', ts: '2026-12-07T10:00:00Z', page: 'x', type: 'chat:message', action: null, data: { chat: 'pick', text: 'Read a.ts', quiet: true }, from: 'cli' } as WpEvent
+  const quiet = { id: 'q', ts: '2026-12-07T10:00:00Z', pad: 'x', type: 'chat:message', action: null, data: { chat: 'pick', text: 'Read a.ts', quiet: true }, from: 'cli' } as WpEvent
   const said = { ...quiet, id: 's', data: { chat: 'pick', text: 'Pino it is' } } as WpEvent
   assert.deepEqual(talkedForms([quiet], 'x', ['pick'], () => true), [])
   assert.deepEqual(talkedForms([quiet, said], 'x', ['pick'], () => true), ['pick'])
@@ -235,7 +235,7 @@ test('a quiet message in a form’s chat is no talk about it: the reminder doesn
 const at = (id: string, type: string, data: Record<string, unknown>, from?: 'cli'): WpEvent => ({
   id,
   ts: '2026-01-01T00:00:00Z',
-  page: 'w',
+  pad: 'w',
   type,
   action: null,
   data,
@@ -264,7 +264,7 @@ test('describe: a chat no plugin opened about an event of its own says only its 
 })
 
 test("describe: a plugin's event with replyIn says what it holds and the chat to reply in", () => {
-  const comment = { id: 'c1', ts: '', page: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
+  const comment = { id: 'c1', ts: '', pad: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
   assert.equal(describe(comment), 'comments:new (quote: "Plan", block: 2): "typo", reply in chat comment-c1')
 })
 
@@ -272,20 +272,56 @@ test('the turn-end check proposes in order what can work: confirm a possible cha
   const { log, ctx } = board()
   sessionALeft(log)
   confirm(log)
-  const reason = async (channel?: ChannelState) => (await stopReminder(ctx, 'A', new Set(), channel))!.reason
-  const listen = 'workpad listen --wait --page'
+  const reason = async (channel?: ChannelState) =>
+    (await stopReminder(ctx, 'A', channel ? { channel: async () => channel } : {}))!.reason
+  const listen = 'workpad listen --wait --pad'
   // a channel that is set up and not confirmed: confirm it, and nothing else yet
   const possible = await reason({ kind: 'possible' })
   assert.match(possible, /set up but not confirmed: run `workpad agent ping --wait`/)
   assert.doesNotMatch(possible, new RegExp(listen))
   // none can work: how to get one first, the listen after it, for a session that stays without
   const none = await reason({ kind: 'none', how: 'run `workpad claude install`' })
-  assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --page/)
+  assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --pad/)
   assert.doesNotMatch(none, /agent ping/)
   // a confirmed channel brings the answers: a page it doesn't hear is taken on, never waited on
   const confirmed = await reason({ kind: 'confirmed' })
-  assert.match(confirmed, /workpad listen --channel --page .*\(it exits at once\)/)
+  assert.match(confirmed, /workpad listen --channel --pad .*\(it exits at once\)/)
   assert.doesNotMatch(confirmed, /agent ping|listen --wait/)
   // a harness that can't tell: as before
-  assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --page/)
+  assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --pad/)
+})
+
+test('the turn-end check asks the server nothing for a session that hears no pad, and the channel only for a wait', async () => {
+  const { log, ctx } = board()
+  let asked = 0
+  let channels = 0
+  const counted = { ...ctx, status: async () => (asked++, ctx.status()) } as CommandContext
+  const channel = async (): Promise<ChannelState> => (channels++, { kind: 'confirmed' })
+  // C has no role and no subscription: nothing on any pad is its, so no status is asked
+  sessionALeft(log)
+  assert.equal(await stopReminder(counted, 'C', { channel }), null)
+  assert.equal(asked, 0, 'no status asked')
+  assert.equal(channels, 0, 'no channel asked')
+  // A made x: its status is asked, and with something to wait for, its channel too
+  assert.match((await stopReminder(counted, 'A', { channel }))!.reason, /On your pad x/)
+  assert.equal(asked, 1)
+  assert.equal(channels, 1)
+})
+
+test('a task list logged with --eta holds the turn-end stale reminder until its ETA', async () => {
+  const { log, ctx } = board()
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  /** A's task list `id`, last logged `min` minutes ago, with an ETA of `eta` seconds or none. */
+  const logged = (id: string, min: number, eta: number | null) =>
+    fs.appendFileSync(
+      log,
+      JSON.stringify({ id: `u-${id}`, ts: ago(min), pad: 'x', type: 'task:update', action: null, by: 'A', from: 'cli', data: { id, n: null, total: null, note: 'waiting for a review', state: 'running', eta } }) + '\n',
+    )
+  logged('review', 20, 4 * 3600)
+  assert.equal(await stopReminder(ctx, 'A'), null, '20 min into a 4 h ETA: not stale')
+  logged('quick', 20, null)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list quick on pad x is stale/, 'without one, stale after 15 min')
+  assert.doesNotMatch((await stopReminder(ctx, 'A'))!.reason, /task list review/)
+  logged('late', 5 * 60, 4 * 3600)
+  assert.match((await stopReminder(ctx, 'A'))!.reason, /Your task list late on pad x is stale/, 'past its ETA it is said')
 })

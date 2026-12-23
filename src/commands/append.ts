@@ -4,7 +4,7 @@ import { appendEvent, read } from '../events.ts'
 import { usage } from '../plugins.ts'
 import { formOfChat, refusal, whose } from '../status.ts'
 import { settleForms } from '../formstate.ts'
-import type { PageStatus } from '../define.ts'
+import type { PadStatus } from '../define.ts'
 import { existingPage, keepImages, isRemotePage } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -28,13 +28,13 @@ export default async function (c: Ctx): Promise<number | void> {
   const proj = needProject()
   if (!pageOpt || !opts.type)
     throw new Error(
-      "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
+      "usage: workpad append --pad <pad|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
     )
   // a remote's page (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
   // shared server with the remote's token (src/remote-relay.ts)
   if (isRemotePage(pageOpt)) {
     const data = (eventData() ?? {}) as Record<string, unknown>
-    if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's page. Nothing was appended.")
+    if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's pad. Nothing was appended.")
     if (opts.quiet) {
       if (opts.type !== 'chat:message') throw new Error('--quiet goes with a chat message (--type chat:message)')
       data.quiet = true
@@ -47,9 +47,9 @@ export default async function (c: Ctx): Promise<number | void> {
     const { me, session } = await whoAmIWithSession(proj)
     if (!me)
       throw new Error(
-        "who writes it? A remote's page takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session",
+        "who writes it? A remote's pad takes an agent's reply: --agent, WORKPAD_AGENT, or a plugin's session",
       )
-    const event = (await remoteCall(proj, 'append', { page: pageOpt, type: opts.type, data, agent: me, session })) as {
+    const event = (await remoteCall(proj, 'append', { pad: pageOpt, type: opts.type, data, agent: me, session })) as {
       id: string
     }
     console.log(`appended ${event.id}`)
@@ -81,11 +81,11 @@ export default async function (c: Ctx): Promise<number | void> {
   // --settles: the reply decided forms of the page; they are settled by it in the same step, each
   // with this message as what settled it. Checked before anything is written: a name the page
   // lacks appends nothing
-  let settles: { p: PageStatus; forms: string[] } | null = null
+  let settles: { p: PadStatus; forms: string[] } | null = null
   if (opts.settles !== undefined) {
     if (opts.type !== 'chat:message') throw new Error('--settles goes with a chat message (--type chat:message)')
     const p = await pageStatus(proj, page)
-    const open = `open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
+    const open = `open on ${p.pad} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
     const named = String(opts.settles)
       .split(',')
       .map(n => n.trim())
@@ -94,10 +94,10 @@ export default async function (c: Ctx): Promise<number | void> {
     const own = formOfChat(String(data.chat), p.asks)
     if (!named.length && !own)
       throw new Error(
-        `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.page}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
+        `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.pad}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
       )
     const unknown = named.filter(n => !p.asks.includes(n))
-    if (unknown.length) throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
+    if (unknown.length) throw new Error(`no form ${unknown.join(', ')} on ${p.pad}: ${open}. Nothing was appended.`)
     settles = { p, forms: named.length ? named : [own!] }
   }
   // a chat message is checked as a page is: one with problems is refused
@@ -113,7 +113,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const { me, session } = await whoAmIWithSession(proj)
   // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
   // pays for every byte printed (a chat reply echoed back cost its length twice)
-  const event = appendEvent(proj.eventsFile, { page, type: opts.type, data }, 'cli', me, session)
+  const event = appendEvent(proj.eventsFile, { pad: page, type: opts.type, data }, 'cli', me, session)
   console.log(`appended ${event.id}`)
   if (settles) {
     const { forms, skipped } = settleForms(proj.eventsFile, settles.p, settles.forms, me, event.id)

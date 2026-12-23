@@ -28,7 +28,7 @@ test(
     ].join('\n\n')
     const proj = await project({ pages: { w: page_ } })
     const fs = await import('node:fs')
-    fs.writeFileSync(`${proj.dir}/.workpad/pages/shot.png`, PNG, 'latin1')
+    fs.writeFileSync(`${proj.dir}/.workpad/pads/shot.png`, PNG, 'latin1')
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()

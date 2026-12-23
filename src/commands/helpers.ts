@@ -52,13 +52,13 @@ export function pageIds(proj: Project): string[] {
  */
 export function existingPage(proj: Project, target: string): { id: string; file: string } {
   const id = pageNow(proj, target)
-  if (!id) throw new Error(`no page ${target}`)
+  if (!id) throw new Error(`no pad ${target}`)
   const file =
     id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
   if (fs.existsSync(file) && fs.statSync(file).isFile()) return { id, file }
   const near = closest(id, pageIds(proj)).filter(p => p !== id)
   throw new Error(
-    `no page ${target} (${relFile(file)})${near.length ? `; nearest: ${near.join(', ')}` : ''}. Pages are named from ${relFile(proj.pagesDir)}, without .md; \`workpad new\` makes one`,
+    `no pad ${target} (${relFile(file)})${near.length ? `; nearest: ${near.join(', ')}` : ''}. Pads are named from ${relFile(proj.pagesDir)}, without .md; \`workpad new\` makes one`,
   )
 }
 
@@ -77,10 +77,10 @@ export async function keepImages(proj: Project, data: Record<string, unknown>) {
   data.text = keepLocalImages(data.text, { cwd: process.cwd(), wp: proj.wp, base })
 }
 
-/** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pages/plan.md`. */
+/** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pads/plan.md`. */
 export function fileOf(proj: Project, target: string): string {
   const id = pageId(proj, target)
-  if (!id) throw new Error(`no page ${target}`)
+  if (!id) throw new Error(`no pad ${target}`)
   return id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
 }
 
@@ -123,7 +123,7 @@ export function printProblems(id: string, problems: string[]): number {
  */
 export function namesServedFiles(eventsFile: string): boolean {
   try {
-    return fs.readFileSync(eventsFile, 'utf8').includes('"page":"-/')
+    return fs.readFileSync(eventsFile, 'utf8').includes('"pad":"-/')
   } catch {
     return false
   }
@@ -209,9 +209,9 @@ export function configStamp(proj: Project): string {
 export function subscribe(proj: Project, page: string, agent: string | null, data?: Record<string, unknown>) {
   if (!agent) return
   const already = subscriptions(readEvents(proj.eventsFile)).some(
-    e => e.page === page && e.by === agent && (!!data?.own || !e.data?.own),
+    e => e.pad === page && e.by === agent && (!!data?.own || !e.data?.own),
   )
-  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
+  if (!already) appendEvent(proj.eventsFile, { pad: page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
 /** Where an answer on an unfollowed page is, under the shared server: its project's folder, and its page's address. */

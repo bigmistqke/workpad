@@ -11,11 +11,12 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { chatNew, readEvents, rewrite } from './events.ts'
 import { CHAT_NEW, chatSources } from './chat-new.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const births = (file: string) =>
   readEvents(file)
     .filter(e => e.type === CHAT_NEW)
-    .map(e => [e.page, e.data.chat, e.data.source, e.from])
+    .map(e => [e.pad, e.data.chat, e.data.source, e.from])
 
 test('chatNew: once per chat on a page, whatever asks again; a log written anew is read again', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-chat-new-'))
@@ -29,14 +30,14 @@ test('chatNew: once per chat on a page, whatever asks again; a log written anew 
     ['q', 'a', 'task', 'cli'],
   ])
   // the log rewritten without p's: written again
-  rewrite(file, e => (e.page === 'p' ? null : e))
+  rewrite(file, e => (e.pad === 'p' ? null : e))
   assert.equal(chatNew(file, 'p', ['a'], 'document').length, 1)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test("chatSources: each chat's source, by its first chat:new", () => {
   const ev = (chat: string, source: string) =>
-    ({ id: chat + source, ts: '', page: 'p', type: CHAT_NEW, action: null, data: { chat, source } }) as const
+    ({ id: chat + source, ts: '', pad: 'p', type: CHAT_NEW, action: null, data: { chat, source } }) as const
   assert.deepEqual(
     [...chatSources([ev('a', 'document'), ev('b', 'task'), ev('a', 'task')])],
     [
@@ -48,8 +49,8 @@ test("chatSources: each chat's source, by its first chat:new", () => {
 
 test("the server writes a chat:new for each chat a page's markdown draws, once, even for renders at once", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-chat-new-server-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-  const page = path.join(dir, '.workpad', 'pages', 'q.md')
+  padsFolder(dir)
+  const page = path.join(dir, '.workpad', 'pads', 'q.md')
   fs.writeFileSync(page, '# Q\n\n::chat{name=notes}\n\n:::form{name=pick}\n:radio[A]{name=x}\n:::\n')
   const server = createServer(projectAt(dir)!)
   const http_ = http.createServer((req, res) => void server.handle(req, res))
@@ -62,14 +63,14 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
   })
   const base = `http://127.0.0.1:${(http_.address() as AddressInfo).port}`
   const log = path.join(dir, '.workpad', 'events.ndjson')
-  const render = () => fetch(`${base}/api/wp/render?page=q`).then(r => r.json())
+  const render = () => fetch(`${base}/api/wp/render?pad=q`).then(r => r.json())
   await Promise.all([render(), render(), fetch(`${base}/q`).then(r => r.text())])
   const born = () => births(log).map(([, chat, source]) => [chat, source])
   assert.deepEqual(
     born().toSorted(),
     [
       ['notes', 'document'],
-      ['page', 'document'],
+      ['pad', 'document'],
       ['pick', 'document'],
     ],
     "the chat block, the form's chat and the page's own, each once",
@@ -78,7 +79,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
   await fetch(`${base}/api/wp/render`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'q', source: '# Q\n\n::chat{name=draft}\n' }),
+    body: JSON.stringify({ pad: 'q', source: '# Q\n\n::chat{name=draft}\n' }),
   })
   assert.equal(born().length, 3)
   // the block removed and put back: its first chat:new stays, none is added
@@ -91,7 +92,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
     [
       ['more', 'document'],
       ['notes', 'document'],
-      ['page', 'document'],
+      ['pad', 'document'],
       ['pick', 'document'],
     ],
   )

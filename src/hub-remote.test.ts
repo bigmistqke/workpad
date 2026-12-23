@@ -13,7 +13,9 @@ import type { IndexProject } from './define.ts'
 import { createHub } from './hub.ts'
 import { labelHue } from './pages/board.ts'
 import { alive } from './running.ts'
+import { OLDEST_REMOTE } from './remote-relay.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const ssh = sshStandIn()
 const env = { ...ssh.env, WORKPAD_TIMERS: 'tunnelRetry=50' }
@@ -25,15 +27,15 @@ after(() => {
 
 /** The other machine's project, as its server's /api/wp/index gives it. */
 const plan = (title: string): IndexProject => ({
-  entry: 'rg',
+  server: 'rg',
   group: 'develop',
   name: '',
   label: 'develop',
   dir: '/Users/puck/rg/develop',
   base: '/rg/develop',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title,
       badges: '',
       labels: [],
@@ -42,8 +44,8 @@ const plan = (title: string): IndexProject => ({
       updated: Date.now(),
       open: ['pick'],
       unread: 0,
-      unreceived: 0,
-      first: { question: 'form:pick', unreceived: null, unread: null, any: 'form:pick' },
+      notReceived: 0,
+      first: { question: 'form:pick', notReceived: null, unread: null, any: 'form:pick' },
       tasks: [],
     },
   ],
@@ -51,8 +53,9 @@ const plan = (title: string): IndexProject => ({
   chats: [],
 })
 
-// the other machine's server: its index as the test sets it, and its stream, told when it changes
+// the other machine's server: its index and version as the test sets them, and its stream, told when it changes
 let remoteIndex = [plan('Plan')]
+let remoteVersion = OLDEST_REMOTE
 const streams = new Set<http.ServerResponse>()
 const remote = http.createServer((req, res) => {
   const p = new URL(req.url ?? '/', 'http://x').pathname
@@ -63,7 +66,7 @@ const remote = http.createServer((req, res) => {
     req.on('close', () => streams.delete(res))
     return
   }
-  const body = p === '/api/wp/health' ? { ok: true, hub: true } : p === '/api/wp/index' ? remoteIndex : null
+  const body = p === '/api/wp/health' ? { ok: true, hub: true, version: remoteVersion } : p === '/api/wp/index' ? remoteIndex : null
   res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
   res.end(JSON.stringify(body))
 })
@@ -113,15 +116,15 @@ const tunnelPid = (): number | null => {
 
 test("the other machine's projects are in the index, under the entry, their links at the tunnel's port", async () => {
   const [p] = await until(index, x => x.length === 1)
-  assert.equal(p!.entry, 'mini')
+  assert.equal(p!.server, 'mini')
   assert.equal(p!.base, '/mini/rg/develop')
   assert.equal(p!.label, 'mini: develop')
   assert.equal(p!.dir, 'mini:/Users/puck/rg/develop')
   assert.equal(p!.url, `http://localhost:${port}/rg/develop/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${port}/rg/develop/plan`)
+  assert.equal(p!.pads[0]!.url, `http://localhost:${port}/rg/develop/plan`)
   assert.equal(p!.unreachable, undefined)
   assert.deepEqual(
-    ((await (await fetch(`${base}/api/wp/index?entry=mini`)).json()) as IndexProject[]).map(x => x.base),
+    ((await (await fetch(`${base}/api/wp/index?server=mini`)).json()) as IndexProject[]).map(x => x.base),
     ['/mini/rg/develop'],
   )
   // the browser opens its pages through the tunnel, from that machine's server
@@ -136,8 +139,8 @@ test('the overview lists them, says the board is up, and links to its pages ther
 })
 
 test("with a folder of the root as well: Servers ▾ lists the root and the remote, the ssh one's state at its row's end; a remote card's `mini:` in its remote's hue", async () => {
-  fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
+  padsFolder(path.join(root, 'box/notes'))
+  fs.writeFileSync(path.join(root, 'box/notes/.workpad/pads/todo.md'), '# Todo\n')
   config({ include: ['~/box/*'] }, { mini: { type: 'ssh', host: 'mini', localPort: port } })
   hub.rescan()
   try {
@@ -146,8 +149,8 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
     assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="servers" popovertarget="wp-filter-servers">Servers: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
     const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
     assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-filter-count">([^<]*)/.exec(row!)![1]]), [
-      ['', 'root', '1 page'],
-      ['data-state="up"', 'mini', '1 page'],
+      ['', 'root', '1 pad'],
+      ['data-state="up"', 'mini', '1 pad'],
     ])
     // the name a label's chip of its colour; the root an empty slot where an ssh remote has its dot
     assert.match(rows[1]![1]!, new RegExp(`<span class="wp-label" style="--wp-label-hue:${labelHue('mini')}">mini</span`))
@@ -172,7 +175,22 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
 test('its index is read again when its stream tells of an event', async () => {
   remoteIndex = [plan('Plan, again')]
   for (const res of streams) res.write(`event: event\nid: 1\ndata: {}\n\n`)
-  await until(index, x => x[0]?.pages[0]?.title === 'Plan, again')
+  await until(index, x => x[0]?.pads[0]?.title === 'Plan, again')
+})
+
+test('a remote older than the relay takes: marked on the overview with why, until it runs a newer one', async () => {
+  // its server restarted as an older workpad: its stream connects again, and its version is read
+  remoteVersion = '0.30.0'
+  for (const res of streams) res.destroy()
+  const why = 'mini runs workpad 0.30.0, older than 0.31.0, which renamed page to pad in the API: update workpad there'
+  const [p] = await until(index, x => x[0]?.unreachable === why)
+  assert.equal(p!.pads[0]!.title, 'Plan, again')
+  const page = await overview()
+  assert.ok(page.includes(`mini: can’t reach (${why})`), 'the remote says why')
+  assert.ok(page.includes(`data-wp-unreachable title="can&#39;t reach it now: ${why}"`) || page.includes(`data-wp-unreachable title="can't reach it now: ${why}"`))
+  remoteVersion = OLDEST_REMOTE
+  for (const res of streams) res.destroy()
+  await until(index, x => x.length === 1 && x[0]!.unreachable === undefined)
 })
 
 test("while it can't be reached, the overview keeps its last index, marked, and ssh's error", async () => {
@@ -180,7 +198,7 @@ test("while it can't be reached, the overview keeps its last index, marked, and 
   fs.rmSync(path.join(ssh.home, '.local/state/workpad/server.json'))
   process.kill(tunnelPid()!, 'SIGKILL')
   const [p] = await until(index, x => x[0]?.unreachable?.includes('no workpad server runs on mini') ?? false)
-  assert.equal(p!.pages[0]!.title, 'Plan, again')
+  assert.equal(p!.pads[0]!.title, 'Plan, again')
   const page = await overview()
   assert.ok(page.includes('mini: can’t reach'))
   assert.match(page, /data-wp-unreachable title="can&#39;t reach it now: no workpad server runs on mini|data-wp-unreachable title="can't reach it now: no workpad server runs on mini/)

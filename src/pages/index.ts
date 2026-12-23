@@ -16,7 +16,7 @@ import {
 } from './render.ts'
 import { chatNames, pageAsks, type BlockContextAdds, type Island, type PageAsks } from './markdown.ts'
 import { versionsOf } from '../set.ts'
-import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
+import type { PadSource, RenderContext, Rendered, StoredPad } from '../define.ts'
 import type { MarkdownReading, Plugin, TextLink } from '../define.ts'
 
 export interface PagesOptions {
@@ -33,13 +33,13 @@ export interface PagesOptions {
   /** what the plugins add to every block's context (Plugin.context), by name */
   context?: BlockContextAdds
   /** what the plugins add at the end of a page (Plugin.end), in plugin order */
-  ends?: ((page: PageSource, read: MarkdownReading) => string | null)[]
+  ends?: ((page: PadSource, read: MarkdownReading) => string | null)[]
 }
 
 /** How the core renders pages for one loaded config. */
 export interface Pages {
   /** a stored page as HTML, with its title, head additions and the data its browser part needs */
-  render(page: StoredPage, ctx: RenderContext): Promise<Rendered>
+  render(page: StoredPad, ctx: RenderContext): Promise<Rendered>
   /** how pages are written, and which blocks the plugins bring: what `workpad docs` prints first */
   docs(ctx: RenderContext): string
   /**
@@ -48,7 +48,7 @@ export interface Pages {
    * what each of its `:::form`s asks (its question, options and buttons). One parse for all three.
    * With the versions of its top-level blocks (src/set.ts versionsOf), as the page marks them.
    */
-  asks(page: PageSource): PageAsks & { versions: string[] }
+  asks(page: PadSource): PageAsks & { versions: string[] }
   /** a message's markdown (a comment, a chat message) as HTML, and the stylesheets it needs */
   message(text: string, ctx: RenderContext): Promise<{ html: string; styles: string[] }>
   /**
@@ -83,12 +83,12 @@ export function createPages(options: PagesOptions): Pages {
   const blocks = () => resolved
   const render = createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers, options.context)
   // a page with what the plugins add at its end (Plugin.end), as if written there
-  const ended = (page: PageSource): PageSource => {
+  const ended = (page: PadSource): PadSource => {
     const added = (options.ends ?? []).map(end => end(page, { chatNames })).filter(Boolean)
     return added.length ? { ...page, body: `${page.body.trimEnd()}\n\n${added.join('\n\n')}\n` } : page
   }
   return {
-    render: (page, ctx) => render(page.kind === 'page' ? ended(page) : page, ctx),
+    render: (page, ctx) => render(page.kind === 'pad' ? ended(page) : page, ctx),
     message: createMessageRender(blocks, options.links ?? []),
     agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers, options.context),
     blocks: createBlocksRender(blocks, options.links ?? [], options.composers, options.context),

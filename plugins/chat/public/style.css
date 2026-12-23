@@ -326,10 +326,9 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 }
 /* shown at once, grey until the server has it */
 .wp-chat-message[data-from='you'][data-sending] .wp-chat-bubble {
-  background: var(--wp-sending, #9a9fa7);
-  --wp-surround: var(--wp-sending, #9a9fa7);
+  --md-bg: var(--wp-sending, #9a9fa7);
+  --md-text: var(--bg);
   border-color: var(--wp-sending, #9a9fa7);
-  color: var(--bg);
   transition:
     background-color 0.2s,
     border-color 0.2s;
@@ -378,16 +377,48 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   color: var(--warn);
   font-weight: var(--weight-strong);
 }
+/* A bubble's colours, and those of the markdown in it: every element of a message's markdown reads
+   only these, so a bubble's look is its few variables, here for the agent's and below for the
+   reader's. Muted text and rules are its text mixed into its background, never a grey of their
+   own, so they keep their contrast on either bubble (test/browser/chat-contrast.test.ts: 4.5:1 for
+   text, 3:1 for rules, markers and the quote's bar, light and dark) */
 .wp-chat-bubble {
+  /* the bubble and its text */
+  --md-bg: var(--tint);
+  --md-text: var(--text);
+  /* a quote's text, list markers, a table's head, a done task, the ↩ from line, the ⁂ of a rule:
+     its text, this much of it over the bubble */
+  --md-mute: 80%;
+  --md-muted: color-mix(in srgb, var(--md-text) var(--md-mute), var(--md-bg));
+  /* a quote's bar, a table's lines, an open checkbox */
+  --md-rule: color-mix(in srgb, var(--md-text) 55%, var(--md-bg));
+  --md-link: var(--accent);
+  --md-code-bg: var(--code-bg);
+  --md-code-text: var(--md-text);
+  /* a highlighted block's tokens, by kind (the code plugin's default GitHub themes, told apart by
+     their colour); each 4.5:1 on --md-code-bg */
+  --md-syntax-keyword: light-dark(#b31d28, #f97583);
+  --md-syntax-function: light-dark(#5a32a3, #b392f0);
+  --md-syntax-constant: light-dark(#0550ae, #79b8ff);
+  --md-syntax-string: light-dark(#032f62, #9ecbff);
+  --md-syntax-comment: light-dark(#57606a, #8b949e);
+  --md-syntax-variable: light-dark(#0f766e, #5eead4);
+  --md-syntax-tag: light-dark(#116329, #85e89d);
+  /* a token of another theme: this much of its own colour, mixed into the code's text */
+  --md-code-highlight: 60%;
+  --md-mark: color-mix(in srgb, var(--accent) var(--tint-strong), var(--md-bg));
+  /* a done checkbox's fill */
+  --md-check: var(--accent);
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
   white-space: pre-wrap;
   padding: var(--space-md) var(--space-xl);
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
-  background: var(--tint);
+  background: var(--md-bg);
+  color: var(--md-text);
   /* what lies behind a window in the message, for its bar when it sticks (base.css) */
-  --wp-surround: var(--tint);
+  --wp-surround: var(--md-bg);
   border: var(--hairline) solid var(--border);
 }
 /* a picture in a message: as wide as the bubble at most, as it is beside it */
@@ -432,13 +463,118 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 .wp-chat-bubble[data-md] :is(p, ul, ol, pre, blockquote, table):where(:not(.wp-form *)) {
   margin: 0 0 0.5em;
 }
-/* a quote in a message: the message's own size and face, set off by its rule (base.css's variables) */
+/* a quote in a message: the message's own size and face, set off by its bar (base.css's variables) */
 .wp-chat-bubble[data-md] {
   --quote-size: 1em;
   --quote-style: normal;
   --quote-indent: 0.75em;
-  --quote-rule-color: color-mix(in srgb, currentColor 35%, transparent);
-  --quote-color: inherit;
+  --quote-rule-color: var(--md-rule);
+  --quote-color: var(--md-muted);
+}
+/* the rest of its markdown, in the bubble's colours (.wp-chat-bubble above) */
+.wp-chat-bubble[data-md] :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--md-text);
+}
+.wp-chat-bubble[data-md] a {
+  color: var(--md-link);
+  text-decoration-color: color-mix(in srgb, var(--md-link) 50%, transparent);
+}
+.wp-chat-bubble[data-md] a:hover {
+  text-decoration-color: currentColor;
+}
+.wp-chat-bubble[data-md] li::marker {
+  color: var(--md-muted);
+}
+.wp-chat-bubble[data-md] :is(code, pre) {
+  background: var(--md-code-bg);
+  color: var(--md-code-text);
+}
+.wp-chat-bubble[data-md] pre code {
+  background: none;
+}
+/* over the code plugin's token colours (code/style.css), which are for the page's code background:
+   a token of its default themes by its kind, any other its colour mixed into the code's text */
+.wp-chat-bubble[data-md] pre.shiki span {
+  color: color-mix(
+    in srgb,
+    light-dark(var(--shiki-light), var(--shiki-dark)) var(--md-code-highlight),
+    var(--md-code-text)
+  );
+}
+.wp-chat-bubble[data-md] pre.shiki span:is(.line, [style*='--shiki-light:#24292e' i]) {
+  color: var(--md-code-text);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#d73a49' i] {
+  color: var(--md-syntax-keyword);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#6f42c1' i] {
+  color: var(--md-syntax-function);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#005cc5' i] {
+  color: var(--md-syntax-constant);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#032f62' i] {
+  color: var(--md-syntax-string);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#6a737d' i] {
+  color: var(--md-syntax-comment);
+}
+.wp-chat-bubble[data-md] pre.shiki span:is([style*='--shiki-light:#e36209' i], [style*='--shiki-light:#0f766e' i]) {
+  color: var(--md-syntax-variable);
+}
+.wp-chat-bubble[data-md] pre.shiki span[style*='--shiki-light:#22863a' i] {
+  color: var(--md-syntax-tag);
+}
+/* headings and a section break at the message's size: the page's gaps are for a page */
+/* (weightless, so the first and last child's reset above still wins) */
+.wp-chat-bubble[data-md] :where(h1, h2, h3, h4, h5, h6):where(:not(.wp-form *)) {
+  margin: 0.75em 0 0.25em;
+}
+.wp-chat-bubble[data-md] :where(hr):where(:not(.wp-form *)) {
+  margin: 0.25em 0;
+}
+.wp-chat-bubble[data-md] :is(th, td) {
+  border-bottom-color: var(--md-rule);
+}
+.wp-chat-bubble[data-md] th,
+.wp-chat-bubble[data-md] .task-list-item:has(> input:checked):not(:has(> .contains-task-list)) {
+  color: var(--md-muted);
+}
+.wp-chat-bubble[data-md] hr::after {
+  color: var(--md-muted);
+}
+.wp-chat-bubble[data-md] mark {
+  background: var(--md-mark);
+  color: var(--md-text);
+}
+/* a task list's checkboxes (not a form's in an agent's message: the form draws its own): open, its
+   outline in the rule's colour; done, filled, its tick cut out of the fill so the bubble shows
+   through, whatever colour the fill is */
+.wp-chat-bubble[data-md] input[type='checkbox']:where(:not(.wp-form *)) {
+  border-color: var(--md-rule);
+  background: transparent;
+}
+.wp-chat-bubble[data-md] input[type='checkbox']:where(:not(.wp-form *)):checked {
+  border-color: var(--md-check);
+  background: var(--md-check);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Crect width='16' height='16' fill='white' mask='url(%23m)'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+}
+/* a quote's link back to the message it is from (bubble.tsx fromLinks): a small line under the
+   quote, in the quote's rule's tone, pulled up to it from the quote's space after */
+.wp-chat-bubble[data-md] a.wp-chat-from {
+  display: block;
+  width: fit-content;
+  margin: -0.25em 0 0.5em;
+  font-size: var(--ui-tiny);
+  color: var(--md-muted);
+  text-decoration: none;
+}
+.wp-chat-bubble[data-md] a.wp-chat-from:hover {
+  text-decoration: underline;
+}
+.wp-chat-bubble[data-md] a.wp-chat-from:last-child {
+  margin-bottom: 0;
 }
 /* a table's cells wrap between words, not inside them (the bubble's own wrapping anywhere would
    squeeze its columns down to a letter); one too wide for the bubble scrolls sideways */
@@ -456,24 +592,13 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-sm);
 }
-.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] a {
-  color: inherit;
-}
-/* code in the reader's message: a tint of the bubble's own text over its colour, not the page's
-   code background, which is dark on the bubble in either theme */
-.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] :is(code, pre) {
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  color: inherit;
-}
-.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] pre code {
-  background: none;
-}
+/* the reader's bubble, tinted as the page's coloured pills: the accent mixed into the page's
+   background, the page's text on it, a hairline of the accent between the two; the rest of its
+   markdown as in the agent's */
 .wp-chat-message[data-from='you'] .wp-chat-bubble {
+  --md-bg: color-mix(in srgb, var(--accent) var(--tint-soft), var(--bg));
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
-  background: var(--accent);
-  --wp-surround: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) var(--tint-strong), var(--bg));
 }
 .wp-chat-input {
   display: flex;

@@ -21,7 +21,7 @@ import { chatsToReply, toHandle, waitingOpen, whose } from '../status.ts'
 import { everyProject, listen } from '../listen.ts'
 import { turnStart } from '../turns.ts'
 import { talkedForms, talkedMark } from '../agents.ts'
-import type { PageStatus, WpEvent } from '../define.ts'
+import type { PadStatus, WpEvent } from '../define.ts'
 import { pageNow, running, isRemotePage, relFile, subscribe } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
@@ -45,7 +45,7 @@ export default async function (c: Ctx): Promise<number | void> {
   } = c
 
   /**
-   * `workpad listen --channel`: the pages (each --page, else every page of the project, also those
+   * `workpad listen --channel`: the pages (each --pad, else every page of the project, also those
    * made later) become this session's, and its channel brings their answers from its next round, also
    * those waiting now: so nothing is printed here, which would hand them out twice. Only for a session
    * whose channel is confirmed (`workpad agent ping`); else nothing is taken on. A page it heard only
@@ -57,13 +57,13 @@ export default async function (c: Ctx): Promise<number | void> {
     // (src/remote-relay.ts), what comes from now on; the session follows them as its own, here
     const remote = [...new Set(pagesGiven.filter(isRemotePage))]
     for (const name of remote) {
-      const found = (await remoteCall(proj, `page?page=${encodeURIComponent(name)}`)) as {
+      const found = (await remoteCall(proj, `pad?pad=${encodeURIComponent(name)}`)) as {
         name: string
         project: string
       }
       subscribe(proj, found.name, agent, { channel: true })
       console.log(
-        `the channel brings the answers on ${found.name} (page ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --page ${found.name} …\`, \`workpad handled <id> --page ${found.name}\``,
+        `the channel brings the answers on ${found.name} (pad ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --pad ${found.name} …\`, \`workpad handled <id> --pad ${found.name}\``,
       )
     }
     if (remote.length && remote.length === pagesGiven.length) return
@@ -86,14 +86,14 @@ export default async function (c: Ctx): Promise<number | void> {
         isForAgent(e.type) &&
         !handled.has(e.id) &&
         !had.has(e.id) &&
-        on(e.page),
+        on(e.pad),
     )
-    const where = pages.length ? pages.join(', ') : 'every page, also those made later'
+    const where = pages.length ? pages.join(', ') : 'every pad, also those made later'
     console.log(`the channel brings the answers on ${where}: your answers waiting there first, then each as it comes`)
     if (skipped.length) {
-      const at = [...new Set(skipped.map(e => e.page))]
+      const at = [...new Set(skipped.map(e => e.pad))]
       console.log(
-        `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --page <page>\` reads them`,
+        `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --pad <pad>\` reads them`,
       )
     }
   }
@@ -160,10 +160,10 @@ export default async function (c: Ctx): Promise<number | void> {
   async function channelUnfollowed(proj: Project, agent: string | null) {
     const me = await confirmedChannel(agent)
     if (!takesUnfollowed(readEvents(proj.eventsFile), me))
-      appendEvent(proj.eventsFile, { page: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
+      appendEvent(proj.eventsFile, { pad: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
     const entry = isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
     console.log(
-      `the channel brings the answers on the pages no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a page drops out while someone else follows it`,
+      `the channel brings the answers on the pads no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a pad drops out while someone else follows it`,
     )
   }
 
@@ -201,7 +201,7 @@ export default async function (c: Ctx): Promise<number | void> {
           proj.eventsFile,
           { type: f.type },
           e => {
-            console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
+            console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.pad)}` }))
             if (++total >= count) done.abort()
           },
           { forAgent: isForAgent, agent, aliases, signal: AbortSignal.any([signal, done.signal]) },
@@ -214,7 +214,7 @@ export default async function (c: Ctx): Promise<number | void> {
         origin = (await sharedServer(file))?.origin ?? ''
         return origin || null
       },
-      query: { entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
+      query: { server: entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
       onSnapshot: update,
     })
     // keeps the command running: the connection does not
@@ -227,7 +227,7 @@ export default async function (c: Ctx): Promise<number | void> {
   // before and still not handled comes again, marked `"again": true`. It prints each as it comes
   // and runs on; with --wait it prints all there are and stops, or with none, the first to come;
   // with --channel it hands the pages over to the session's channel and stops. Any number listen
-  // on a page, each hearing everything. Without --page: every page (in a project of the machine's
+  // on a page, each hearing everything. Without --pad: every page (in a project of the machine's
   // entries, every page of the entry). With --unfollowed: the pages no live session follows, for a
   // coordinator (holdUnfollowed).
   const proj = needProject()
@@ -240,7 +240,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (opts.wait && opts.channel) throw new Error('listen takes --wait or --channel, not both')
   if (opts.timeout && !opts.wait) throw new Error('--timeout goes with --wait')
   if (opts.unfollowed) {
-    if (pagesGiven.length) throw new Error('--unfollowed takes the pages no one follows: no --page with it')
+    if (pagesGiven.length) throw new Error('--unfollowed takes the pads no one follows: no --pad with it')
     if (opts.channel) await channelUnfollowed(proj, agent)
     else await unfollowedListen(proj, f.type ?? null, agent)
     return
@@ -251,7 +251,7 @@ export default async function (c: Ctx): Promise<number | void> {
   }
   if (pagesGiven.some(isRemotePage))
     throw new Error(
-      "a remote's page is followed through the session's channel: `workpad listen --channel --page <page>`",
+      "a remote's pad is followed through the session's channel: `workpad listen --channel --pad <pad>`",
     )
   const entry = !f.page && isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
   if (entry) {
@@ -259,12 +259,12 @@ export default async function (c: Ctx): Promise<number | void> {
     return
   }
   const isForAgent = await liveForAgent(proj)
-  // the pages it listens on: each --page, so an agent with several pages needs one listen; who
+  // the pages it listens on: each --pad, so an agent with several pages needs one listen; who
   // listens on a page is subscribed to it (once), so it outlasts this listen
   const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
   for (const page of pages) subscribe(proj, page, agent)
   const queryFor = (page?: string) => ({
-    ...(page ? { page } : {}),
+    ...(page ? { pad: page } : {}),
     ...(f.type ? { type: f.type } : {}),
     ...(agent ? { agent } : {}),
   })
@@ -290,7 +290,7 @@ export default async function (c: Ctx): Promise<number | void> {
   await Promise.all(
     (pages.length ? pages : [undefined]).map(page => listen({ at, query: queryFor(page) }, { orNone: true })),
   )
-  // several pages: what is on any of them (each with the pages below it, as one --page)
+  // several pages: what is on any of them (each with the pages below it, as one --pad)
   const given = pages.length > 1 ? { ...f, page: null, pages } : f
   void handOut(proj.eventsFile, given, print, options).then(async () => {
     // a listen ends with answers, and the agent acts on them. What is left needs it again, which
@@ -299,32 +299,32 @@ export default async function (c: Ctx): Promise<number | void> {
     if (opts.wait && pages.length) {
       try {
         const statuses = (
-          await Promise.all(pages.map(page => api(`/api/wp/status?page=${encodeURIComponent(page)}`)))
-        ).flat() as PageStatus[]
+          await Promise.all(pages.map(page => api(`/api/wp/status?pad=${encodeURIComponent(page)}`)))
+        ).flat() as PadStatus[]
         // the open forms whose chat talked since the agent's last turn end, or within this listen
         const since = (agent ? turnStart(proj.wp, agent) : null) ?? started
         const log = readEvents(proj.eventsFile)
         const counts = (e: WpEvent) => printed.has(e.id) || Date.parse(e.ts) >= since
         for (const p of statuses) {
-          const again = `\`workpad listen --wait --page ${relFile(p.file)}\``
+          const again = `\`workpad listen --wait --pad ${relFile(p.file)}\``
           // the reader's messages only by a reply: a chat's are its waiting chats below
           const { answers, comments } = toHandle(p)
           if (answers.length)
             console.error(
-              `workpad: handle these on ${p.page} once you acted on them: reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+              `workpad: handle these on ${p.pad} once you acted on them: reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
             )
           if (comments.length)
             console.error(
-              `workpad: waiting for your reply on ${p.page} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
+              `workpad: waiting for your reply on ${p.pad} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
             )
           const chats = chatsToReply(p)
           if (chats.length)
             console.error(
-              `workpad: waiting for your reply on ${p.page}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
+              `workpad: waiting for your reply on ${p.pad}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
             )
           if (waitingOpen(p).length)
             console.error(
-              `workpad: still unanswered on ${p.page}: ${talkedMark(waitingOpen(p), talkedForms(log, p.page, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
+              `workpad: still open on ${p.pad}: ${talkedMark(waitingOpen(p), talkedForms(log, p.pad, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
             )
         }
       } catch {

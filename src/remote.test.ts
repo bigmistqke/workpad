@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hostRun } from '../test/host-run.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -21,8 +22,8 @@ const home = path.join(tmp, 'home')
 const here = path.join(tmp, 'here')
 /** a line for each time ssh ran: its host */
 const sshLog = path.join(tmp, 'ssh.log')
-const pages = path.join(home, 'proj', '.workpad', 'pages')
-for (const dir of [bin, pages, here]) fs.mkdirSync(dir, { recursive: true })
+const pages = padsFolder(path.join(home, 'proj'))
+for (const dir of [bin, here]) fs.mkdirSync(dir, { recursive: true })
 fs.writeFileSync(path.join(pages, 'plan.md'), '# Plan\n')
 fs.writeFileSync(
   path.join(bin, 'ssh'),
@@ -73,12 +74,12 @@ test('a command runs on the remote board, with its output and exit code; its arg
   assert.equal(ok.stdout, '# Plan\n')
   const missing = run(['-C', 'mini:~/proj', 'get', 'nope'])
   assert.equal(missing.status, 1)
-  assert.match(missing.stderr, /no page nope/)
+  assert.match(missing.stderr, /no pad nope/)
   // a -C after the command too, and quotes, spaces and $ in an argument reach it unchanged
   const data = { text: `it's "quoted", $HOME and a\nsecond line` }
   const appended = run([
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',
@@ -95,7 +96,7 @@ test('standard input passes through to the remote command', () => {
   // a process of its own: its standard input is the remote's as it is
   const r = spawnSync(
     process.execPath,
-    [CLI, '-C', 'mini:proj', 'append', '--page', 'plan', '--type', 'note', '--file', '-'],
+    [CLI, '-C', 'mini:proj', 'append', '--pad', 'plan', '--type', 'note', '--file', '-'],
     { cwd: here, env, input: '{"from":"stdin"}', encoding: 'utf8' },
   )
   assert.equal(r.status, 0, r.stderr)
@@ -104,7 +105,7 @@ test('standard input passes through to the remote command', () => {
 
 test('a file of this machine named with --file goes to the remote as its standard input', () => {
   fs.writeFileSync(path.join(here, 'data.json'), '{"from":"a local file"}')
-  const r = run(['-C', 'mini:proj', 'append', '--page', 'plan', '--type', 'note', '--file', 'data.json'])
+  const r = run(['-C', 'mini:proj', 'append', '--pad', 'plan', '--type', 'note', '--file', 'data.json'])
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(lastEvent().data, { from: 'a local file' })
   // one standard input: not two files, nor a file and -
@@ -113,7 +114,7 @@ test('a file of this machine named with --file goes to the remote as its standar
     '-C',
     'mini:proj',
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',
@@ -127,7 +128,7 @@ test('a file of this machine named with --file goes to the remote as its standar
     '-C',
     'mini:proj',
     'append',
-    '--page',
+    '--pad',
     'plan',
     '--type',
     'note',
@@ -148,8 +149,8 @@ test('WORKPAD_PROJECT=host:path runs the command there', () => {
 
 test('a local folder with a colon in its name is still local', () => {
   const local = path.join(here, 'local:board')
-  fs.mkdirSync(path.join(local, '.workpad', 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(local, '.workpad', 'pages', 'here.md'), '# Here\n')
+  padsFolder(local)
+  fs.writeFileSync(path.join(local, '.workpad', 'pads', 'here.md'), '# Here\n')
   fs.rmSync(sshLog, { force: true })
   const r = run(['-C', 'local:board', 'get', 'here'])
   assert.equal(r.status, 0, r.stderr)

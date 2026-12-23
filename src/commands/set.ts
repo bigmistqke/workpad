@@ -17,7 +17,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const replacing = opts.replace !== undefined
   if (!target || !name || replacing === (opts.file !== undefined) || (replacing && replacement === undefined))
     throw new Error(
-      "usage: workpad set <page|file> <anchor|selector> (--file <file|-> | --replace '<old>' '<new>') [--all] [--dry-run] [--drop-answers | --keep-answers]",
+      "usage: workpad set <pad|file> <anchor|selector> (--file <file|-> | --replace '<old>' '<new>') [--all] [--dry-run] [--drop-answers | --keep-answers]",
     )
   const proj = needProject()
   const page = existingPage(proj, target)

@@ -6,7 +6,7 @@ import { chatsDrawn, chatsGone, goneProblem } from './gone.ts'
 const event = (id: string, type: string, data: Record<string, unknown> = {}, from?: 'cli'): WpEvent => ({
   id,
   ts: '',
-  page: 'p',
+  pad: 'p',
   type,
   action: null,
   data,
@@ -54,19 +54,19 @@ test("chatsDrawn:the chats a render draws, by its islands of the chat's thread b
   const data = {
     islands: {
       1: { block: 'chat-thread', props: { chat: 'pick' } },
-      2: { block: 'chat-thread', props: { chat: 'page' } },
+      2: { block: 'chat-thread', props: { chat: 'pad' } },
       3: { block: 'chats-gone', props: { gone: true } },
       4: { block: 'other', props: { chat: 'not a chat' } },
     },
   }
-  assert.deepEqual([...chatsDrawn(data)], ['pick', 'page'])
+  assert.deepEqual([...chatsDrawn(data)], ['pick', 'pad'])
   assert.equal(chatsDrawn(null).size, 0, 'no render data: none drawn')
 })
 
 test('goneProblem: the chat, how many messages, and how to settle it', () => {
   assert.equal(
     goneProblem('q', 'pick', 2),
-    'chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)',
+    'chat `pick` (2 messages) has no form or chat block on this pad any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)',
   )
   assert.match(goneProblem('q', 'notes', 1), /\(1 message\)/)
 })

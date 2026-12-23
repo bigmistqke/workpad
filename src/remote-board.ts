@@ -23,6 +23,7 @@ import path from 'node:path'
 import { expandHome, sshRemote, type LocalRemote, type SshRemote } from './entries.ts'
 import { recordedOrigin } from './running.ts'
 import type { IndexProject, RemoteState } from './define.ts'
+import { tooOld } from './remote-relay.ts'
 
 export interface RemoteBoard {
   /** how it stands: an ssh remote's tunnel, a local one's whether any server runs */
@@ -55,6 +56,8 @@ export interface RelaySource {
   token(dir: string): string | null | undefined
   /** read the tokens not read yet, now; resolves when done */
   readTokens(): Promise<void>
+  /** why the relay may not reach it: its workpad too old, or its version not read yet; null when it may */
+  refused(): string | null
 }
 
 /**
@@ -65,12 +68,12 @@ export interface RelaySource {
 export function asRemote(p: IndexProject, name: string, host: string, url: string): IndexProject {
   return {
     ...p,
-    entry: name,
+    server: name,
     label: `${name}: ${p.label}`,
     dir: `${host}:${p.dir}`,
     base: `/${name}${p.base}`,
     url: `${url}${p.base}/`,
-    pages: p.pages.map(x => ({ ...x, url: url + x.url })),
+    pads: p.pads.map(x => ({ ...x, url: url + x.url })),
     chats: p.chats.map(c => ({ ...c, url: url + c.url })),
   }
 }
@@ -78,7 +81,7 @@ export function asRemote(p: IndexProject, name: string, host: string, url: strin
 /** Reads one server's index and follows its stream, so `onChange` hears when either moves. */
 function readServer(
   at: string,
-  { up, onChange }: { up: () => boolean; onChange: () => void },
+  { up, onChange, onConnect }: { up: () => boolean; onChange: () => void; onConnect?: () => void },
 ) {
   let closed = false
   let index: IndexProject[] = []
@@ -137,8 +140,9 @@ function readServer(
       try {
         const res = await fetch(`${at}/api/wp/stream`, { signal: mine.signal })
         if (!res.ok || !res.body) throw new Error(String(res.status))
-        // (again) connected: what happened while it wasn't is in the index
+        // (again) connected: what happened while it wasn't is in the index; the server may be another now
         readSoon()
+        onConnect?.()
         const decoder = new TextDecoder()
         for await (const chunk of res.body) if (/^event:/m.test(decoder.decode(chunk, { stream: true }))) readSoon()
       } catch {}
@@ -185,6 +189,18 @@ export function followRemote(
   let reading: Promise<void> | null = null
   let readAgain = false
   const up = () => tunnel.state().state === 'up'
+  // its workpad's version, from /api/wp/health, read each time its stream connects (a server
+  // restarted there may be another version): undefined until read
+  let version: unknown = undefined
+  async function readVersion() {
+    try {
+      const res = await fetch(`${at}/api/wp/health`, { signal: AbortSignal.timeout(5000) })
+      const was = refused()
+      version = ((await res.json()) as { version?: unknown }).version ?? null
+      if (refused() !== was) onChange()
+    } catch {}
+  }
+  const refused = () => (version === undefined ? null : tooOld(name, version))
   function readMissing(): Promise<void> {
     if (reading) {
       readAgain = true
@@ -209,6 +225,7 @@ export function followRemote(
   }
   const reader = readServer(at, {
     up,
+    onConnect: () => void readVersion(),
     onChange: () => {
       // a project come: its token too
       void readMissing()
@@ -234,6 +251,8 @@ export function followRemote(
     const failed = reader.failed()
     if (s.state === 'down') return { name, url, state: 'down', error: s.error }
     if (s.state === 'up' && failed) return { name, url, state: 'down', error: failed }
+    const old = refused()
+    if (s.state === 'up' && old) return { name, url, state: 'down', error: old }
     return { name, url, state: s.state }
   }
 
@@ -254,6 +273,7 @@ export function followRemote(
       projects: () => reader.index(),
       token: dir => tokens.get(dir),
       readTokens: readMissing,
+      refused: () => (version === undefined ? `${name}'s workpad version is not read yet` : refused()),
     },
     close() {
       tokens = new Map()
@@ -271,11 +291,11 @@ export function followRemote(
 export function asLocal(p: IndexProject, name: string, folder: string, origin: string, several: boolean): IndexProject {
   return {
     ...p,
-    entry: name,
+    server: name,
     label: `${name}: ${several ? `${folder} › ${p.label}` : folder}`,
     base: `/${name}/${folder}${p.base}`,
     url: `${origin}${p.base}/`,
-    pages: p.pages.map(x => ({ ...x, url: origin + x.url })),
+    pads: p.pads.map(x => ({ ...x, url: origin + x.url })),
     chats: p.chats.map(c => ({ ...c, url: origin + c.url })),
   }
 }

@@ -86,7 +86,7 @@ for (const [name, engine] of [
       for (let i = 0; i < 3; i++)
         proj.cli(
           'append',
-          '--page',
+          '--pad',
           'p',
           '--type',
           'chat:message',
@@ -102,7 +102,7 @@ for (const [name, engine] of [
       for (let i = 0; i < 3; i++)
         proj.cli(
           'append',
-          '--page',
+          '--pad',
           'p',
           '--type',
           'chat:message',
@@ -125,7 +125,7 @@ for (const [name, engine] of [
       for (const n of ['one', 'two', 'three'])
         proj.cli(
           'append',
-          '--page',
+          '--pad',
           'p',
           '--type',
           'chat:message',
@@ -145,7 +145,7 @@ for (const [name, engine] of [
       const reading = await settledTop(page, 'Message two.')
       proj.cli(
         'append',
-        '--page',
+        '--pad',
         'p',
         '--type',
         'chat:message',
@@ -225,7 +225,7 @@ for (const [name, engine] of [
 
       // the agent replies in a's chat: a grows, above the reader
       for (let i = 0; i < 3; i++)
-        proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'a', text: LONG }))
+        proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'a', text: LONG }))
       await until('the replies, as markdown', () =>
         page.evaluate(
           () => document.querySelectorAll('form[name=a] .wp-chat-bubble[data-md] pre').length === 3 || null,
@@ -239,13 +239,13 @@ for (const [name, engine] of [
         JSON.stringify({
           id: 'a1',
           ts: new Date().toISOString(),
-          page: 'p',
+          pad: 'p',
           type: 'a',
           action: 'Send',
           data: { x: 'Yes' },
         }) + '\n',
       )
-      const watch = proj.spawn('listen', '--page', 'p')
+      const watch = proj.spawn('listen', '--pad', 'p')
       await until('the answer received', () => watch.output().includes('"a1"') || null, START)
       await proj.handle('a')
       await page.waitForSelector('form[name=a][data-wp-folded]')

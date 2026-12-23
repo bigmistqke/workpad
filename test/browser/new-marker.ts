@@ -27,6 +27,7 @@ import type { AddressInfo } from 'node:net'
 import type { BrowserContextOptions, Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { browser, project } from './project.ts'
+import { upToDate } from '../fixture.ts'
 
 export interface Probe {
   /** remember the page as it is now: what the next check compares with */
@@ -812,11 +813,12 @@ export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = '
   const pages = new Map<string, { title: string; hoursAgo: number; question: boolean }>()
   const file = (key: string) => {
     const [proj, name] = key.split('/')
-    return path.join(root, 'jobs', proj, '.workpad', 'pages', `${name}.md`)
+    return path.join(root, 'jobs', proj, '.workpad', 'pads', `${name}.md`)
   }
   const write = (key: string) => {
     const p = pages.get(key)!
     const f = file(key)
+    upToDate(path.join(root, 'jobs', key.split('/')[0]!))
     fs.mkdirSync(path.dirname(f), { recursive: true })
     // written whole, its time set, then put in place: the server never reads it half done
     const tmp = path.join(root, 'tmp.md')

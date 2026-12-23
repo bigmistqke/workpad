@@ -30,7 +30,7 @@ test('the unread pill going to a comment in a closed details unfolds it', { time
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'comments:new',
@@ -39,10 +39,10 @@ test('the unread pill going to a comment in a closed details unfolds it', { time
   )
   const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
   // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
-  proj.cli('append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
+  proj.cli('append', '--pad', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',

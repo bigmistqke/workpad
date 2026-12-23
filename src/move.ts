@@ -46,19 +46,19 @@ export function movePage(
   const repo = [from, to].find(id => id === '-' || id.startsWith('-/'))
   if (repo)
     throw new Error(
-      `${repo} is a file of the repository, not a page: mv moves the pages in .workpad/pages (a repository file moves with git mv; its events stay on its old path)`,
+      `${repo} is a file of the repository, not a pad: mv moves the pads in .workpad/pads (a repository file moves with git mv; its events stay on its old path)`,
     )
-  if (!isPageName(from)) throw new Error(`no page ${from}`)
-  if (!isPageName(to)) throw new Error(`${to}: a page is named like plan or task/plan`)
+  if (!isPageName(from)) throw new Error(`no pad ${from}`)
+  if (!isPageName(to)) throw new Error(`${to}: a pad is named like plan or task/plan`)
   if (from === to) throw new Error(`${from} is already there`)
   const source = path.join(proj.pagesDir, `${from}.md`)
   const target = path.join(proj.pagesDir, `${to}.md`)
-  if (!fs.existsSync(source)) throw new Error(`there is no page ${from}`)
-  if (fs.existsSync(target)) throw new Error(`there is a page ${to} already: nothing was moved`)
+  if (!fs.existsSync(source)) throw new Error(`there is no pad ${from}`)
+  if (fs.existsSync(target)) throw new Error(`there is a pad ${to} already: nothing was moved`)
   fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.renameSync(source, target)
-  const event = appendEvent(proj.eventsFile, { page: to, type: MOVED, data: { from } }, 'cli', by)
-  const on = read(proj.eventsFile).events.filter(e => e.page === to)
+  const event = appendEvent(proj.eventsFile, { pad: to, type: MOVED, data: { from } }, 'cli', by)
+  const on = read(proj.eventsFile).events.filter(e => e.pad === to)
   const chats = new Set(on.filter(e => e.type === CHAT_MESSAGE && typeof e.data?.chat === 'string').map(e => e.data.chat))
   return {
     from,

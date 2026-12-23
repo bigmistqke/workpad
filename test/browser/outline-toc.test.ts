@@ -39,7 +39,7 @@ async function setUp(t: { after(fn: () => Promise<void>): void }) {
   await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
   await page.setViewportSize({ width: 1000, height: 760 })
   const say = (chat: string, text: string) =>
-    proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+    proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
   say('pick', 'A is closer to what you said.')
   say('notes', 'A note for this section.')
   await page.goto(proj.url('c'))
@@ -68,7 +68,7 @@ test('numbered headings in the serif; questions and chats under them; the filter
   ])
 
   await show(page, 'all')
-  const page_chat = 'chat Questions or remarks about this page'
+  const page_chat = 'chat Questions or remarks about this pad'
   await becomes(() => lines(page), [
     '1 Plan',
     '  form Which one? *',

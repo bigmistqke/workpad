@@ -23,7 +23,7 @@ const PAGE = (withOld: boolean) =>
 const comment = (proj: Project, quote: string, before: string, after: string) =>
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'c',
     '--type',
     'comments:new',
@@ -31,7 +31,7 @@ const comment = (proj: Project, quote: string, before: string, after: string) =>
     JSON.stringify({ quote, before, after, block: 4, text: `about ${quote}` }),
   )
 const say = (proj: Project, chat: string, text: string) =>
-  proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+  proj.cli('append', '--pad', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
 
 /** The lines of ☰ as they read: a heading by its number and text, a line by its kind, title and marks. */
 const lines = (page: Page) =>
@@ -93,7 +93,7 @@ test(
         '  chat notes',
         '  chat old',
         '3 End',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     await show(page, 'forms')
@@ -109,7 +109,7 @@ test(
         '  comment “passage that will go”',
         '  chat notes',
         '  chat old',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     // the toggles, centred above the lines, both on
@@ -126,7 +126,7 @@ test(
     await toggles.locator('[data-kind=comments]').click()
     await becomes(
       () => lines(page),
-      ['2 Talk', '  chat notes', '  chat old', '  chat Questions or remarks about this page'],
+      ['2 Talk', '  chat notes', '  chat old', '  chat Questions or remarks about this pad'],
     )
     await becomes(() => toggles.locator('[data-kind=comments]').getAttribute('aria-pressed'), 'false')
     await toggles.locator('[data-kind=chats]').click()
@@ -175,7 +175,7 @@ test(
         '  comment “passage to comment”',
         '  chat notes',
         '3 End',
-        '  chat Questions or remarks about this page',
+        '  chat Questions or remarks about this pad',
       ],
     )
     await show(page, 'dangling')
@@ -247,7 +247,7 @@ test('what waits has its icon in the accent, the rest muted; Needs You has a dot
       return {
         form: of('.wp-outline-line[data-form=pick] > .wp-outline-open'),
         notes: of('.wp-outline-line[data-chat=notes] > .wp-outline-icon'),
-        page: of('.wp-outline-line[data-chat=page] > .wp-outline-icon'),
+        page: of('.wp-outline-line[data-chat=pad] > .wp-outline-icon'),
         comment: of('.wp-outline-line[data-comment] > .wp-outline-icon'),
       }
     })

@@ -11,14 +11,14 @@ import type { Mount, WpEvent } from '../../src/define.ts'
 import { PLAN, TICK, UPDATE, taskListsOn } from './state.ts'
 import { barOf, taskListWindow } from './window.ts'
 
-/** The block's props (index.ts): the task list's id and the page it was planned on. */
+/** The block's props (index.ts): the task list's id and the pad it was planned on. */
 export interface TaskBlockProps {
   id: string
-  page: string
+  pad: string
 }
 
-const mount: Mount<TaskBlockProps> = (el, { id, page }, api) => {
-  const own = page === api.page
+const mount: Mount<TaskBlockProps> = (el, { id, pad: page }, api) => {
+  const own = page === api.pad
   let elsewhere: WpEvent[] = []
   const events = own ? () => api.events() : () => elsewhere
   const drawn = taskListWindow(api, id, { page, events })
@@ -35,7 +35,7 @@ const mount: Mount<TaskBlockProps> = (el, { id, page }, api) => {
   async function load() {
     const n = ++loading
     try {
-      const q = `page=${encodeURIComponent(page)}&type=${[PLAN, TICK, UPDATE].join(',')}`
+      const q = `pad=${encodeURIComponent(page)}&type=${[PLAN, TICK, UPDATE].join(',')}`
       const res = await fetch(api.url(`/api/wp/events?${q}`))
       if (!res.ok || n !== loading) return
       elsewhere = await res.json()

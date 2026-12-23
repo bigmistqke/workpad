@@ -98,7 +98,7 @@ function chatOf(message: WpEvent, page: readonly WpEvent[]): string | null {
  * context may draw something in, which the page asks the server to draw (Api.message).
  */
 export function inChatAbout(message: WpEvent, events: readonly WpEvent[]): boolean {
-  const page = events.filter(e => e.page === message.page)
+  const page = events.filter(e => e.pad === message.pad)
   const chat = chatOf(message, page)
   const birth = chat ? page.find(e => e.type === CHAT_NEW && e.data?.chat === chat) : undefined
   return !!birth && typeof birth.data.about === 'string' && !!birth.data.source && birth.data.source !== DOCUMENT
@@ -113,7 +113,7 @@ export function inChatAbout(message: WpEvent, events: readonly WpEvent[]): boole
  */
 export function chatContext(message: WpEvent, events: readonly WpEvent[]): ChatContext | null {
   if (!contexts.size) return null
-  const page = events.filter(e => e.page === message.page)
+  const page = events.filter(e => e.pad === message.pad)
   const chat = chatOf(message, page)
   if (!chat) return null
   const birth = page.find(e => e.type === CHAT_NEW && e.data?.chat === chat)
@@ -121,7 +121,7 @@ export function chatContext(message: WpEvent, events: readonly WpEvent[]): ChatC
   const about = hook && typeof birth!.data.about === 'string' ? page.find(e => e.id === birth!.data.about) : undefined
   if (!hook || !about) return null
   try {
-    const got = hook(about, message, { id: message.page, events: page })
+    const got = hook(about, message, { id: message.pad, events: page })
     if (!got || typeof got.say !== 'string') return null
     return { say: cut(got.say.replace(/\s+/g, ' ').trim()), ...(typeof got.show === 'string' && got.show ? { show: got.show } : {}) }
   } catch (err) {

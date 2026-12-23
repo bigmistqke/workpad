@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
 import { createHub } from './hub.ts'
 import type { IndexProject } from './define.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-hub-single-')))
 const closers: (() => void)[] = []
@@ -30,8 +31,8 @@ async function listen(handle: http.RequestListener): Promise<number> {
 
 // the project, served on its own as `workpad serve` does, its port recorded in its server.json
 const dir = path.join(root, 'wt', 'solo')
-fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
+padsFolder(dir)
+fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
 const project = projectAt(dir)!
 const solo = createHub({ solo: project })
 await solo.ready()
@@ -53,7 +54,7 @@ test("a project's own server answers /api/wp/index with its one project", async 
   const [p, ...rest] = (await res.json()) as IndexProject[]
   assert.deepEqual(rest, [])
   assert.equal(p!.dir, dir)
-  assert.deepEqual(p!.pages.map(x => x.page), ['plan'])
+  assert.deepEqual(p!.pads.map(x => x.pad), ['plan'])
 })
 
 test('the hub lists it as dev: <folder>, its links at the server\'s own port, with what waits on it', async () => {
@@ -66,13 +67,13 @@ test('the hub lists it as dev: <folder>, its links at the server\'s own port, wi
   }
   assert.equal(all.length, 1)
   const [p] = all
-  assert.equal(p!.entry, 'dev')
+  assert.equal(p!.server, 'dev')
   assert.equal(p!.label, 'dev: solo')
   assert.equal(p!.base, '/dev/solo')
   assert.equal(p!.url, `http://localhost:${soloPort}/`)
-  assert.equal(p!.pages[0]!.url, `http://localhost:${soloPort}/plan`)
-  assert.equal(p!.pages[0]!.title, 'The plan')
-  assert.ok(p!.pages[0]!.open.length > 0)
+  assert.equal(p!.pads[0]!.url, `http://localhost:${soloPort}/plan`)
+  assert.equal(p!.pads[0]!.title, 'The plan')
+  assert.ok(p!.pads[0]!.open.length > 0)
   const html = await (await fetch(`${base}/`)).text()
   assert.ok(html.includes(`href="http://localhost:${soloPort}/plan"`))
 })

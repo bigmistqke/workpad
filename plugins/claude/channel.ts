@@ -28,7 +28,7 @@
  * pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
  * back. The hooks follow it there (index.ts).
  *
- * A page of an ssh remote the session follows (`workpad listen --channel --page mini:rg/develop/
+ * A page of an ssh remote the session follows (`workpad listen --channel --pad mini:rg/develop/
  * workpad-dev`, a subscription in this board's log) comes through the shared server: the channel holds
  * one line there for all of them (holdRemote), which relays their events (src/remote-relay.ts), each
  * pushed as remoteLine says it, with the commands that answer there.
@@ -54,7 +54,7 @@ import { registerChannel, takeMove } from '../../src/channel-moves.ts'
 import { claudeProcess, recordedSession, workpadAt } from './session.ts'
 
 const INSTRUCTIONS = [
-  'Messages from workpad arrive as <channel source="workpad">: a pong for `workpad agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your workpad pages (a form, a chat message, a comment), received already.',
+  'Messages from workpad arrive as <channel source="workpad">: a pong for `workpad agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your workpad pads (a form, a chat message, a comment), received already.',
   ANSWERS_NOTE,
 ].join(' ')
 
@@ -84,7 +84,7 @@ export async function channel(ctx: CommandContext) {
     const now = identity(raw)
     for (const id of [raw, now]) if (id) selves.add(id)
     if (now !== session) {
-      if (!now) problem('no CLAUDE_CODE_SESSION_ID: no pages to follow')
+      if (!now) problem('no CLAUDE_CODE_SESSION_ID: no pads to follow')
       else if (now !== started || session) problem('following another session than at start', { started, now })
       session = now
     }
@@ -135,16 +135,16 @@ export async function channel(ctx: CommandContext) {
       .unfollowed(
         (e, again, from) =>
           notify(unfollowedLine(e, again, from), {
-            page: e.page,
+            pad: e.pad,
             id: e.id,
             type: e.type,
             ...(from && { project: from.project }),
           }),
         { agent: session, signal: unfollowed.stop.signal },
       )
-      .catch(err => problem('taking the unfollowed pages failed', String(err)))
+      .catch(err => problem('taking the unfollowed pads failed', String(err)))
   }
-  // The pages of ssh remotes the session follows (`workpad listen --channel --page mini:rg/develop/
+  // The pages of ssh remotes the session follows (`workpad listen --channel --pad mini:rg/develop/
   // workpad-dev`, a subscription in this board's log): one line to the shared server for all of
   // them, which relays their events (src/remote-relay.ts); made again when they change
   let remote: { key: string; line: { close(): void } } | null = null
@@ -152,7 +152,7 @@ export async function channel(ctx: CommandContext) {
     const config = readMachineConfig()
     const names = config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
     const pages = session
-      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.page, names)).map(e => e.page))].sort()
+      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.pad, names)).map(e => e.pad))].sort()
       : []
     const key = pages.length ? `${session}\n${pages.join('\n')}` : ''
     if (remote?.key === key) return
@@ -170,9 +170,9 @@ export async function channel(ctx: CommandContext) {
           onEvent: e => {
             // its own, under another of the ids it went by
             if ((e.by && selves.has(e.by)) || (e.session && selves.has(e.session))) return
-            notify(remoteLine(e), { page: e.page, id: e.id, type: e.type })
+            notify(remoteLine(e), { pad: e.pad, id: e.id, type: e.type })
           },
-          onProblem: (page, error) => problem("a remote's page can't be followed now", { page, error }),
+          onProblem: (page, error) => problem("a remote's pad can't be followed now", { pad: page, error }),
         },
       ),
     }
@@ -207,10 +207,10 @@ export async function channel(ctx: CommandContext) {
       // its pong is confirmed on its board: the command says where
       notify(meta.type === 'pong' ? content.replace(/`workpad agent ping (\w+)`/, `\`workpad ${at} agent ping $1\``) : content, meta)
     })
-    child.on('error', err => problem('the channel on another board failed', { dir, err: String(err) }))
+    child.on('error', err => problem('the channel on another project failed', { dir, err: String(err) }))
     child.on('exit', code => {
       if (relay?.child !== child) return
-      problem('the channel on another board ended', { dir, code })
+      problem('the channel on another project ended', { dir, code })
       relay = null
     })
     const call = (msg: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
@@ -267,7 +267,7 @@ export async function channel(ctx: CommandContext) {
       followedFor = { session, stop: new AbortController() }
     }
     const all = followedFor.stop.signal
-    const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
+    const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.pad)
     // a page it no longer hears (its role changed, it was unsubscribed): let go
     for (const [page, f] of followed)
       if (!pages.includes(page)) {
@@ -275,7 +275,7 @@ export async function channel(ctx: CommandContext) {
         followed.delete(page)
       }
     // received as it is sent: the agent confirmed that what this sends reaches it
-    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again, readLog), { page: e.page, id: e.id, type: e.type })
+    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again, readLog), { pad: e.pad, id: e.id, type: e.type })
     // what the session hears, read once a round, when it takes a page on or one it heard from its
     // confirm on may have become its own
     let heard: Hearing | null = null
@@ -289,8 +289,8 @@ export async function channel(ctx: CommandContext) {
         // heard from then on, and the session's now: what was waiting before comes after all
         if (f.fresh && !fresh)
           void ctx
-            .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
-            .catch(err => problem('handing out failed', { page, err: String(err) }))
+            .handOut({ pad: page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
+            .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
         f.fresh = fresh
         continue
       }
@@ -305,7 +305,7 @@ export async function channel(ctx: CommandContext) {
       // a page taken on through the channel: what is new, not the past someone already received;
       // one heard only through '*': what comes after the session came to hear it
       void ctx
-        .handOut({ page, exact: true }, push, {
+        .handOut({ pad: page, exact: true }, push, {
           agent: session,
           aliases: selves,
           ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),
@@ -313,7 +313,7 @@ export async function channel(ctx: CommandContext) {
           catchUpTo: takenAt,
           signal,
         })
-        .catch(err => problem('handing out failed', { page, err: String(err) }))
+        .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
     }
   }
 
@@ -347,7 +347,7 @@ export async function channel(ctx: CommandContext) {
 
   // one round at a time: two at once would both take a page on that neither had yet, and push its
   // answers twice. One asked for meanwhile runs after it
-  const round = serially(() => follow().catch(err => problem('finding the session’s pages failed', String(err))))
+  const round = serially(() => follow().catch(err => problem('finding the session’s pads failed', String(err))))
   await round()
   setInterval(() => void round(), timer('channelRound'))
   await new Promise(() => {})

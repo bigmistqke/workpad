@@ -15,13 +15,13 @@ export default async function (c: Ctx): Promise<number | void> {
   // mistake); an answer after it opens one again (status.ts, SETTLE)
   const proj = needProject()
   const target = positionals[0]
-  if (!target) throw new Error('usage: workpad settle <page|file> <form>… | --all')
+  if (!target) throw new Error('usage: workpad settle <pad|file> <form>… | --all')
   const p = await pageStatus(proj, target)
   const named = positionals.slice(1)
   if (named.length && opts.all) throw new Error('settle takes forms or --all, not both')
   if (!named.length && !opts.all)
     throw new Error(
-      `name the forms to settle, or --all for every open one: open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
+      `name the forms to settle, or --all for every open one: open on ${p.pad} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
     )
   // --replace-with: the form on the page becomes what was decided, in the same step. Made first,
   // so a form the page doesn't have settles nothing
@@ -31,28 +31,38 @@ export default async function (c: Ctx): Promise<number | void> {
     const name = named[0]!
     // a form the reader answered stays: it folds into its box with their answer and its chat,
     // which is how the page shows the decision; a callout in its place would take them off it
-    const answered = readEvents(proj.eventsFile).some(e => e.page === p.page && e.type === name && fromReader(e))
+    const answered = readEvents(proj.eventsFile).some(e => e.pad === p.pad && e.type === name && fromReader(e))
     if (answered)
       throw new Error(
-        `the reader answered ${name} on ${p.page}: it stays, folded into its box with their answer. ` +
+        `the reader answered ${name} on ${p.pad}: it stays, folded into its box with their answer. ` +
           `--replace-with is for a question nobody answered; change the text around the form instead`,
+      )
+    // a chat whose last message is the reader's is waiting for an answer: it would be left without
+    // its form, and the reader without a reply
+    const chat = readEvents(proj.eventsFile).filter(
+      e => e.pad === p.pad && e.type === 'chat:message' && e.data?.chat === name,
+    )
+    if (chat.length && fromReader(chat[chat.length - 1]!))
+      throw new Error(
+        `the chat of ${name} on ${p.pad} has a message from the reader without an answer: ` +
+          `answer it in the chat first (workpad append), or settle without replacing (workpad settle ${p.pad} ${name})`,
       )
     const source = fs.readFileSync(p.file, 'utf8')
     let markdown = readInput(opts['replace-with'], '--replace-with')
     // the form's chat stays where the form was, when it has messages: a chat block of its name
     // after the decision (unless the decision brings one), so it isn't left off the page
     const talked = readEvents(proj.eventsFile).some(
-      e => e.page === p.page && e.type === 'chat:message' && e.data?.chat === name,
+      e => e.pad === p.pad && e.type === 'chat:message' && e.data?.chat === name,
     )
     if (talked && !chatNames(markdown).includes(name)) markdown = `${markdown.trimEnd()}\n\n::chat{name=${name}}\n`
     replaced = setBlock(source, `form:${name}`, markdown)
   }
   const { forms, skipped } = settleForms(proj.eventsFile, p, opts.all ? 'all' : named, await whoAmI(proj))
   for (const { name, state } of skipped) console.error(`workpad: ${name} isn't open (${state}): left as it is`)
-  console.log(forms.length ? `settled on ${p.page}: ${forms.join(', ')}` : `nothing to settle on ${p.page}`)
+  console.log(forms.length ? `settled on ${p.pad}: ${forms.join(', ')}` : `nothing to settle on ${p.pad}`)
   if (replaced !== null) {
     fs.writeFileSync(p.file, replaced)
-    console.log(`replaced the form ${named[0]} on ${p.page}`)
+    console.log(`replaced the form ${named[0]} on ${p.pad}`)
   }
   return
 }

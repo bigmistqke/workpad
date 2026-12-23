@@ -107,13 +107,13 @@ function reachesInto(g: string, rel: string): boolean {
 
 /** The filter for a project's `files` setting (anything but an object: everything but the always-excluded). */
 /**
- * Inside a `.workpad/` folder, at any depth: anything but its pages. That is workpad's own state:
+ * Inside a `.workpad/` folder, at any depth: anything but its pads. That is workpad's own state:
  * the project's token, the log, plugins' data and files (a chat's pictures, which it serves itself). Never shown or
- * served as a file, whatever the config says; the pages folder stays, for pictures beside a page.
+ * served as a file, whatever the config says; the pads folder stays, for pictures beside a pad.
  */
 export function ownState(rel: string): boolean {
   const segs = rel.split('/')
-  return segs.some((s, i) => s === '.workpad' && i + 1 < segs.length && segs[i + 1] !== 'pages')
+  return segs.some((s, i) => s === '.workpad' && i + 1 < segs.length && segs[i + 1] !== 'pads')
 }
 
 export function fileFilter(files?: boolean | FilesConfig): FileFilter {

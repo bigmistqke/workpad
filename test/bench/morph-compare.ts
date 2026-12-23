@@ -57,7 +57,7 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     await b.close()
     await proj.close()
   })
-  const say = (text: string) => ['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })]
+  const say = (text: string) => ['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })]
   const messages: string[][] = []
   for (let i = 0; i < 30; i++) {
     if (i === 10) messages.push(say(':::iframe[Sketch]{height=120}\n<p>A sketch.</p>\n:::'))
@@ -73,7 +73,7 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
   }
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'p',
     '--type',
     'comments:new',

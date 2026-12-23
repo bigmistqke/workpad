@@ -1,4 +1,4 @@
-/** The `workpad root` command: prints the folder of the current project. */
+/** The `workpad where` command: prints the folder where the current project's pads go. */
 import fs from 'node:fs'
 import type { Ctx } from './context.ts'
 

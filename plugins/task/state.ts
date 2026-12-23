@@ -129,7 +129,7 @@ export function parseMove(
   const [first, ...rest] = args
   if (first === undefined) throw new Error('say how far: `<n>/<total> "<note>"` or `"<note>"`')
   if (first === 'done' || first === 'failed')
-    throw new Error(`\`workpad task ${first} <page> <id> "<note>"\` ends a task list; \`task log\` logs it`)
+    throw new Error(`\`workpad task ${first} <pad> <id> "<note>"\` ends a task list; \`task log\` logs it`)
   let n: number | null = null
   let total: number | null = null
   let state: TaskState = 'running'
@@ -172,7 +172,7 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
     const d = e.data ?? {}
     const id = typeof d.id === 'string' ? d.id : ''
     if (!id) continue
-    const key = keyOf(e.page, id)
+    const key = keyOf(e.pad, id)
     const before = out.get(key)
     const state: TaskState = d.state === 'done' || d.state === 'failed' ? d.state : 'running'
     const n = num(d.n)
@@ -182,7 +182,7 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
     const started = fresh ? e.ts : before.started
     const plan = d.plan && typeof d.plan === 'object' ? (d.plan as Record<string, unknown>) : null
     out.set(key, {
-      page: e.page,
+      page: e.pad,
       id,
       n,
       total,
@@ -208,7 +208,7 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
 
 /** The task lists of one page, in the order they first appeared. */
 export const taskListsOn = (events: WpEvent[], page: string): TaskList[] => [
-  ...taskListsOf(events.filter(e => e.page === page)).values(),
+  ...taskListsOf(events.filter(e => e.pad === page)).values(),
 ]
 
 /** The running ones of every page, the latest moved first: by time, and moved in the same
@@ -216,7 +216,7 @@ export const taskListsOn = (events: WpEvent[], page: string): TaskList[] => [
 export function running(events: WpEvent[]): TaskList[] {
   const last = new Map<string, number>()
   events.forEach((e, i) => {
-    if (e.type === UPDATE && typeof e.data?.id === 'string') last.set(keyOf(e.page, e.data.id), i)
+    if (e.type === UPDATE && typeof e.data?.id === 'string') last.set(keyOf(e.pad, e.data.id), i)
   })
   const at = (p: TaskList) => last.get(keyOf(p.page, p.id)) ?? 0
   return [...taskListsOf(events).values()]
@@ -237,6 +237,29 @@ export const isOverdue = (p: TaskList, now: number): boolean => p.state === 'run
 
 /** `1,413` */
 export const thousands = (n: number) => n.toLocaleString('en-US')
+
+/**
+ * From how many task lists they are said together, as one: on a page they share one card in the
+ * corner (client.ts), on the overview one line on their page's row (src/pages/render.ts).
+ */
+export const SHARED_FROM = 3
+
+/**
+ * What task lists said together say: how many (`6 task lists`), the steps done of all the steps of
+ * those with a count (a done one's all done), and the one that moved last (moved in the same
+ * millisecond, the later in the list). `done` and `total` are 0 when none has a count.
+ */
+export function together<T extends Pick<TaskList, 'n' | 'total' | 'ts'> & { state?: TaskState }>(
+  lists: T[],
+): { text: string; done: number; total: number; newest: T } {
+  const counted = lists.filter(p => p.total)
+  return {
+    text: `${lists.length} task lists`,
+    total: counted.reduce((sum, p) => sum + p.total!, 0),
+    done: counted.reduce((sum, p) => sum + (p.state === 'done' ? p.total! : (p.n ?? 0)), 0),
+    newest: lists.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a)),
+  }
+}
 
 /** `287 / 1,413`, or '' without a count. */
 export const countText = (p: Pick<TaskList, 'n' | 'total'>) =>
@@ -270,7 +293,7 @@ export function line(p: TaskList, now: number): string {
 
 /** What the server appends for a stale task list, once due: an event's input. */
 export interface Nudge {
-  page: string
+  pad: string
   type: typeof STALE | typeof OVERDUE
   data: { id: string; to: string | null; nudge: string; since: string; at: string }
 }
@@ -300,7 +323,7 @@ export function nudgesDue(
   const last = new Map<string, number>()
   for (const e of events)
     if ((e.type === STALE || e.type === OVERDUE) && e.by === NUDGER && typeof e.data?.id === 'string')
-      last.set(keyOf(e.page, e.data.id), Date.parse(typeof e.data.at === 'string' ? e.data.at : e.ts))
+      last.set(keyOf(e.pad, e.data.id), Date.parse(typeof e.data.at === 'string' ? e.data.at : e.ts))
   const out: Nudge[] = []
   for (const p of taskListsOf(events).values()) {
     const overdue = isOverdue(p, now)
@@ -309,7 +332,7 @@ export function nudgesDue(
     // nudged, whenever it moved since, and not long enough ago: the clock counts from the last nudge sent
     if (before != null && now - before < every) continue
     out.push({
-      page: p.page,
+      pad: p.page,
       type: overdue ? OVERDUE : STALE,
       data: {
         id: p.id,
@@ -326,6 +349,6 @@ export function nudgesDue(
 /** The nudges for `page` and `id` no agent marked handled: `workpad task log`, `done` or `failed` handles them. */
 export function openNudges(events: WpEvent[], page: string, id: string, handled: Set<string>): WpEvent[] {
   return events.filter(
-    e => (e.type === STALE || e.type === OVERDUE) && e.page === page && e.data?.id === id && !handled.has(e.id),
+    e => (e.type === STALE || e.type === OVERDUE) && e.pad === page && e.data?.id === id && !handled.has(e.id),
   )
 }

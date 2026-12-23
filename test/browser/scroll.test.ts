@@ -126,7 +126,7 @@ test(
     // a chat's messages are drawn after the page: a link to one waits for it
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       's',
       '--type',
       'chat:message',
@@ -155,7 +155,7 @@ test('a link to a chat taller than the view opens it at its end: the newest mess
   // many messages each, so either chat is much taller than the view once they are drawn
   for (const chat of ['long', 'asked'])
     for (let i = 0; i < 30; i++)
-      proj.cli('append', '--page', 's', '--type', 'chat:message', '--data', JSON.stringify({ chat, text: `${chat} message ${i}.\n\n${filler(3, 'Line')}` }))
+      proj.cli('append', '--pad', 's', '--type', 'chat:message', '--data', JSON.stringify({ chat, text: `${chat} message ${i}.\n\n${filler(3, 'Line')}` }))
   const boxInView = (chat: string) =>
     page.evaluate(c => {
       const el = document.getElementById(`chat:${c}`)

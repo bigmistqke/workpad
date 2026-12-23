@@ -14,16 +14,16 @@ export default async function (c: Ctx): Promise<number | void> {
 
   // a page that has done its job leaves the pages and the log, archived or not (src/remove.ts)
   const target = positionals[0]
-  if (!target) throw new Error(`usage: workpad ${cmd} <page|file>`)
+  if (!target) throw new Error(`usage: workpad ${cmd} <pad|file>`)
   const proj = needProject()
   const id = pageNow(proj, target)
   if (id.startsWith('-/'))
     throw new Error(
-      `${target} is a file of the repository, not a page: ${cmd} is for the pages in ${relFile(proj.pagesDir)}`,
+      `${target} is a file of the repository, not a pad: ${cmd} is for the pads in ${relFile(proj.pagesDir)}`,
     )
   // nothing to remove: said before anything else
-  if (!fs.existsSync(path.join(proj.pagesDir, `${id}.md`)) && !readEvents(proj.eventsFile).some(e => e.page === id)) {
-    console.error(`workpad: there is no page ${id}, nor events of it`)
+  if (!fs.existsSync(path.join(proj.pagesDir, `${id}.md`)) && !readEvents(proj.eventsFile).some(e => e.pad === id)) {
+    console.error(`workpad: there is no pad ${id}, nor events of it`)
     exit(1)
   }
   // an agent still waiting on it would wait on nothing
@@ -31,8 +31,8 @@ export default async function (c: Ctx): Promise<number | void> {
   if (base) {
     try {
       const listening = (
-        (await (await fetch(`${base}/api/wp/listeners?page=${encodeURIComponent(id)}`)).json()) as Listener[]
-      ).filter(l => l.page === id)
+        (await (await fetch(`${base}/api/wp/listeners?pad=${encodeURIComponent(id)}`)).json()) as Listener[]
+      ).filter(l => l.pad === id)
       if (listening.length)
         console.error(
           `workpad: ${listening.length} still listen${listening.length > 1 ? '' : 's'} on ${id}; stop ${listening.length > 1 ? 'them' : 'it'}, ${listening.length > 1 ? 'they' : 'it'} will hear nothing more`,

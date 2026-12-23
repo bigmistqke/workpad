@@ -19,6 +19,14 @@ import { listen } from './listen.ts'
 import { giveStdin, readStdin } from './stdin.ts'
 import { filesThroughStdin, remoteAddress, runRemote, type Remote } from './remote.ts'
 import { createContext, type Base, type Ctx } from './commands/context.ts'
+import { isNewProject, ownRefusal } from './steps.ts'
+import { migrations } from './migrations.ts'
+
+/**
+ * The commands a project with migration steps left still runs: the one that runs them, those that
+ * only say something, and `serve`, whose server compares every owner's steps itself as it starts.
+ */
+const RUN_UNMIGRATED = new Set([undefined, 'migrate', 'where', 'help', 'init', 'serve'])
 
 /** The options of the commands, parsed as `workpad <command> <options>` takes them. */
 const parse = (args: string[]) =>
@@ -29,7 +37,7 @@ const parse = (args: string[]) =>
     allowPositionals: true,
     options: {
       // more than once for listen only: several pages at a time
-      page: { type: 'string', multiple: true },
+      pad: { type: 'string', multiple: true },
       type: { type: 'string' },
       data: { type: 'string' },
       timeout: { type: 'string' },
@@ -70,6 +78,10 @@ const parse = (args: string[]) =>
       json: { type: 'boolean' },
       // tick: the box turned back
       untick: { type: 'boolean' },
+      // migrate: each changed line; the last copy put back; every project of the machine's root
+      diff: { type: 'boolean' },
+      undo: { type: 'boolean' },
+      root: { type: 'boolean' },
       // -C after the command, as before it
       C: { type: 'string', short: 'C' },
     },
@@ -85,7 +97,7 @@ export type Parsed = ReturnType<typeof parse>
 export function progressAsTask(args: string[]): string {
   const quote = (a: string) => (/^[\w./:@%+=,-]+$/.test(a) ? a : `"${a.replace(/(["\\$`])/g, '\\$1')}"`)
   const [page, id, first, ...rest] = args
-  if (!page || !id) return 'workpad task log <page> <id> [<n>/<total>] "<note>"'
+  if (!page || !id) return 'workpad task log <pad> <id> [<n>/<total>] "<note>"'
   const words =
     first === 'done' || first === 'failed'
       ? [first, page, id, ...rest]
@@ -241,13 +253,13 @@ export async function run(args: string[], io: Io): Promise<number> {
     delete process.env.WORKPAD_PROJECT
     const project = projectAt(start.dir)
 
-    /** Every --page given; only listen takes more than one. */
-    const pagesGiven: string[] = (opts.page as string[] | undefined) ?? []
+    /** Every --pad given; only listen takes more than one. */
+    const pagesGiven: string[] = (opts.pad as string[] | undefined) ?? []
     if (pagesGiven.length > 1 && cmd !== 'listen') {
-      console.error(`workpad: ${cmd} takes --page once; only listen takes several`)
+      console.error(`workpad: ${cmd} takes --pad once; only listen takes several`)
       exit(1)
     }
-    /** The one --page of a command that takes one. */
+    /** The one --pad of a command that takes one. */
     const pageOpt: string | undefined = pagesGiven[0]
 
     const base: Base = {
@@ -269,6 +281,17 @@ export async function run(args: string[], io: Io): Promise<number> {
       leadingC,
       trailingC,
     }
+    // a new project with no record (a fresh clone) is recorded at every owner's newest number on
+    // its first use, before it has data a step would change. Dynamic: the plugins' numbers need its
+    // config loaded, which only this once does
+    if (project && cmd !== 'init' && cmd !== 'help' && isNewProject(project.wp))
+      await (await import('./migrate.ts')).recordNew(project)
+    // data older than this workpad (or newer) is never read as if it weren't: from workpad's own
+    // steps alone here, one small file read; where plugins load, every owner's (src/migrate.ts)
+    if (project && !RUN_UNMIGRATED.has(cmd)) {
+      const refusal = ownRefusal(project.wp, migrations)
+      if (refusal) fail(new Error(refusal))
+    }
     const c: Ctx = { ...base, ...createContext(base) }
     let code: number | void
     switch (cmd) {
@@ -281,8 +304,8 @@ export async function run(args: string[], io: Io): Promise<number> {
       case 'init':
         code = await (await import('./commands/init.ts')).default(c)
         break
-      case 'root':
-        code = await (await import('./commands/root.ts')).default(c)
+      case 'where':
+        code = await (await import('./commands/where.ts')).default(c)
         break
       case 'new':
         code = await (await import('./commands/new.ts')).default(c)
@@ -374,6 +397,9 @@ export async function run(args: string[], io: Io): Promise<number> {
         break
       case 'skill':
         code = await (await import('./commands/skill.ts')).default(c)
+        break
+      case 'migrate':
+        code = await (await import('./commands/migrate.ts')).default(c)
         break
       default:
         code = await (await import('./commands/help.ts')).default(c)

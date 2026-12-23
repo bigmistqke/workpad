@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import path from 'node:path'
-import type { AttentionItem, Listener, PageStatus, PagesSource, Rendered, StoredPage, WpEvent } from '../define.ts'
+import type { AttentionItem, Listener, PadStatus, PadsSource, Rendered, StoredPad, WpEvent } from '../define.ts'
 import { chatNew, CHAT_NEW, DOCUMENT, forAgent, readEvents } from '../events.ts'
 import type { FormDetail } from '../pages/markdown.ts'
 import { chatForms, headingTitle } from '../pages/markdown.ts'
@@ -42,12 +42,12 @@ export function createRendering({ project, base, projectName, config }: ServerCo
 
 
   /** A config that failed to load: the page as stored, as text, under the error. */
-  function rawRender(page: StoredPage): Rendered {
+  function rawRender(page: StoredPad): Rendered {
     const list = (items: [string, string][]) =>
       html`<ul>
         ${items.map(([href, text]) => html`<li><a href="${href}">${text}</a></li>`)}
       </ul>`
-    if (page.kind === 'pages') return { html: list(page.pages.map(p => [`${base}/${p.id}`, p.id])) }
+    if (page.kind === 'pads') return { html: list(page.pads.map(p => [`${base}/${p.id}`, p.id])) }
     if (page.kind === 'folder') {
       return {
         html: list(
@@ -71,21 +71,21 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     asset: deps.asset,
     urlFor: site.urlFor,
     base,
-    ...(entry && { entry: { name: entry, label } }),
+    ...(entry && { server: { name: entry, label } }),
   })
 
   /** Render a stored page as markdown, with the plugins' blocks, and anything the reader should be told. */
-  async function render(page: StoredPage): Promise<Render> {
+  async function render(page: StoredPad): Promise<Render> {
     const { pages, errors } = await config()
     const notices = errors.map(e => `config: ${(e as Error).message}`)
-    if (page.kind === 'page' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
+    if (page.kind === 'pad' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
     let out: Rendered
     let rendered = !!pages
     try {
       out = pages ? await pages.render(page, context()) : rawRender(page)
     } catch (err) {
       console.error('render:', err)
-      notices.push(`the page failed to render: ${(err as Error).message}`)
+      notices.push(`the pad failed to render: ${(err as Error).message}`)
       out = rawRender(page)
       rendered = false
     }
@@ -94,7 +94,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     // a chat its markdown draws, rendered for the first time: its birth in the log (chat-new.ts), once.
     // Only a page on disk (`mtime`), not a source rendered before it is written nor the page that
     // says a page isn't there
-    if (rendered && pages && page.kind === 'page' && page.mtime != null) {
+    if (rendered && pages && page.kind === 'pad' && page.mtime != null) {
       try {
         chatNew(project.eventsFile, page.id, pages.asks(page).chats, DOCUMENT)
       } catch (err) {
@@ -203,7 +203,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     return now
   }
 
-  async function snapshot(listed: PagesSource['pages'], events = readEvents(project.eventsFile)): Promise<ProjectStatus> {
+  async function snapshot(listed: PadsSource['pads'], events = readEvents(project.eventsFile)): Promise<ProjectStatus> {
     const { pages: renderer, handedOut, forReader, anchors, roles } = await config()
     // each page's messages, the log gone through once instead of once for every chat of every page
     const messages = new Map<string, WpEvent[]>()
@@ -212,13 +212,13 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const opened = new Map<string, Set<string>>()
     for (const e of events) {
       if (e.type === CHAT_NEW && typeof e.data?.chat === 'string' && e.data.source !== DOCUMENT) {
-        opened.set(e.page, (opened.get(e.page) ?? new Set()).add(e.data.chat))
+        opened.set(e.pad, (opened.get(e.pad) ?? new Set()).add(e.data.chat))
         continue
       }
       if (!isAgentMessage(e)) continue
-      const own = messages.get(e.page)
+      const own = messages.get(e.pad)
       if (own) own.push(e)
-      else messages.set(e.page, [e])
+      else messages.set(e.pad, [e])
     }
     const pages = await Promise.all(
       listed.map(async p => {
@@ -245,7 +245,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
   }
 
   /**
-   * What waits for the reader on page `id` (PageStatus.attention), and the last of the page's events
+   * What waits for the reader on page `id` (PadStatus.attention), and the last of the page's events
    * it was worked out from (`upTo`): a tab takes off what it did since itself (the runtime).
    */
   async function attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }> {
@@ -254,17 +254,17 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     const p = listed.find(x => x.id === id) ?? listed[0]
     if (!p) return { items: [], upTo: null }
     const items = (await snapshot([p], events)).pages[0]?.attention ?? []
-    return { items, upTo: events.findLast(e => e.page === p.id)?.id ?? null }
+    return { items, upTo: events.findLast(e => e.pad === p.id)?.id ?? null }
   }
 
   /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
-  async function status(only: string | null): Promise<PageStatus[]> {
+  async function status(only: string | null): Promise<PadStatus[]> {
     const events = readEvents(project.eventsFile)
     return (await snapshot(site.pages(events).filter(p => !only || p.id === only || p.id.startsWith(only + '/')), events)).pages
   }
 
   /** A list of pages, with when each was last answered and how much waits on it, from one status. */
-  async function withStatus(pages: PagesSource['pages']): Promise<PagesSource['pages']> {
+  async function withStatus(pages: PadsSource['pads']): Promise<PadsSource['pads']> {
     const s = await snapshot(pages)
     pages.forEach((p, i) => {
       p.awaiting = awaiting(s.pages[i]!)
@@ -282,7 +282,7 @@ export function createRendering({ project, base, projectName, config }: ServerCo
     if (!pages) return { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) }
     // the page's file, which relative files resolve from: never one outside the project
     const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`, project.dir)
-    if (!file) throw failure(`no page ${id}`, 400)
+    if (!file) throw failure(`no pad ${id}`, 400)
     const out = await Promise.all(
       texts.map(text => {
         // islands keyed by the text, so the same text asked again mounts the same way

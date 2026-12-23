@@ -33,8 +33,8 @@ export const DOCK_BUTTON = html`<template data-wp-window-button for="[data-wp-do
     data-wp-frame="dock-button"
     command="--undock-to"
     commandfor=""
-    title="Back to the page, where it is"
-    aria-label="go to it on the page"
+    title="Back to the pad, where it is"
+    aria-label="go to it on the pad"
   >↖</button
   ><button
     type="button"
@@ -42,7 +42,7 @@ export const DOCK_BUTTON = html`<template data-wp-window-button for="[data-wp-do
     data-wp-frame="dock-button"
     command="--undock"
     commandfor=""
-    title="Put it back where it is on the page"
+    title="Put it back where it is on the pad"
     aria-label="put it back"
   >${raw(CLOSE_ICON)}</button
 ></template>`

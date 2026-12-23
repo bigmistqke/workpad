@@ -15,7 +15,7 @@
  * not showing still take their room (style.css): hidden until found, they would take none; there a
  * link or a jump to one shows it by `wp-reveal`, and Find-in-page doesn't reach it.
  */
-import type { Api, PageHandle, PluginMount } from '../../src/define'
+import type { Api, PadHandle, PluginMount } from '../../src/define'
 import { setAttr, setUntilFound } from '../../src/client/dom'
 
 const windows = () => [...document.querySelectorAll<HTMLElement>('#wp-main .wp-tabs-window')]
@@ -79,7 +79,7 @@ const typing = (el: Element | null) =>
   !!el?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
 
 let listening = false
-const mount: PluginMount = (_el: HTMLElement, _handle: PageHandle, core: Api) => {
+const mount: PluginMount = (_el: HTMLElement, _handle: PadHandle, core: Api) => {
   apply()
   core.onRendered(apply)
   if (listening) return

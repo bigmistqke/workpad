@@ -23,7 +23,7 @@ function pageOf(proj: Project, session: string, name: string) {
 function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
       '\n',
   )
 }
@@ -92,7 +92,7 @@ test(
     answer(proj.dir, 'mine', 'a1')
     // the channel listens on the page once confirmed; what it gets it would have said by now
     await until('the channel listens on the page', async () =>
-      ((await (await fetch(proj.url('api/wp/listeners?page=mine'))).json()) as unknown[]).length ? true : null,
+      ((await (await fetch(proj.url('api/wp/listeners?pad=mine'))).json()) as unknown[]).length ? true : null,
     )
     await still(1500)
     assert.equal(oc.prompts.length, 1, 'nothing while the session is busy')
@@ -111,7 +111,7 @@ test(
     await oc.message('s1', text)
     await oc.idle('s1')
     const sent = await until('sent on', () => oc.prompts[2])
-    assert.match(sent.body.parts[0].text, /^\[workpad\] On your workpad page mine: .*workpad handled a1/)
+    assert.match(sent.body.parts[0].text, /^\[workpad\] On your pad mine: .*workpad handled a1/)
     assert.equal(sent.body.agent, 'build')
     assert.deepEqual(sent.body.model, { providerID: 'p', modelID: 'm' })
     await oc.idle('s1')

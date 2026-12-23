@@ -17,7 +17,7 @@ test(
   async t => {
     const proj = await project({ pages: { other: '# Other\n\nText.\n' } })
     t.after(() => proj.close())
-    const file = (id: string) => path.join(proj.dir, '.workpad', 'pages', `${id}.md`)
+    const file = (id: string) => path.join(proj.dir, '.workpad', 'pads', `${id}.md`)
 
     const refused = proj.run(['new', 'design/plan', '--file', '-'], { input: BAD })
     assert.equal(refused.status, 1, refused.stderr)
@@ -26,7 +26,7 @@ test(
     assert.match(refused.stdout, /a link to `other#form:nope`, which other doesn't have/)
     assert.match(refused.stderr, /nothing was written/)
     assert.equal(fs.existsSync(file('design/plan')), false, 'no file')
-    assert.equal(proj.events().filter(e => e.page === 'design/plan').length, 0, 'nothing in the log for it')
+    assert.equal(proj.events().filter(e => e.pad === 'design/plan').length, 0, 'nothing in the log for it')
 
     // the same name again, from standard input: it is still free
     const made = proj.run(['new', 'design/plan', '--file', '-'], { input: GOOD })
@@ -51,7 +51,7 @@ test(
 )
 
 test(
-  'new: an open tab says "New page: <title>", and a click opens it; the new page\'s own tab is not told',
+  'new: an open tab says "New pad: <title>", and a click opens it; the new page\'s own tab is not told',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { home: '# Home\n\nText.\n' } })
@@ -69,7 +69,7 @@ test(
     assert.equal(made.status, 0, made.stderr)
     const toast = page.locator('.wp-toast[data-toast=created]')
     await toast.waitFor({ state: 'visible' })
-    await becomes(async () => (await toast.textContent())?.trim(), 'New page: A fresh page')
+    await becomes(async () => (await toast.textContent())?.trim(), 'New pad: A fresh page')
 
     await toast.click()
     await page.waitForURL(proj.url('fresh'))
@@ -85,20 +85,20 @@ test(
     // nothing in the log: a name with events stays taken, and the page would be made as later-2
     await waiting.waitForTimeout(1500)
     assert.deepEqual(
-      proj.events().filter(e => e.page === 'later'),
+      proj.events().filter(e => e.pad === 'later'),
       [],
       'nothing in the log for a page not made yet',
     )
     const later = proj.run(['new', 'later', '--file', '-'], { input: '# Later\n' })
     assert.equal(later.status, 0, later.stderr)
     assert.equal(later.stdout.trim(), proj.url('later'), 'made under the name its tab waits at')
-    await page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' }).waitFor({ state: 'visible' })
+    await page.locator('.wp-toast[data-toast=created]', { hasText: 'New pad: Later' }).waitFor({ state: 'visible' })
     await until('the page in its tab', () =>
       waiting.evaluate(() => document.querySelector('h1')?.textContent === 'Later' || null),
     )
     await becomes(() => waiting.locator('.wp-toast[data-toast=created]').count(), 0)
     // the cursor on the toast keeps it past its time; a second after the cursor leaves, it goes
-    const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' })
+    const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New pad: Later' })
     await laterToast.hover()
     await page.clock.fastForward(8000)
     await becomes(() => laterToast.isVisible(), true, 'held while the cursor is on it')

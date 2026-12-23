@@ -13,7 +13,7 @@ import type { IncomingMessage } from 'node:http'
 import { html, raw, type Html } from './html.ts'
 import { PACKAGE_DIR } from './package.ts'
 import type { MountedRoute } from './plugins.ts'
-import type { Plugin, PluginContext, PluginHooks, Rendered, SlotName, StoredPage } from './define.ts'
+import type { Plugin, PluginContext, PluginHooks, Rendered, SlotName, StoredPad } from './define.ts'
 
 /** The browser runtime, built by build.ts. */
 export const RUNTIME = path.join(PACKAGE_DIR, 'dist', 'client', 'runtime.js')
@@ -83,7 +83,7 @@ export async function pluginParts(
       try {
         return (await h.slots?.(req)) ?? null
       } catch (err) {
-        failed(`plugin "${h.name}" failed on this page: ${(err as Error).message}`)
+        failed(`plugin "${h.name}" failed on this pad: ${(err as Error).message}`)
         return null
       }
     }),
@@ -106,9 +106,9 @@ export async function pluginParts(
   }
 }
 
-/** A stored page's frontmatter, for the browser (PageHandle.frontmatter): a markdown page's, else none. */
-export const frontmatterOf = (page: StoredPage): Record<string, unknown> =>
-  page.kind === 'page' ? page.frontmatter : {}
+/** A stored page's frontmatter, for the browser (PadHandle.frontmatter): a markdown page's, else none. */
+export const frontmatterOf = (page: StoredPad): Record<string, unknown> =>
+  page.kind === 'pad' ? page.frontmatter : {}
 
 /** JSON made safe inside a <script>. */
 const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
@@ -224,7 +224,7 @@ export function pagePolicy({ out }: Render, parts: PageParts): string {
 
 /** A page as a document: the render, the plugins' parts, and the handoff for the browser runtime. */
 export function pageDocument(
-  page: StoredPage,
+  page: StoredPad,
   { page: rendered, out, notices }: Render,
   parts: PageParts,
   o: Output,

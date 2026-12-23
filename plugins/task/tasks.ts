@@ -125,7 +125,7 @@ export function planOf(events: WpEvent[], page: string, id: string): { plan: Pla
   let plan: PlanData | null = null
   const ticks = new Map<string, Tick>()
   for (const e of events) {
-    if (e.page !== page || e.from !== 'cli' || e.data?.id !== id) continue
+    if (e.pad !== page || e.from !== 'cli' || e.data?.id !== id) continue
     if (e.type === PLAN) plan = planOfEvent(e.data) ?? plan
     else if (e.type === TICK && typeof e.data.step === 'string')
       ticks.set(titleKey(e.data.step), {
@@ -221,7 +221,7 @@ export function logOf(events: WpEvent[], page: string, id: string, last: string 
   const logs = new Map<string, LogLine[]>()
   let afterTick = false
   for (const e of events) {
-    if (e.page !== page || e.from !== 'cli' || e.data?.id !== id) continue
+    if (e.pad !== page || e.from !== 'cli' || e.data?.id !== id) continue
     if (e.type === TICK) {
       afterTick = true
       continue

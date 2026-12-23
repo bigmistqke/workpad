@@ -113,7 +113,7 @@ test("a page title's badges: out of its text, after it on the overview's row and
   assert.equal(onPage.length, 2)
   // what an agent reads: the title as text
   const status = await page.evaluate(async () => (await (await fetch('/api/wp/status')).json()) as any[])
-  assert.equal(status.find(p => p.page === 'lost').title, 'workspace · rt/3111860b')
+  assert.equal(status.find(p => p.pad === 'lost').title, 'workspace · rt/3111860b')
 
   await page.goto(proj.url(''))
   const row = page.locator('.wp-board-card', { has: page.locator('a[href$="/lost"]') }).first()

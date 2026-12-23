@@ -47,7 +47,7 @@ test(
     const msg = (id: string, min: number, agent = false) => ({
       id,
       min,
-      page: 'p',
+      pad: 'p',
       type: 'chat:message',
       data: { chat: 'talk', text: `Message ${id}` },
       ...(agent ? { from: 'cli' } : {}),
@@ -132,14 +132,14 @@ test(
     const msg = (id: string, min: number, by: string) => ({
       id,
       min,
-      page: 'p',
+      pad: 'p',
       type: 'chat:message',
       from: 'cli',
       by,
       data: { chat: 'talk', text: `Message ${id}` },
     })
     seed(proj, [
-      { id: 'n', min: 31, page: '', type: 'workpad:name', from: 'cli', by: named, data: { name: 'planner' } },
+      { id: 'n', min: 31, pad: '', type: 'workpad:name', from: 'cli', by: named, data: { name: 'planner' } },
       msg('a', 30, named),
       msg('b', 29.8, named), // the same agent again: follows
       msg('c', 29.6, unnamed), // another agent, right after: a new run all the same
@@ -197,7 +197,7 @@ test('comments: a thread groups one author in a row the same way', { timeout: 60
     await b.close()
     await proj.close()
   })
-  const base = { page: 'q' }
+  const base = { pad: 'q' }
   seed(proj, [
     {
       ...base,

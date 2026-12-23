@@ -25,7 +25,7 @@ const shoot = async (page: Page, name: string) => {
 }
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const filler = (n: number) => 'A paragraph of the page, as you read it.\n\n'.repeat(n)
 
@@ -76,7 +76,7 @@ test(
   async t => {
     const { proj, page, errors } = await setUp(t)
     say(proj, 'w', 'strategy', 'A is closest to what you said yesterday.')
-    say(proj, 'w', 'page', 'I built the bar, have a look.')
+    say(proj, 'w', 'pad', 'I built the bar, have a look.')
     await page.goto(proj.url('w'))
     const bar = page.locator('#wp-bar')
     const questions = bar.locator('[data-pill=questions]')
@@ -136,16 +136,16 @@ test(
     const { proj, page, errors } = await setUp(t)
     say(proj, 'w', 'strategy', 'A is closest to what you said yesterday.')
     say(proj, 'w', 'strategy', 'B keeps a window per chat.')
-    say(proj, 'w', 'page', 'I built the bar, have a look.')
+    say(proj, 'w', 'pad', 'I built the bar, have a look.')
     await page.goto(proj.url('w'))
     await page.locator('form[name=strategy] .wp-chat-message').first().waitFor()
     // one settled with nothing unread
-    const wait = proj.spawn('listen', '--page', 'w')
+    const wait = proj.spawn('listen', '--pad', 'w')
     t.after(() => void wait.kill())
     // a process started: it may take START to listen
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=w'))).json()).length === 1 || null,
       START,
     )
     await answer(proj, page, 'serif')
@@ -160,7 +160,7 @@ test(
       '  form Which strategy? 💬* * ☐',
       '2 Chat bars',
       '  form Name or icon? * ☐',
-      '  chat Questions or remarks about this page *',
+      '  chat Questions or remarks about this pad *',
     ])
     await becomes(panel.locator('.wp-outline-filter [aria-pressed=true]'), 'Needs You')
     // the filter across the foot, one padded row
@@ -180,7 +180,7 @@ test(
       '2 Chat bars',
       '  form Name or icon? * ☐',
       '3 Small fixes',
-      '  chat Questions or remarks about this page *',
+      '  chat Questions or remarks about this pad *',
     ])
     await shoot(page, 'outline-all')
     // remembered
@@ -319,12 +319,12 @@ test(
     say(proj, 'w', 'serif', 'Serif reads calmer in the bars.')
     await page.goto(proj.url('w'))
     await page.locator('form[name=serif] .wp-chat-message').first().waitFor()
-    const wait = proj.spawn('listen', '--page', 'w')
+    const wait = proj.spawn('listen', '--pad', 'w')
     t.after(() => void wait.kill())
     // a process started: it may take START to listen
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?pad=w'))).json()).length === 1 || null,
       START,
     )
     await answer(proj, page, 'serif')

@@ -13,7 +13,7 @@ function seed(proj: Project, page: string, chat: string, n: number, unread: stri
   const events: Record<string, unknown>[] = Array.from({ length: n }, (_, i) => ({
     id: `m${i}`,
     ts: ts(i),
-    page,
+    pad: page,
     type: 'chat:message',
     data: {
       chat,
@@ -22,7 +22,7 @@ function seed(proj: Project, page: string, chat: string, n: number, unread: stri
     ...(i % 2 ? {} : { from: 'cli' }),
   }))
   const read = events.filter(e => e.from === 'cli' && e.id !== unread).map(e => e.id)
-  events.push({ id: 'read', ts: ts(n), page, type: 'workpad:flag', data: { ids: read, flag: 'seen' } })
+  events.push({ id: 'read', ts: ts(n), pad: page, type: 'workpad:flag', data: { ids: read, flag: 'seen' } })
   fs.appendFileSync(
     path.join(proj.dir, '.workpad', 'events.ndjson'),
     events.map(e => JSON.stringify(e)).join('\n') + '\n',

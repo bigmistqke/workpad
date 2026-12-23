@@ -19,7 +19,7 @@ test('a message taller than its chat list is read once it fills the list', { tim
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await win.waitFor()
-  proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"talk"}', '--text-file', '-'], { input: LONG })
+  proj.run(['append', '--pad', 'p', '--type', 'chat:message', '--data', '{"chat":"talk"}', '--text-file', '-'], { input: LONG })
   const msg = win.locator('[data-wp-message]')
   await msg.waitFor()
   // the reads of messages: a flag naming no block's version (anchor@hash)

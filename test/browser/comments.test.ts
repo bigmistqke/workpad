@@ -71,7 +71,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // the agent replies from the command line
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -97,7 +97,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -111,7 +111,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'a dot on the badge')
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -131,7 +131,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'still unread')
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -182,7 +182,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
 
   // a live edit elsewhere keeps the passage
-  const file = `${proj.dir}/.workpad/pages/q.md`
+  const file = `${proj.dir}/.workpad/pads/q.md`
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('# Test\n', '# Test\n\nA new first paragraph.\n'))
   await until('the edit arrived', () =>
     page.evaluate(() => document.body.textContent!.includes('A new first paragraph')),
@@ -230,8 +230,8 @@ test("comments: a form in the agent's reply is a form of the thread's chat, answ
     // the reader's comment and its thread's birth, as the page writes them
     files: {
       '.workpad/events.ndjson':
-      line({ id: 'c1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'comments:new', data: { quote: 'some words', before: 'Intro paragraph with ', after: ' to select here.', block: 1, text: 'which fruit?' } }) +
-      line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
+      line({ id: 'c1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'comments:new', data: { quote: 'some words', before: 'Intro paragraph with ', after: ' to select here.', block: 1, text: 'which fruit?' } }) +
+      line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', pad: 'q', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
     },
   })
   const { browser: b, page, errors } = await browser()
@@ -242,7 +242,7 @@ test("comments: a form in the agent's reply is a form of the thread's chat, answ
   // the agent asks in the thread, as a form in its reply
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'q',
     '--type',
     'chat:message',
@@ -371,7 +371,7 @@ test('a comment whose passage is gone is not drawn on the page: no badge, listed
   })
   proj.cli(
     'append',
-    '--page',
+    '--pad',
     'g',
     '--type',
     'comments:new',
@@ -416,7 +416,7 @@ test(
     })
     proj.cli(
       'append',
-      '--page',
+      '--pad',
       'r',
       '--type',
       'comments:new',
@@ -446,7 +446,7 @@ test(
       }
     })
     assert.deepEqual(summary.headings, ['1 comment thread'], 'one heading: no chat is gone')
-    assert.match(summary.summary, /^No longer on this page\s*1 comment thread$/)
+    assert.match(summary.summary, /^No longer on this pad\s*1 comment thread$/)
 
     // ☰'s line goes to it: the place shows, unfolded, the thread open, the badge beside its quote
     await page.click('#wp-bar .wp-bar-menu')
@@ -471,7 +471,7 @@ test(
           row.getBoundingClientRect().top > document.querySelector('#wp-main')!.getBoundingClientRect().bottom - 1,
       }
     })
-    assert.equal(got.note, 'The text it was on is no longer on this page.')
+    assert.equal(got.note, 'The text it was on is no longer on this pad.')
     assert.equal(got.quote, 'with all of its section')
     assert.ok(got.afterContent, 'after the page’s content')
     // its quote closes the thread and opens it again, as its badge does
@@ -514,7 +514,7 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   await page.press('.wp-comment-new textarea', 'Enter')
   const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
   const reply = (text: string) =>
-    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text }))
+    proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text }))
   for (let i = 1; i <= 16; i++) reply(`reply ${i}: ${'a sentence that takes some room. '.repeat(3)}`)
   const thread = page.locator('.wp-thread:not(.wp-comment-new)')
   // its messages are its chat's, which scroll in the thread

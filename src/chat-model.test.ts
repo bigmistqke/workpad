@@ -6,7 +6,7 @@ import { chatMessages, chatsByName, unreadIn } from './chat-model.ts'
 const ev = (id: string, type: string, data: Record<string, unknown>, extra: Partial<WpEvent> = {}): WpEvent => ({
   id,
   ts: '2026-12-01T10:00:00.000Z',
-  page: 'p',
+  pad: 'p',
   type,
   action: null,
   data,

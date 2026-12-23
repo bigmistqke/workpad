@@ -17,7 +17,7 @@ export default async function (c: Ctx): Promise<number | void> {
     .replace(/\.md$/, '')
     .replace(/^\/+|\/+$/g, '')
   if (!name || name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_'))
-    throw new Error('usage: workpad new <name> [--file <file|->]   (a page name like plan or task/plan)')
+    throw new Error('usage: workpad new <name> [--file <file|->]   (a pad name like plan or task/plan)')
   const proj = needProject()
   // with --file, its content: checked as the page would render before anything is written, so a
   // page with problems is never on the board, and its name is not taken (as visudo)
@@ -26,7 +26,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const check = content === null ? null : await checker(proj, base!)
   // a name with submits in the log stays taken after its page is deleted, so a new page never
   // receives the answers of an old one
-  const answered = new Set(readEvents(proj.eventsFile).map(e => e.page))
+  const answered = new Set(readEvents(proj.eventsFile).map(e => e.pad))
   let made: { id: string; file: string } | null = null
   for (let n = 1; !made; n++) {
     const id = n === 1 ? name : `${name}-${n}`
@@ -37,7 +37,7 @@ export default async function (c: Ctx): Promise<number | void> {
       const res = await fetch(`${base}/api/wp/render`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ page: id, source: content }),
+        body: JSON.stringify({ pad: id, source: content }),
       })
       if (!res.ok) throw new Error(`the server could not render ${id}: ${(await res.text()) || res.statusText}`)
       let found = printProblems(id, await check.problemsOf(id, (await res.json()) as RenderedForCheck))
@@ -68,7 +68,7 @@ export default async function (c: Ctx): Promise<number | void> {
     await fetch(`${base}/api/wp/created`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ page: made.id }),
+      body: JSON.stringify({ pad: made.id }),
     }).catch(() => {})
   // as show: its URL with --file (its path without, to write it), and the agent follows it, told
   // what brings the reader's answers, so a page with no forms yet is followed too
@@ -76,7 +76,7 @@ export default async function (c: Ctx): Promise<number | void> {
   if (me) await followPage(proj, base, made.id)
   else
     console.error(
-      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers wait unreceived; \`workpad listen --wait --page ${relFile(made.file)}\` brings them`,
+      `nobody follows ${made.id}: nothing says who you are (--agent, WORKPAD_AGENT, an agent plugin's session), so the reader's answers are not received; \`workpad listen --wait --pad ${relFile(made.file)}\` brings them`,
     )
   return
 }

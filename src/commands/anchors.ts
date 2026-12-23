@@ -10,7 +10,7 @@ export default async function (c: Ctx): Promise<number | void> {
   const { blocksOf, selectBlocks } = await import('../set.ts') // loaded here: see the imports
   // what a page can be linked to: `#<id>` and what it is; with a selector, the blocks that fit
   const [target, selector] = positionals
-  if (!target || positionals.length > 2) throw new Error('usage: workpad anchors <page|file> [<selector>] [--json]')
+  if (!target || positionals.length > 2) throw new Error('usage: workpad anchors <pad|file> [<selector>] [--json]')
   const { proj, id } = pageIn(target)
   let anchors = await anchorsAt(proj, await serverOf(proj), id)
   const file = fileOf(proj, target)

@@ -262,7 +262,7 @@ test("a heading's anchor is its own words: the inline blocks in it (a badge, a w
   // a link to it by its words holds; one with the badge in it goes nowhere, and the page says so
   const { problems } = await renderMarkdown('## Parser :badge[done]\n\n[it](#parser), [it](#parser-done)\n', opts)
   assert.equal(problems.length, 1)
-  assert.match(problems[0], /a link to `#parser-done`, which this page doesn't have/)
+  assert.match(problems[0], /a link to `#parser-done`, which this pad doesn't have/)
 })
 
 test('a block asks for its id: <type>:<name>; a written name repeated gets none, a derived one is numbered', async () => {

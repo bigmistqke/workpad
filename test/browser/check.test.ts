@@ -30,12 +30,12 @@ test('check: a chat nothing on the page shows any more, until it is back or prun
   const proj = await project({ pages: { q: `# Q\n\n${FORM}\n:::chat{name=notes}\n:::\n` } })
   t.after(() => proj.close())
   const say = (chat: string, text: string) =>
-    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+    proj.cli('append', '--pad', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
   say('pick', 'one')
   say('pick', 'two')
   say('notes', 'one')
   // the chat at the bottom of every page is on it too
-  say('page', 'one')
+  say('pad', 'one')
   const shown = proj.run(['check', 'q'])
   assert.equal(shown.status, 0, shown.stdout)
 
@@ -46,8 +46,8 @@ test('check: a chat nothing on the page shows any more, until it is back or prun
   assert.equal(
     gone.stdout,
     'q\n' +
-      '  chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)\n' +
-      '  chat `notes` (1 message) has no form or chat block on this page any more: restore the form, put `:::chat{name=notes}` where it belongs, or `workpad chat prune q notes` (`--gone` instead of the name: every such chat)\n',
+      '  chat `pick` (2 messages) has no form or chat block on this pad any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)\n' +
+      '  chat `notes` (1 message) has no form or chat block on this pad any more: restore the form, put `:::chat{name=notes}` where it belongs, or `workpad chat prune q notes` (`--gone` instead of the name: every such chat)\n',
   )
 
   // one back as a chat block, the other pruned: nothing wrong

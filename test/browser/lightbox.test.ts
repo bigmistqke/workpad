@@ -26,7 +26,7 @@ test(
   async t => {
     const proj = await project({ pages: { l: PAGE } })
     const fs = await import('node:fs')
-    for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pages/${f}`, PNG, 'latin1')
+    for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pads/${f}`, PNG, 'latin1')
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
@@ -71,7 +71,7 @@ test(
 test('lightbox: opened while a chat is docked, it is drawn above the dock', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { l: `${PAGE}\n:::chat{name=talk}\n:::\n` } })
   const fs = await import('node:fs')
-  for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pages/${f}`, PNG, 'latin1')
+  for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pads/${f}`, PNG, 'latin1')
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

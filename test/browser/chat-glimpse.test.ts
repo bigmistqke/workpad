@@ -7,10 +7,10 @@ import assert from 'node:assert/strict'
 import { becomes, browser, folded, project, scrollList, steady, still, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+  proj.logged(proj.cli('append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 /** The agent's messages `texts` in `chat`, in one go (cliAll). */
 const sayAll = (proj: Awaited<ReturnType<typeof project>>, chat: string, texts: string[]) =>
-  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--pad', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
 const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 test(
@@ -326,7 +326,7 @@ test('a press on a chat background does nothing; no scroll hint without more mes
 
 test('a chat window has no maximize button; an image window still has one', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk height=24rem}\n:::\n\n:::window[Picture]\n![a picture](pic.svg)\n:::\n' } })
-  fs.writeFileSync(`${proj.dir}/.workpad/pages/pic.svg`, '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="#468"/></svg>')
+  fs.writeFileSync(`${proj.dir}/.workpad/pads/pic.svg`, '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="#468"/></svg>')
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

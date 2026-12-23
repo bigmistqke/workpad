@@ -13,12 +13,12 @@ const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::
 const readerSays = (dir: string, page: string, chat: string, id: string) =>
   fs.appendFileSync(
     path.join(dir, '.workpad', 'events.ndjson'),
-    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
+    JSON.stringify({ id, ts: new Date().toISOString(), pad: page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
       '\n',
   )
 
 test(
-  'wait: with the answer, what is still unanswered on the page and the command to wait again',
+  'wait: with the answer, what is still open on the page and the command to wait again',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { p: `# Two\n\n${FORM('first')}\n${FORM('second')}` } })
@@ -27,7 +27,7 @@ test(
       await b.close()
       await proj.close()
     })
-    const wait = proj.spawn('listen', '--wait', '--page', 'p')
+    const wait = proj.spawn('listen', '--wait', '--pad', 'p')
     let stderr = ''
     wait.stderr!.on('data', d => {
       stderr += d
@@ -39,7 +39,7 @@ test(
     assert.equal(JSON.parse(out).type, 'first')
     // it may have exited already by the time the answer is read
     if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-    assert.match(stderr, /still unanswered on p: second → run `workpad listen --wait --page \S*p\.md` again/)
+    assert.match(stderr, /still open on p: second → run `workpad listen --wait --pad \S*p\.md` again/)
     assert.deepEqual(errors, [])
   },
 )
@@ -47,16 +47,16 @@ test(
 test('wait: an open form whose chat talked within it is marked, to --settles it', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: `# Two\n\n${FORM('first')}\n${FORM('second')}` } })
   t.after(() => proj.close())
-  const wait = proj.spawn('listen', '--wait', '--page', 'p')
+  const wait = proj.spawn('listen', '--wait', '--pad', 'p')
   let stderr = ''
   wait.stderr!.on('data', d => {
     stderr += d
   })
-  await until('the wait listens', () => proj.run(['status', '--page', 'p']).stdout.includes('waiting for the reader') || null, START)
+  await until('the wait listens', () => proj.run(['status', '--pad', 'p']).stdout.includes('waiting for the reader') || null, START)
   readerSays(proj.dir, 'p', 'first', 'c1')
   await until('the message', () => wait.output())
   if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-  assert.match(stderr, /still unanswered on p: first \(its chat talked: --settles if it decided it\), second → run/)
+  assert.match(stderr, /still open on p: first \(its chat talked: --settles if it decided it\), second → run/)
 })
 
 test(
@@ -69,17 +69,17 @@ test(
     const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WORKPAD_AGENT: '' } })
     proj.run(['new', 'mine'], env('first'))
     // a listen on a page subscribes who listens; again, it subscribes no one twice
-    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
-    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
-    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
+    proj.run(['listen', '--wait', '--pad', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--wait', '--pad', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--wait', '--pad', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
     const subscribed = proj.events().filter(e => e.type === 'workpad:subscribe')
     assert.deepEqual(
-      subscribed.map(e => `${e.page}:${e.by}`),
+      subscribed.map(e => `${e.pad}:${e.by}`),
       ['mine:first', 'board:first', 'board:lead'],
     )
     assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)
     // an unnamed process subscribes no one
-    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: '' } })
+    proj.run(['listen', '--wait', '--pad', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: '' } })
     assert.equal(proj.events().filter(e => e.type === 'workpad:subscribe').length, 3)
     // claim is gone
     assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)

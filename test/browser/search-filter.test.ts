@@ -75,7 +75,8 @@ test('search filter: the bar on one row; labels said on Labels ▾, not in the s
   const before = await width()
   await tab.click(button)
   for (let i = 0; i < 10; i++) proj.page(`more-${i}`, `---\nlabels: [label-number-${i}]\n---\n# More ${i}\n`)
-  await becomes(() => tab.locator(`${menu} .wp-filter-row`).count(), 12)
+  // 12 labels and the No label row
+  await becomes(() => tab.locator(`${menu} .wp-filter-row`).count(), 13)
   await becomes(width, before, 'the same width')
   const under = () =>
     tab.evaluate(

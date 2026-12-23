@@ -5,7 +5,7 @@
  * module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
  * to load, the page is its raw text: the server's HTML, replaced when it changes.
  */
-import type { ActionPlace, Api, PluginMount, Follower, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
+import type { ActionPlace, Api, PluginMount, Follower, Listener, PadHandle, RenderedPad, SlotName, StoredPad, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { trackDelivery } from './delivery'
@@ -32,7 +32,7 @@ import { traceTo } from './trace.ts'
 
 interface Handoff {
   id: string
-  kind: StoredPage['kind']
+  kind: StoredPad['kind']
   data: unknown
   /** the page module; null for raw text */
   client: string | null
@@ -40,7 +40,7 @@ interface Handoff {
   plugins: { name: string; client: string }[]
   /** the plugins' event types that, from the reader, go to an agent */
   handedOut?: string[]
-  /** the page's frontmatter (PageHandle.frontmatter) */
+  /** the page's frontmatter (PadHandle.frontmatter) */
   frontmatter: Record<string, unknown>
   /** false on a built page (`workpad build`): a file, no server behind it */
   live?: boolean
@@ -53,8 +53,8 @@ interface Handoff {
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
 const root = document.getElementById('wp-root')!
 const page = handoff.id
-const renderUrl = () => url(`/api/wp/render?page=${encodeURIComponent(page)}`)
-const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
+const renderUrl = () => url(`/api/wp/render?pad=${encodeURIComponent(page)}`)
+const isDir = handoff.kind === 'pads' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
 // every move of the scroll, kept by the server for `workpad trace` (trace.ts)
@@ -100,12 +100,12 @@ function loadEvents(whole = false): Promise<void> {
 
 async function fetchEvents(whole: boolean) {
   const res = await fetch(
-    url(`/api/wp/events?page=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
+    url(`/api/wp/events?pad=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
   )
   const got: { full?: true; events: WpEvent[]; marks?: Record<string, Partial<WpEvent>>; cursor: string } =
     await res.json()
   cursor = got.cursor
-  const fresh = got.events.filter(e => e.page === page)
+  const fresh = got.events.filter(e => e.pad === page)
   // what is still on its way stays: the log doesn't have it yet
   for (const e of fresh) sending.delete(e.id)
   let next = fresh
@@ -141,7 +141,7 @@ function scrollFromLog() {
   if (!last || last.id === scrolledTo) return
   scrolledTo = last.id
   const to = String(last.data?.to ?? '')
-  if (!scrollToTarget(root, to)) console.warn(`workpad scroll: nothing on the page matches ${JSON.stringify(to)}`)
+  if (!scrollToTarget(root, to)) console.warn(`workpad scroll: nothing on the pad matches ${JSON.stringify(to)}`)
 }
 
 // Appending is optimistic: the event is in the page's events at once, marked `sending`, so the page
@@ -167,12 +167,12 @@ async function append(
   action: string | null = null,
   at?: ActionPlace,
 ): Promise<WpEvent> {
-  if (!live) throw new Error('a built page is a file: there is no log to append to')
+  if (!live) throw new Error('a built pad is a file: there is no log to append to')
   const id = newId()
-  const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, ...(at && { at }), sending: true }
+  const shown: WpEvent = { id, ts: new Date().toISOString(), pad: page, type, action, data, ...(at && { at }), sending: true }
   sending.set(id, shown)
   setEvents([...events, shown])
-  const body = JSON.stringify({ id, page, type, action, data, ...(at && { at }) })
+  const body = JSON.stringify({ id, pad: page, type, action, data, ...(at && { at }) })
   let failure: unknown
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))
@@ -233,7 +233,7 @@ addEventListener('pageshow', () => (leaving = false))
 async function loadAttention() {
   if (!live || isDir) return
   try {
-    setAttention(await (await fetch(url(`/api/wp/attention?page=${encodeURIComponent(page)}`))).json())
+    setAttention(await (await fetch(url(`/api/wp/attention?pad=${encodeURIComponent(page)}`))).json())
   } catch (err) {
     if (!leaving) console.error('attention:', err)
     return
@@ -252,8 +252,8 @@ async function loadListeners() {
   if (!live) return
   try {
     const [l, f] = await Promise.all([
-      fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`)).then(r => r.json()),
-      isDir ? [] : fetch(url(`/api/wp/followers?page=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
+      fetch(url(`/api/wp/listeners?pad=${encodeURIComponent(page)}`)).then(r => r.json()),
+      isDir ? [] : fetch(url(`/api/wp/followers?pad=${encodeURIComponent(page)}`)).then(r => (r.ok ? r.json() : [])),
     ])
     listeners = l
     followers = f
@@ -332,7 +332,7 @@ function slotFor(owner: string, name: SlotName, mount: (el: HTMLElement) => void
 }
 
 const api: Api = {
-  page,
+  pad: page,
   url,
   events: eventsValue,
   last: type => events.findLast(e => e.type === type),
@@ -417,7 +417,7 @@ let nextFrontmatter = frontmatter
 const dataValue = reactive(() => data)
 const frontmatterValue = reactive(() => frontmatter)
 const nothing = reactive((): unknown => undefined)
-const handle: PageHandle = {
+const handle: PadHandle = {
   settings: nothing,
   id: page,
   kind: handoff.kind,
@@ -429,12 +429,12 @@ const handle: PageHandle = {
     return () => changeListeners.delete(fn)
   },
   render: async () => {
-    const next = await getJson<RenderedPage>(renderUrl())
+    const next = await getJson<RenderedPad>(renderUrl())
     nextData = next.data ?? null
     nextFrontmatter = next.frontmatter ?? {}
     return next
   },
-  stored: () => getJson<StoredPage>(url(`/api/wp/page?page=${encodeURIComponent(page)}`)),
+  stored: () => getJson<StoredPad>(url(`/api/wp/pad?pad=${encodeURIComponent(page)}`)),
 }
 
 /** Did the page change since it was rendered here (its file's time, or it came to be)? Then say so. */
@@ -442,7 +442,7 @@ async function caughtUp() {
   let now: number | null
   try {
     now =
-      (await getJson<RenderedPage & { mtime: number | null }>(renderUrl()))
+      (await getJson<RenderedPad & { mtime: number | null }>(renderUrl()))
         .mtime ?? null
   } catch {
     now = null
@@ -531,8 +531,8 @@ const onLive: Record<string, (data: unknown) => void> = {
   // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told. A
   // quiet toast, as a task list's: the page's surface and its line, not the accent
   created: data => {
-    const { page: made, title } = data as { page: string; title: string }
-    api.toast(`New page: ${title}`, {
+    const { pad: made, title } = data as { pad: string; title: string }
+    api.toast(`New pad: ${title}`, {
       name: 'created',
       kind: 'quiet',
       onClick: () => location.assign(url(`/${made.split('/').map(encodeURIComponent).join('/')}`)),
@@ -583,7 +583,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 function connect() {
   clearTimeout(retryTimer)
   if (stray || (socket && socket.readyState <= WebSocket.OPEN)) return
-  const at = new URL(url(`/api/wp/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
+  const at = new URL(url(`/api/wp/live?pad=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
   at.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = (socket = new WebSocket(at))
   // what the server says before it is known to be this page's project's waits for that
@@ -645,7 +645,7 @@ if (handoff.client) {
     console.error('page:', err)
     root.insertAdjacentHTML(
       'afterbegin',
-      String(html`<pre class="wp-error" role="alert">the page failed to start: ${(err as Error).message}</pre>`),
+      String(html`<pre class="wp-error" role="alert">the pad failed to start: ${(err as Error).message}</pre>`),
     )
   }
 }
@@ -662,7 +662,7 @@ addEventListener('hashchange', () => scrollToAnchor(root))
  * A plugin's page handle: the page's, with its own settings, the page's frontmatter under `plugins:`
  * by its name, heard of only when they changed.
  */
-function handleFor(name: string): PageHandle {
+function handleFor(name: string): PadHandle {
   const own = () => {
     const plugins = frontmatter.plugins
     return plugins && typeof plugins === 'object' ? (plugins as Record<string, unknown>)[name] : undefined

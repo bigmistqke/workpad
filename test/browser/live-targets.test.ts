@@ -56,7 +56,7 @@ async function setup(t: { after(fn: () => Promise<void>): void }) {
   })
   const tabB = await newPage()
   const say = (page: string, text: string) =>
-    proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })))
+    proj.logged(proj.cli('append', '--pad', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })))
   /** Open `id` in `page`, live. */
   const open = async (page: Page, id: string) => {
     await page.goto(proj.url(id))

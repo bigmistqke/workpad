@@ -21,7 +21,7 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   })
   await page.setViewportSize({ width: 1000, height: 700 })
   proj.cli(
-    'append', '--page', 'q', '--type', 'comments:new', '--data',
+    'append', '--pad', 'q', '--type', 'comments:new', '--data',
     JSON.stringify({ quote: 'commented words', before: 'The ', after: ' are here', block: 31, text: 'about these words' }),
   )
   await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
@@ -30,7 +30,7 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   await badge.waitFor()
 
   // the page's chat docked, above the bar
-  await page.locator('.wp-chat-window[data-chat=page] [data-wp-dock]').click()
+  await page.locator('.wp-chat-window[data-chat=pad] [data-wp-dock]').click()
   await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
 
   const check = async (what: string) => {
@@ -72,7 +72,7 @@ test('a comment badge scrolled up under the header goes beneath it', { timeout: 
   })
   await page.setViewportSize({ width: 1000, height: 700 })
   proj.cli(
-    'append', '--page', 'q', '--type', 'comments:new', '--data',
+    'append', '--pad', 'q', '--type', 'comments:new', '--data',
     JSON.stringify({ quote: 'commented words', before: 'The ', after: ' are here', block: 31, text: 'about these words' }),
   )
   await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))

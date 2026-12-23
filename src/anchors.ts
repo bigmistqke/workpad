@@ -19,7 +19,7 @@ export const slugText = (text: string): string =>
 /** What a block shows in place of its id when the page has one of that type and name already. */
 export const anchorTaken = (type: string, name: string): Html =>
   html`<p class="wp-error" role="note">
-    another ${type} on this page is named "${name}" already: links to #${type}:${name} go to that one
+    another ${type} on this pad is named "${name}" already: links to #${type}:${name} go to that one
   </p>`
 
 /** What a page can be linked to (`workpad anchors`): an id, what kind of thing it is, what it says. */

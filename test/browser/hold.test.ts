@@ -25,7 +25,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   // what the command refuses: no reason, a form the page doesn't have, a release of one not held
   const bare = proj.run(['hold', 'p', 'merge'])
   assert.equal(bare.status, 1)
-  assert.match(bare.stderr, /usage: workpad hold <page\|file> <form>… "<reason>"/)
+  assert.match(bare.stderr, /usage: workpad hold <pad\|file> <form>… "<reason>"/)
   const wrong = proj.run(['hold', 'p', 'nope', 'waits'])
   assert.equal(wrong.status, 1)
   assert.match(wrong.stderr, /no form nope on p: its questions are merge, other/)
@@ -44,7 +44,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   await becomes(() => page.locator('form[name=merge][data-wp-open]').count(), 0)
   await until('one counted', counted(1))
   // status says only the other is waiting for the reader
-  const status = proj.cli('status', '--page', 'p')
+  const status = proj.cli('status', '--pad', 'p')
   assert.match(status, /nobody listens for other/)
   assert.ok(!status.includes('merge'), status)
   // the log has it as the agent's event, with the reason

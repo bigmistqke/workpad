@@ -58,7 +58,7 @@ export const climbs = (id: string) => id.split(/[\\/]/).includes('..')
 /** `id`, or an error saying why not when it climbs (`climbs`); `status` 400, for a route. */
 export function checkedPageId(id: string): string {
   if (climbs(id))
-    throw Object.assign(new Error(`${JSON.stringify(id)} is no page id: a \`..\` in it would leave the pages folder`), {
+    throw Object.assign(new Error(`${JSON.stringify(id)} is no pad id: a \`..\` in it would leave the pads folder`), {
       status: 400,
     })
   return id

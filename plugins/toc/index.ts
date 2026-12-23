@@ -16,8 +16,8 @@ import type { Plugin } from '../../src/define.ts'
 
 const DOCS = `## Table of contents
 
-Pages here have a table of contents beside them, made from their headings,
-\`##\` down to \`######\`: give a long page headings, and the reader can find
+Pads here have a table of contents beside them, made from their headings,
+\`##\` down to \`######\`: give a long pad headings, and the reader can find
 their way in it. Each section's subsections hang on a line under it, so the
 nesting shows. A section with an unanswered question or an unread message has
 a dot.
@@ -38,9 +38,9 @@ export default function toc(options: TocOptions = {}): Plugin {
     docs: () =>
       options.always
         ? DOCS +
-          '\nIn this project every page has it; a page goes without with `toc: false` under `plugins:` in its frontmatter:\n\n```markdown\n---\nplugins:\n  toc: false\n---\n```\n'
+          '\nIn this project every pad has it; a pad goes without with `toc: false` under `plugins:` in its frontmatter:\n\n```markdown\n---\nplugins:\n  toc: false\n---\n```\n'
         : DOCS +
-          '\nA page has it when its frontmatter asks, under `plugins:`:\n\n```markdown\n---\nplugins:\n  toc: true\n---\n# A long page\n```\n',
+          '\nA pad has it when its frontmatter asks, under `plugins:`:\n\n```markdown\n---\nplugins:\n  toc: true\n---\n# A long pad\n```\n',
     public: builtinPublic('toc'),
     style: 'style.css',
     setup: () => ({

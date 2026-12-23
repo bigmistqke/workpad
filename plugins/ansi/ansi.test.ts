@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net'
 import { toHtml, unescape } from './index.ts'
 import { project as projectAt } from '../../src/config.ts'
 import { createServer } from '../../src/server.ts'
+import { padsFolder } from '../../test/fixture.ts'
 
 const text = (h: string) =>
   h
@@ -47,9 +48,9 @@ test('ansi: 256 and true colour; a progress line \\r writes over shows as it end
 
 test('ansi: a fence on a page; in a window as any block, a title its label', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-ansi-'))
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   fs.writeFileSync(
-    path.join(dir, '.workpad', 'pages', 'out.md'),
+    path.join(dir, '.workpad', 'pads', 'out.md'),
     '# Out\n\n```ansi\n\\e[32mpass\\e[0m\n```\n\n```ansi {compose=window title="npm test"}\n\\e[31mfail\\e[0m\n```\n',
   )
   const server = createServer(projectAt(dir)!)

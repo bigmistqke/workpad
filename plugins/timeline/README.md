@@ -10,7 +10,7 @@ step's body is any markdown, blocks too: a takeaway that should stand out
 can be an alert, `> [!TIP] The takeaway`. A badge ending a step's label sits
 at its right. A `:when[2026-11-21 10:43]` in a step's label is when it
 happened: shown above the title, as written. It works in any heading too,
-on the page or in a step's body: wherever it is written in the heading, it
+on the pad or in a step's body: wherever it is written in the heading, it
 shows above it, and it is not in the heading's anchor. A `:::form` or a `:::details` directly in the timeline is a
 step as it is, its own label its title.
 

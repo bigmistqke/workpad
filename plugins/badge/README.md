@@ -26,7 +26,7 @@ The release is :badge[blocked] on review.
 
 Its look, each attribute off unless set, each colour a name from the
 palette `red orange yellow green blue violet pink grey` (tuned per theme, so
-the text reads on the page and on a fill):
+the text reads on the pad and on a fill):
 
 - `color`: the dot and the text.
 - `background`: a fill behind them; the text takes the palette's readable
@@ -71,10 +71,10 @@ The built-in words are presets too: `done ok yes good` green,
 
 Most specific wins, attribute by attribute: the badge's own attributes, then
 its `preset=`, then its word's preset. An unknown colour, preset or attribute
-is listed by `workpad check` and shown above the page; a bad preset stops the
+is listed by `workpad check` and shown above the pad; a bad preset stops the
 config from loading, saying which.
 
-A badge that ends a heading sits at its right edge: a page's heading, a grid
+A badge that ends a heading sits at its right edge: a pad's heading, a grid
 card's, a timeline step's. A block of your own can have the same for a title
 that isn't a heading, with a `data-wp-title` attribute on it. A badge is not
 in a heading's anchor, nor in an item's: `### Parser :badge[done]` is

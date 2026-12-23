@@ -14,21 +14,23 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
+import { OLDEST_REMOTE } from '../../src/remote-relay.ts'
 import type { IndexProject } from '../../src/define.ts'
 import { freePort, sshStandIn } from '../ssh-stand-in.ts'
 import { becomes, browser } from './project.ts'
+import { upToDate } from '../fixture.ts'
 
 /** The other machine's project, as its server's index gives it: a page, and a chat on it. */
 const remoteProject = (): IndexProject => ({
-  entry: 'rg',
+  server: 'rg',
   group: 'develop',
   name: '',
   label: 'develop',
   dir: '/Users/puck/rg/develop',
   base: '/rg/develop',
-  pages: [
+  pads: [
     {
-      page: 'plan',
+      pad: 'plan',
       title: 'Remote plan',
       badges: '',
       labels: [],
@@ -37,14 +39,14 @@ const remoteProject = (): IndexProject => ({
       updated: Date.now(),
       open: [],
       unread: 0,
-      unreceived: 0,
-      first: { question: null, unreceived: null, unread: null, any: null },
+      notReceived: 0,
+      first: { question: null, notReceived: null, unread: null, any: null },
       tasks: [],
     },
   ],
   active: Date.now(),
   chats: [
-    { page: 'plan', title: 'Remote plan', chat: 'page', label: '', url: '/rg/develop/plan#chat:page', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
+    { pad: 'plan', title: 'Remote plan', chat: 'pad', label: '', url: '/rg/develop/plan#chat:pad', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
   ],
 })
 
@@ -52,7 +54,8 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
   const ssh = sshStandIn()
   const page = (rel: string, name: string, text: string) => {
-    const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+    const file = path.join(root, rel, '.workpad', 'pads', `${name}.md`)
+    upToDate(path.join(root, rel))
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }
@@ -71,7 +74,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
       req.on('close', () => streams.delete(res))
       return
     }
-    const body = p === '/api/wp/health' ? { ok: true, hub: true } : p === '/api/wp/index' ? [remoteProject()] : null
+    const body = p === '/api/wp/health' ? { ok: true, hub: true, version: OLDEST_REMOTE } : p === '/api/wp/index' ? [remoteProject()] : null
     res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body))
   })
@@ -132,7 +135,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   // the menu: a row for the root and one a remote, the ssh remote's dot at the end, the root's empty slot as wide
   await tab.click('.wp-filter-button[data-wp-filter=servers]')
   await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row .wp-label').allTextContents(), ['root', 'mini'])
-  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-count').allTextContents(), ['2 pages', '1 page'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-count').allTextContents(), ['2 pads', '1 pad'])
   await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row').nth(1).getAttribute('data-state'), 'up')
   const ends = await tab.$$eval('.wp-filter-menu[data-wp-filter=servers] .wp-filter-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
   assert.equal(new Set(ends).size, 1, `the dots line up: ${ends}`)

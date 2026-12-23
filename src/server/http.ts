@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { PageSource, PagesSource, StoredPage } from '../define.ts'
+import type { PadSource, PadsSource, StoredPad } from '../define.ts'
 import { dispatch, findRoute, needsToken, REPO_TOKEN_NEEDED } from '../plugins.ts'
 import { failure } from '../routes.ts'
 import { ownHost, sameSite, type createAuth } from '../auth.ts'
@@ -57,7 +57,7 @@ export interface HttpDeps {
   /** the entry of a shared server the project is in */
   entry?: string
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
-  overview?: () => Promise<Pick<PagesSource, 'projects' | 'remotes' | 'note'>>
+  overview?: () => Promise<Pick<PadsSource, 'projects' | 'remotes' | 'note'>>
   plugins: Pick<ReturnType<typeof createPlugins>, 'pluginHooks' | 'routeHooks' | 'routeTable' | 'routeContext' | 'noteSelf'>
   browserFiles: Pick<
     ReturnType<typeof createBrowserFiles>,
@@ -81,7 +81,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
    * A page as the server serves it: the render with what the plugins add, their failures among its
    * notices; and the Content-Security-Policy it is sent with (pagePolicy).
    */
-  async function page(req: IncomingMessage, stored: StoredPage, rendered: Render): Promise<{ body: string; policy: string }> {
+  async function page(req: IncomingMessage, stored: StoredPad, rendered: Render): Promise<{ body: string; policy: string }> {
     const notices = [...rendered.notices]
     const parts = await pluginParts(await plugins.pluginHooks(), req, {
       asset: browserFiles.asset,
@@ -106,7 +106,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
   /** The project as its own board shows it: its pages and what waits on each. */
   const ownIndex = async () => ({
     ...(await projectIndex(
-      { entry: deps.entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
+      { server: deps.entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
       () => api.conversations(null),
       project.eventsFile,
     )),
@@ -133,7 +133,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
     send(res, 200, fs.readFileSync(file), MIME[path.extname(file).toLowerCase()] || 'application/octet-stream')
 
   /** What a page id resolves to, or why it does not: the response to send instead. */
-  type Resolved = { page: StoredPage } | { raw: string } | { redirect: string } | { notFound: string }
+  type Resolved = { page: StoredPad } | { raw: string } | { redirect: string } | { notFound: string }
 
   async function resolve(id: string, requested: string): Promise<Resolved> {
     await config()
@@ -149,7 +149,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       ].join('\n\n---\n\n')
       return {
         page: {
-          kind: 'page',
+          kind: 'pad',
           id,
           file: path.join(project.pagesDir, '_docs.md'),
           mtime: null,
@@ -165,18 +165,18 @@ export function createHttp({ project, base, projectName, config }: ServerContext
     if (moved) return { redirect: moved }
     if (!found)
       return {
-        notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This page loads as soon as it does'}.`,
+        notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This pad loads as soon as it does'}.`,
       }
     if ('raw' in found) return found
     // a folder is served at /dir/, so relative links resolve inside it
-    if ((found.kind === 'folder' || (found.kind === 'pages' && id)) && !requested.endsWith('/'))
+    if ((found.kind === 'folder' || (found.kind === 'pads' && id)) && !requested.endsWith('/'))
       return { redirect: `${base}/${id}/` }
     // a list of pages says which await the reader: where their questions stand takes the config
-    if (found.kind === 'pages') {
-      await rendering.withStatus(found.pages)
+    if (found.kind === 'pads') {
+      await rendering.withStatus(found.pads)
       if (!found.id && overview) Object.assign(found, await overview())
       // a project's own overview is a board as well, of its own pages: the same columns by state
-      else if (!found.id && found.pages.length) Object.assign(found, { projects: [await ownIndex()] })
+      else if (!found.id && found.pads.length) Object.assign(found, { projects: [await ownIndex()] })
       // a folder's lists its own chats above its pages
       else if (found.id) found.chats = (await api.conversations(found.id)).chats
     }
@@ -208,7 +208,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       const sandboxed = SANDBOX_PATH.exec(p)
       if (sandboxed) {
         const doc = keptDocument(sandboxed[1]!)
-        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its page.', 'text/plain')
+        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its pad.', 'text/plain')
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-store',
@@ -257,7 +257,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
       // Its pages need none; the reader's browser has the cookie, so the links on them still lead here
       if (isRepoId(id) && !auth.authorized(req)) {
         const md = `# The project's token is needed\n\n${REPO_TOKEN_NEEDED}\n`
-        const refused: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
+        const refused: PadSource = { kind: 'pad', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
         return sendPage(res, 403, await page(req, refused, await rendering.render(refused)))
       }
       const r = await resolve(id, p)
@@ -273,7 +273,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
         // written and makes no markup or block
         const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
         const md = `# Not found\n\n${said}\n`
-        const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
+        const missing: PadSource = { kind: 'pad', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
         return sendPage(res, 404, await page(req, missing, await rendering.render(missing)))
       }
       return sendPage(res, 200, await page(req, r.page, await rendering.render(r.page)))
@@ -327,7 +327,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
   /** Page `id` as stored; a failure (404) when there is none (Core.page). */
   async function pageById(id: string) {
     const r = await resolve(id, '/')
-    if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+    if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a pad', 404)
     return r.page
   }
 
@@ -335,7 +335,7 @@ export function createHttp({ project, base, projectName, config }: ServerContext
   async function renderById(id: string, source?: string) {
     if (source === undefined) {
       const r = await resolve(id, '/')
-      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a pad', 404)
       const { out, notices } = await rendering.render(r.page)
       return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
     }

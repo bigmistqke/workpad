@@ -1,4 +1,4 @@
-What is there while a page is written, and not once it is built: a note to
+What is there while a pad is written, and not once it is built: a note to
 check something, two versions of a paragraph, a question for later. It shows
 set apart, marked as a draft; `workpad build` leaves it out (it is in the
 build's `skip` by default). The label is optional.

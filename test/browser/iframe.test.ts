@@ -19,7 +19,7 @@ test(
   async t => {
     const proj = await project({
       pages: { f: PAGE() },
-      files: { '.workpad/pages/demo.html': '<!doctype html><p id="inside">inside</p>' },
+      files: { '.workpad/pads/demo.html': '<!doctype html><p id="inside">inside</p>' },
     })
     const { browser: b, page, errors } = await browser()
     t.after(async () => {

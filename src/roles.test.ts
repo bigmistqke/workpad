@@ -82,7 +82,7 @@ function logWith(
   steps: (
     | { sub: string; by: string; data?: Record<string, unknown> }
     | { role: string | null; by: string; values?: Record<string, string> }
-    | { unsubscribe: string; page?: string }
+    | { unsubscribe: string; pad?: string }
   )[],
 ) {
   const log = tempLog()
@@ -90,12 +90,12 @@ function logWith(
   for (const s of steps) {
     const e =
       'sub' in s
-        ? appendEvent(log, { page: s.sub, type: SUBSCRIBE, ...(s.data && { data: s.data }) }, 'cli', s.by)
+        ? appendEvent(log, { pad: s.sub, type: SUBSCRIBE, ...(s.data && { data: s.data }) }, 'cli', s.by)
         : 'role' in s
-          ? appendEvent(log, { page: '', type: ROLE, data: { role: s.role, values: s.values ?? {} } }, 'cli', s.by)
+          ? appendEvent(log, { pad: '', type: ROLE, data: { role: s.role, values: s.values ?? {} } }, 'cli', s.by)
           : appendEvent(
               log,
-              { page: '', type: UNSUBSCRIBE, data: { agent: s.unsubscribe, ...(s.page !== undefined && { page: s.page }) } },
+              { pad: '', type: UNSUBSCRIBE, data: { agent: s.unsubscribe, ...(s.pad !== undefined && { pad: s.pad }) } },
               'cli',
               'x',
             )
@@ -172,8 +172,8 @@ test('hearing: fresh — through a role’s * alone, from its event on; none onc
   const h = hearing(events, ROLES)
   assert.equal(h.fresh('b', 'old'), ids[1], 'no role, its channel confirmed: from its confirm')
   assert.equal(h.fresh('b', 'made'), null, 'a page it made: all of it')
-  assert.equal(h.fresh('b', 'taken'), null, 'listen --channel --page: taken up')
-  assert.equal(h.fresh('b', 'listened'), null, 'listen --page: taken up')
+  assert.equal(h.fresh('b', 'taken'), null, 'listen --channel --pad: taken up')
+  assert.equal(h.fresh('b', 'listened'), null, 'listen --pad: taken up')
   assert.equal(h.fresh('lead', 'anything'), ids[4], "a coordinator's '*': from its role on")
   assert.equal(h.fresh('w', 'jobs/42/plan'), null, 'a role entry naming the folder: taken up')
   assert.equal(h.fresh('all', 'anything'), null, 'listen --channel without a page: taken up by name')
@@ -187,7 +187,7 @@ test('roles: the latest given counts; unsubscribing an agent from everything tak
     { role: 'worker', by: 'a', values: { job: '42' } },
     { role: 'coordinator', by: 'a' },
     { role: 'worker', by: 'b', values: { job: '1' } },
-    { unsubscribe: 'b', page: 'x' },
+    { unsubscribe: 'b', pad: 'x' },
     { role: 'worker', by: 'c', values: { job: '2' } },
     { unsubscribe: 'c' },
   ])

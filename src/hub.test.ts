@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub, shutdownTokenFile } from './hub.ts'
+import { padsFolder } from '../test/fixture.ts'
 
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
@@ -16,9 +17,9 @@ after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function project(rel: string, pages: Record<string, string> = { plan: PAGE }) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  padsFolder(dir)
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pads', `${name}.md`), text)
   return dir
 }
 
@@ -67,9 +68,9 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(notes.status, 200)
   assert.match(await notes.text(), /Notes/)
   // the project's own API, under its path
-  const status = (await (await fetch(`${base}/develop/api/wp/status`)).json()) as { page: string; open: string[] }[]
+  const status = (await (await fetch(`${base}/develop/api/wp/status`)).json()) as { pad: string; open: string[] }[]
   assert.deepEqual(
-    status.map(s => [s.page, s.open]),
+    status.map(s => [s.pad, s.open]),
     [['plan', ['pick']]],
   )
   // its overview is at its folder
@@ -112,7 +113,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     // by state: the page with a question waiting first, the rest changed just now
     const states = columns(board('state'))
     assert.equal(states.length, 3)
-    assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 page<`))
+    assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 pad<`))
     assert.match(
       states[0]!,
       /href="\/develop\/plan"[\s\S]*href="\/develop\/plan#form:pick" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
@@ -141,7 +142,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     for (const view of ['state', 'project'])
       assert.match(
         board(view),
-        /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pages[\s\S]*1 project<[\s\S]*bare/,
+        /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pads[\s\S]*1 project<[\s\S]*bare/,
       )
     // the version, and whether it is boxed
     assert.match(
@@ -149,7 +150,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
       /<div class="wp-part"[^>]*><dt>workpad<\/dt><dd>1\.2\.0<\/dd><\/div><div class="wp-part"[^>]*><dt>boxed<\/dt><dd>no<\/dd><\/div><div class="wp-part" data-shrinks><dt>config<\/dt><dd><code>/,
     )
     // and it is live: the overview's own channel answers at the root
-    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?page=&dir`)
+    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?pad=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))
     watch.close()
   } finally {
@@ -177,12 +178,12 @@ test('a held question waits for no one: not open in the index, its page not in t
   const append = (type: string, data: Record<string, unknown>) =>
     fs.appendFileSync(
       log,
-      JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
+      JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), pad: 'plan', type, action: null, data, from: 'cli' }) + '\n',
     )
   const plan = async () =>
-    ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
+    ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pads: { pad: string; open: string[] }[] }[])
       .find(p => p.base === '/develop')!
-      .pages.find(p => p.page === 'plan')!
+      .pads.find(p => p.pad === 'plan')!
   const waiting = async () =>
     /<h2 class="wp-window-title">Waiting for you<\/h2>[\s\S]*?href="\/develop\/plan"/.test(
       /data-board="state" data-wp-items>([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
@@ -199,7 +200,7 @@ test('a held question waits for no one: not open in the index, its page not in t
 })
 
 test("the shared server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
-  for (const path of ['health', 'index', 'files?base=/develop', 'pages', 'forms', 'stream', 'listen?entry=root'])
+  for (const path of ['health', 'index', 'files?base=/develop', 'pads', 'forms', 'stream', 'listen?server=root'])
     for (const prefix of ['', 'workpad/'])
       assert.equal((await fetch(`${base}/api/${prefix}${path}`)).status, 404, `/api/${prefix}${path}`)
   for (const prefix of ['', 'workpad/'])
@@ -207,16 +208,16 @@ test("the shared server's own endpoints are at /api/wp/…: the old paths answer
 })
 
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
-  const projects = (await (await fetch(`${base}/api/wp/index?entry=root`)).json()) as {
+  const projects = (await (await fetch(`${base}/api/wp/index?server=root`)).json()) as {
     label: string
-    pages: { url: string; open: string[] }[]
+    pads: { url: string; open: string[] }[]
   }[]
   assert.deepEqual(
     projects.map(p => p.label),
     ['develop', 'cmux'],
   )
-  assert.deepEqual(projects[0]!.pages, [{ ...projects[0]!.pages[0]!, url: '/develop/plan', open: ['pick'] }])
-  assert.deepEqual(await (await fetch(`${base}/api/wp/index?entry=other`)).json(), [])
+  assert.deepEqual(projects[0]!.pads, [{ ...projects[0]!.pads[0]!, url: '/develop/plan', open: ['pick'] }])
+  assert.deepEqual(await (await fetch(`${base}/api/wp/index?server=other`)).json(), [])
   // the project's crumb names it as the entry does
   const crumbs = /<nav class="wp-nav"[^>]*>\s*<span>([\s\S]*?)<\/span>/.exec(
     await (await fetch(`${base}/cmux/notes`)).text(),
@@ -229,7 +230,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
 })
 
 test('a page is told when what waits in another project changes, not asked to poll', async () => {
-  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/cmux/api/wp/live?page=notes`)
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/cmux/api/wp/live?pad=notes`)
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
@@ -240,7 +241,7 @@ test('a page is told when what waits in another project changes, not asked to po
   while (!seen.includes('elsewhere') && Date.now() < end) {
     await fetch(`${base}/develop/api/wp/events`, {
       method: 'POST',
-      body: JSON.stringify({ page: 'plan', type: 'note', data: {} }),
+      body: JSON.stringify({ pad: 'plan', type: 'note', data: {} }),
     })
     for (let i = 0; i < 20 && !seen.includes('elsewhere'); i++) await new Promise(r => setTimeout(r, 25))
   }
@@ -263,7 +264,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   type Told = { projects: { base: string }[] }
   const told: Told[] = []
   const controller = new AbortController()
-  void fetch(`${base}/api/wp/listen?entry=root&agent=lead`, { signal: controller.signal })
+  void fetch(`${base}/api/wp/listen?server=root&agent=lead`, { signal: controller.signal })
     .then(async res => {
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
@@ -296,7 +297,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('held on each project', async () => (await leads('/develop')) === 1 && (await leads('/cmux')) === 1)
   // a second over the same entry is held too
   const second = new AbortController()
-  void fetch(`${base}/api/wp/listen?entry=root&agent=lead`, { signal: second.signal }).catch(() => {})
+  void fetch(`${base}/api/wp/listen?server=root&agent=lead`, { signal: second.signal }).catch(() => {})
   await until('both held', async () => (await leads('/develop')) === 2)
   second.abort()
   await until('the second let go', async () => (await leads('/develop')) === 1)
@@ -317,7 +318,7 @@ test("a listen over an entry, or on the unfollowed pages, is never held for anot
     ((await (await fetch(`${base}/develop/api/wp/listeners`)).json()) as { agent: string | null }[]).filter(
       l => l.agent === 'cross',
     ).length
-  for (const query of ['entry=root&agent=cross', 'unfollowed=1&entry=root&agent=cross']) {
+  for (const query of ['server=root&agent=cross', 'unfollowed=1&server=root&agent=cross']) {
     const controller = new AbortController()
     const res = await fetch(`${base}/api/wp/listen?${query}`, {
       headers: { 'sec-fetch-site': 'cross-site' },
@@ -331,7 +332,7 @@ test("a listen over an entry, or on the unfollowed pages, is never held for anot
   assert.equal(await leads(), 0)
   // one of the config's origins is the server's own
   const controller = new AbortController()
-  const ours = await fetch(`${base}/api/wp/listen?entry=root&agent=cross`, {
+  const ours = await fetch(`${base}/api/wp/listen?server=root&agent=cross`, {
     headers: { origin: 'https://workpad.local' },
     signal: controller.signal,
   })
@@ -368,7 +369,7 @@ test('only the names it is known by: localhost, and those of the config\'s origi
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {
-      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/develop/api/wp/live?page=plan`, {
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/develop/api/wp/live?pad=plan`, {
         headers: { origin },
       } as unknown as string[])
       ws.onopen = () => (ws.close(), resolve(true))
@@ -452,7 +453,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
     server.close()
   })
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  assert.equal((await fetch(`${at}/plain/plan`)).status, 200, 'its pages are served')
+  assert.equal((await fetch(`${at}/plain/plan`)).status, 200, 'its pads are served')
   // a project's files are shown with its token alone
   const withToken = (dir: string) => ({ 'x-workpad-token': fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim() })
   await fetch(`${at}/own/plan`)
