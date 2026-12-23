@@ -87,14 +87,8 @@ cd "$HOME" && exec sh -c "$1"
   }
 }
 
-/** A free port on 127.0.0.1, as the system hands one out. */
-export async function freePort(): Promise<number> {
-  const server = http.createServer()
-  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
-  const { port } = server.address() as AddressInfo
-  await new Promise(r => server.close(r))
-  return port
-}
+/** A port for a tunnel's local end, which ssh is told before it binds it: see free-port.ts. */
+export { freePort } from './free-port.ts'
 
 /** A stand-in for the remote's workpad server: its health, and what `routes` answer, as JSON. */
 export async function fakeServer(routes: Record<string, () => unknown> = {}) {
