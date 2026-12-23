@@ -9,6 +9,8 @@ server.json
 server.log
 delivered/
 server.lock
+# the pids of the ssh tunnels to the remotes the config names
+tunnels/
 # the secret that unlocks the terminal drawer
 token
 # the socket of a terminal host started before the terminal had its own folder

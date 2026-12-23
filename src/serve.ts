@@ -150,7 +150,8 @@ export async function serveProject(
   const url = serverUrl(null)
   const origins = [...(machine?.origins ?? []), ...(url ? [url] : [])]
   // the same server as the shared one, its root this one folder, served at /
-  const wp = createHub({ solo: project, origins })
+  // its state folder, where its remotes' tunnels are kept, is the project's own
+  const wp = createHub({ solo: project, origins, state: project.wp })
   await wp.ready()
   const server = http.createServer((req, res) => {
     void wp.handle(req, res)

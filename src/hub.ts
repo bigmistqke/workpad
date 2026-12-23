@@ -31,8 +31,10 @@
  *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
  *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
  *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
- *                      (remote-relay.ts); `event: problem` ({ pad, error }) for a pad that can't be found now
- *   /api/wp/remote/pad?pad=<remote page>     where a remote's pad is: { name, pad, project, base }
+ *                      (remote-relay.ts); `event: problem` ({ pad, error, transient }) for a pad that can't be
+ *                      found now, transient when it may be soon
+ *   /api/wp/remote/remotes                   the ssh remotes it relays, and the files that configure remotes: { remotes, configured }
+ *   /api/wp/remote/pad?pad=<remote page>     where a remote's pad is: { name, pad, project, base }; 503 while it may be reached soon
  *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's pad ({ pad, type, data, agent }), its handled marks ({ pad, ids, agent })
  *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { name, pad, events, source }
  *                      The remote routes take a token of a project this server serves, from a
@@ -55,6 +57,7 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import {
   followRoot,
+  type RemoteConfig,
   ROOT,
   isLocalRemote,
   remotesOf,
@@ -67,7 +70,7 @@ import {
   type MachineConfig,
 } from './entries.ts'
 import { followLocal, followRemote, type RemoteBoard } from './remote-board.ts'
-import { createRelay, type Resolved } from './remote-relay.ts'
+import { createRelay, RelayError, type Resolved } from './remote-relay.ts'
 import { endLeftovers } from './tunnel.ts'
 import { crossSite, ownHost, projectToken } from './auth.ts'
 import crypto from 'node:crypto'
@@ -140,40 +143,76 @@ export function createHub({
   env,
 }: HubOptions = {}): Hub {
   const served = new Map<string, Served>()
-  // the remotes' boards, by name, each with the config it was made for
-  const remotes = new Map<string, { key: string; board: RemoteBoard }>()
+  // the remotes' boards, by name, each with the config it was made for and the file that names it
+  const remotes = new Map<string, { key: string; board: RemoteBoard; where: string }>()
   let closed = false
   // a tunnel a killed server of this state folder left running
-  if (!solo) endLeftovers(state)
+  endLeftovers(state)
+  // the machine config as last read (a server of the root reads it); its remotes are relayed first
+  let machine: MachineConfig | null = null
+  /** The files where this server's remotes are configured: the machine config, and each project's config. */
+  const configuredIn = () => [
+    ...(entries ? [machineConfigFile(dir)] : []),
+    ...[...served.values()].map(s => s.project.configFile ?? path.join(s.project.wp, 'config.ts')),
+  ]
+  // a name two configs give: said once each
+  const clashes = new Set<string>()
   /**
-   * Follow the remotes the config names now: an ssh one a tunnel, made again when it changed; a
-   * local one its glob's servers, looked at again each time this is called.
+   * The remotes to follow: the machine config's, then each served project's config's; a name
+   * taken already is the first's, and the other is said in the log.
    */
-  function syncRemotes(config: MachineConfig | null) {
-    const wanted = new Map(config ? remotesOf(config) : [])
-    for (const [name, r] of remotes) {
-      const e = wanted.get(name)
-      if (e && JSON.stringify(e) === r.key) continue
-      r.board.close()
-      remotes.delete(name)
-      touch()
-    }
-    for (const [name, e] of wanted) {
-      const had = remotes.get(name)
-      if (had) {
-        had.board.rescan?.()
-        continue
+  async function wantedRemotes(): Promise<Map<string, { remote: RemoteConfig; where: string }>> {
+    const wanted = new Map<string, { remote: RemoteConfig; where: string }>()
+    if (machine) for (const [name, remote] of remotesOf(machine)) wanted.set(name, { remote, where: machineConfigFile(dir) })
+    for (const s of [...served.values()]) {
+      const { remotes: theirs } = await s.server.config()
+      const where = s.project.configFile ?? path.join(s.project.wp, 'config.ts')
+      for (const [name, remote] of Object.entries(theirs)) {
+        const had = wanted.get(name)
+        if (!had) wanted.set(name, { remote, where })
+        else if (JSON.stringify(had.remote) !== JSON.stringify(remote) && !clashes.has(`${name}\n${where}`)) {
+          clashes.add(`${name}\n${where}`)
+          console.log(`workpad: remote ${name} of ${where} is left out: ${had.where} names a remote ${name} already`)
+        }
       }
-      const board = isLocalRemote(e)
-        ? followLocal(name, e, { home, interval, onChange: () => touch() })
-        : followRemote(name, e, { state, env, onChange: () => touch() })
-      remotes.set(name, { key: JSON.stringify(e), board })
-      console.log(
-        `workpad: ${name} → ${isLocalRemote(e) ? `servers of ${e.path}` : `ssh ${e.host}${e.path ? `:${e.path}` : ''}, at http://localhost:${e.localPort}`}`,
-      )
-      touch()
     }
+    return wanted
   }
+  /**
+   * Follow the remotes the configs name now: an ssh one a tunnel, made again when it changed; a
+   * local one its glob's servers, looked at again when `rescan` (the machine config read again). One at a time.
+   */
+  let syncing: Promise<void> = Promise.resolve()
+  const syncRemotes = (rescan = false) =>
+    (syncing = syncing.then(async () => {
+      const wanted = await wantedRemotes().catch(() => null)
+      if (!wanted || closed) return
+      for (const [name, r] of remotes) {
+        const e = wanted.get(name)
+        if (e && JSON.stringify(e.remote) === r.key) {
+          r.where = e.where
+          continue
+        }
+        r.board.close()
+        remotes.delete(name)
+        touch()
+      }
+      for (const [name, { remote: e, where }] of wanted) {
+        const had = remotes.get(name)
+        if (had) {
+          if (rescan) had.board.rescan?.()
+          continue
+        }
+        const board = isLocalRemote(e)
+          ? followLocal(name, e, { home, interval, onChange: () => touch() })
+          : followRemote(name, e, { state, env, onChange: () => touch() })
+        remotes.set(name, { key: JSON.stringify(e), board, where })
+        console.log(
+          `workpad: ${name} → ${isLocalRemote(e) ? `servers of ${e.path}` : `ssh ${e.host}${e.path ? `:${e.path}` : ''}, at http://localhost:${e.localPort}`}`,
+        )
+        touch()
+      }
+    }))
   // the machine config's origins and its url, as last read: the projects' servers ask for them on each request
   let origins: readonly string[] = soloOrigins
   const allowed = () => origins
@@ -275,7 +314,11 @@ export function createHub({
         // a lone project is no entry of a root: it renders as a server of its own does
         entry: solo ? undefined : p.entry,
         label: [p.group, p.name].filter(Boolean).join(' › '),
-        onChange: () => changed(p.base),
+        onChange: () => {
+          changed(p.base)
+          // its config may name other remotes now
+          void syncRemotes()
+        },
         origins: allowed,
         filesDefault: p.files,
       })
@@ -288,6 +331,8 @@ export function createHub({
     // an entry listen follows its projects coming and going
     for (const el of entryListens) el.tell()
     for (const st of allStreams) followAll(st)
+    // the projects' configs name remotes too
+    void syncRemotes()
   }
 
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
@@ -388,7 +433,8 @@ export function createHub({
       // where the config says the server is reached is one of them
       const url = serverUrl(config)
       origins = [...(config?.origins ?? []), ...(url ? [url] : [])]
-      if (!closed) syncRemotes(config)
+      machine = config
+      if (!closed) void syncRemotes(true)
       return config
     },
     sync,
@@ -496,7 +542,7 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
-      if (!solo && p.startsWith('/api/wp/remote/')) return remoteRoute(req, res, p.slice('/api/wp/remote/'.length), url)
+      if (p.startsWith('/api/wp/remote/')) return remoteRoute(req, res, p.slice('/api/wp/remote/'.length), url)
       // a listener held here, as a project's (core.ts): never another site's page's
       if (p === '/api/wp/listen' && crossSite(req, origins))
         return sendJson(res, 403, { error: 'refused: sent from a page of another site' })
@@ -649,7 +695,7 @@ export function createHub({
   }
 
   // ssh remotes' pages for this machine's agents (remote-relay.ts)
-  const relay = createRelay({ source: name => remotes.get(name)?.board.relay })
+  const relay = createRelay({ source: name => remotes.get(name)?.board.relay, configuredIn })
   /** The names of the ssh remotes the relay reaches now. */
   const relayed = () => [...remotes].filter(([, r]) => r.board.relay).map(([name]) => name)
 
@@ -694,14 +740,20 @@ export function createHub({
   async function remoteRoute(req: IncomingMessage, res: ServerResponse, what: string, url: URL) {
     if (!fromCommand(req))
       return sendJson(res, 403, { error: "send a token of a project this server serves as x-workpad-token, from a command" })
+    // what the configs name now: a config changed since is read again first
+    await syncRemotes()
+    // 503: it may be reached soon (a tunnel being made); 404: not as things stand
     const find = (name: unknown): Resolved | null => {
       try {
         return relay.resolve(String(name ?? ''), relayed())
       } catch (err) {
-        sendJson(res, 404, { error: (err as Error).message })
+        const transient = err instanceof RelayError && err.transient
+        sendJson(res, transient ? 503 : 404, { error: (err as Error).message, ...(transient && { transient }) })
         return null
       }
     }
+    if (what === 'remotes' && req.method === 'GET')
+      return sendJson(res, 200, { remotes: relayed(), configured: configuredIn() })
     if (what === 'channel' && req.method === 'GET') {
       const session = url.searchParams.get('session')
       const pages = url.searchParams.getAll('pad')
@@ -717,7 +769,7 @@ export function createHub({
         pages,
         relayed,
         e => stream.send('event', e),
-        (page, error) => stream.send('problem', { pad: page, error }),
+        (page, error, transient) => stream.send('problem', { pad: page, error, transient }),
       )
       return
     }

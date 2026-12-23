@@ -39,7 +39,7 @@ export interface RemotePageName {
 
 /**
  * The remote page `name` names (`mini:rg/develop/workpad-dev`), when the part before the colon is
- * one of `remotes` (the machine config's ssh remotes); else null: a page of this machine.
+ * one of `remotes` (the ssh remotes the server relays); else null: a page of this machine.
  */
 export function remotePage(name: string, remotes: Iterable<string>): RemotePageName | null {
   const colon = name.indexOf(':')
@@ -87,35 +87,52 @@ interface Upstream {
   last: string | null
 }
 
+/**
+ * Why a remote's pad can't be reached: `transient` when it may be soon (its tunnel being made, its
+ * version or projects not read yet), so a command may wait for it; else for good, as it stands.
+ */
+export class RelayError extends Error {
+  transient: boolean
+  constructor(message: string, transient = false) {
+    super(message)
+    this.transient = transient
+  }
+}
+
 export interface RelayOptions {
   /** the relay source of the ssh remote named so; undefined when the config names no such ssh remote */
   source(remote: string): RelaySource | undefined
+  /** where the remotes are configured, for an error about one that isn't (default: the machine config) */
+  configuredIn?: () => string[]
   /** how long to wait before connecting again, in ms */
   retry?: number
 }
 
-export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
+export function createRelay({ source: sourceOf, configuredIn = () => ['the machine config'], retry = 1000 }: RelayOptions) {
   const upstreams = new Map<string, Upstream>()
   let closed = false
 
-  /** The page a name of a remote's page is, on its server now: an error that says why not. */
+  /** The page a name of a remote's page is, on its server now: a RelayError that says why not. */
   function resolve(name: string, remotes: Iterable<string>): Resolved {
+    const colon = name.indexOf(':')
+    if (colon <= 0) throw new RelayError(`${name} is no remote's pad: a remote's pad is <remote>:<path>, such as mini:rg/develop/workpad-dev`)
     const r = remotePage(name, remotes)
-    if (!r) throw new Error(`${name} is no pad of an ssh remote of the machine config`)
+    if (!r) throw new RelayError(`no remote named ${name.slice(0, colon)}; remotes are configured in ${configuredIn().join(' or ')}`)
     const source = sourceOf(r.remote)
-    if (!source) throw new Error(`${r.remote} is no ssh remote of the machine config`)
+    if (!source) throw new RelayError(`${r.remote} is no ssh remote: only an ssh remote's pads are relayed`)
     const refused = source.refused()
-    if (refused) throw new Error(refused)
+    // its version not read yet: soon, once its tunnel is open; too old: for good, until it is updated there
+    if (refused) throw new RelayError(refused, /not read yet/.test(refused))
     const projects = source.projects()
     if (!projects.length)
-      throw new Error(source.up() ? `${r.remote} lists no projects yet` : `${r.remote} can't be reached now`)
+      throw new RelayError(source.up() ? `${r.remote} lists no projects yet` : `${r.remote} can't be reached now`, true)
     const at = `/${r.path}`
     let best: IndexProject | null = null
     for (const p of projects)
       if ((p.base === '' || at === p.base || at.startsWith(`${p.base}/`)) && (!best || p.base.length > best.base.length)) best = p
-    if (!best) throw new Error(`no project of ${r.remote} is at /${r.path}: its projects are at ${projects.map(p => p.base || '/').join(', ')}`)
+    if (!best) throw new RelayError(`no project of ${r.remote} is at /${r.path}: its projects are at ${projects.map(p => p.base || '/').join(', ')}`)
     const page = at.slice(best.base.length).replace(/^\/+/, '')
-    if (!page) throw new Error(`${name} is ${r.remote}'s project ${best.label}, not a pad of it: ${name}/<pad>`)
+    if (!page) throw new RelayError(`${name} is ${r.remote}'s project ${best.label}, not a pad of it: ${name}/<pad>`)
     return { remote: r.remote, source, project: best, page, name: `${r.remote}:${r.path}` }
   }
 
@@ -240,7 +257,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
     names: string[],
     remotes: () => Iterable<string>,
     send: (e: WpEvent) => void,
-    problem: (name: string, error: string) => void = () => {},
+    problem: (name: string, error: string, transient: boolean) => void = () => {},
   ): () => void {
     const pending = new Set(names)
     const said = new Map<string, string>()
@@ -256,7 +273,7 @@ export function createRelay({ source: sourceOf, retry = 1000 }: RelayOptions) {
           const why = (err as Error).message
           if (said.get(name) !== why) {
             said.set(name, why)
-            problem(name, why)
+            problem(name, why, (err as RelayError).transient ?? false)
           }
           continue
         }

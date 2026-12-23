@@ -61,6 +61,8 @@ versions.json
 server.json
 server.log
 server.lock
+# the pids of the ssh tunnels to the remotes its config names
+tunnels/
 # the secret for anything that runs code (a plugin like the terminal)
 token
 `,
