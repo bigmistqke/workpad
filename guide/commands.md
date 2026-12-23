@@ -123,8 +123,19 @@ workpad -C ../other migrate --write
 kept; the copy holds the token, and its folder ignores itself in git), runs
 the steps in order on the data in memory, then writes it and the record: a
 step that throws writes nothing, and a write that fails puts the copy back.
-It refuses while a server serves the project, naming the server to stop.
-Run again, it finds nothing to do. `--root` runs on every project the
+It refuses while a server serves the project, naming the server to stop,
+and while listens or channels hold it: `workpad migrate` lists them (the
+listens and channels the server has, and the Claude Code channels
+registered for the project's folder), each with its agent and a channel's
+pid, to stop or restart before `--write`. A listen running without a
+server is seen by nothing. Run again, it finds nothing to do.
+
+A process started before an update keeps its old code in memory. Once the
+project is migrated past that code, its writes to the log are refused
+("This project was migrated by a newer workpad (workpad 3; this process's
+code reaches workpad 2): restart this process on the current workpad."),
+and a long-running listen or channel stops with that line on stderr (a
+channel also in its `channel.log`) rather than retry. `--root` runs on every project the
 machine config's root includes, one after another.
 
 The machine config (`~/.config/workpad/config.json`) has steps of its own,
