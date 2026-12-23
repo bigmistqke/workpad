@@ -17,7 +17,11 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-turns-'))
 const wp = path.join(dir, '.workpad')
 fs.writeFileSync(path.join(padsFolder(dir), 'plan.md'), '# Plan\n')
 // each load of the config counts itself
-fs.writeFileSync(path.join(wp, 'config.ts'), 'const g = globalThis as { wpLoads?: number }\ng.wpLoads = (g.wpLoads ?? 0) + 1\nexport default {}\n')
+fs.writeFileSync(path.join(wp, 'helper.ts'), 'export const x = 0\n')
+fs.writeFileSync(
+  path.join(wp, 'config.ts'),
+  "import './helper.ts'\nconst g = globalThis as { wpLoads?: number }\ng.wpLoads = (g.wpLoads ?? 0) + 1\nexport default {}\n",
+)
 const loads = () => (globalThis as { wpLoads?: number }).wpLoads ?? 0
 const proj = projectAt(dir)!
 const server = createServer(proj)
@@ -33,7 +37,7 @@ after(() => {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-test('a turn end recorded leaves the config loaded; a file beside the config reloads it', async () => {
+test('a turn end recorded leaves the config loaded; a file the config imports reloads it', async () => {
   await (await fetch(`${base}/api/wp/status`)).json()
   const before = loads()
   assert.ok(before >= 1, 'the config loaded')
@@ -42,7 +46,7 @@ test('a turn end recorded leaves the config loaded; a file beside the config rel
   await sleep(800)
   await (await fetch(`${base}/api/wp/status`)).json()
   assert.equal(loads(), before, 'no reload for a turn end')
-  // the watch is live: a file the config could import loads it afresh
+  // the watch is live: a file the config imports loads it afresh
   fs.writeFileSync(path.join(wp, 'helper.ts'), 'export const x = 1\n')
   const until = Date.now() + 5000
   while (loads() === before && Date.now() < until) {

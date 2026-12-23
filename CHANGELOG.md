@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **A remote that keeps dropping no longer keeps the server busy:** each retry of its tunnel was taken
   for a change to the config, so every pad was read again and every open tab rendered again every few seconds.
+- **The config loads afresh only when a file it is made of changes:** the config file (changed, made or
+  removed) or a local file it imports, also one outside `.workpad/`; any other file in `.workpad/` leaves it loaded.
 
 ## 0.31.0
 

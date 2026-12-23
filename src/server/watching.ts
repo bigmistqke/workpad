@@ -13,8 +13,7 @@ import { FROM_SOURCE, PACKAGE_DIR } from '../package.ts'
 import { RUNTIME } from '../document.ts'
 import { inside, within } from '../site.ts'
 import { watchGone } from '../gone.ts'
-import { TURNS_DIR } from '../turns.ts'
-import { TUNNELS_DIR } from '../tunnel.ts'
+import { CONFIG_NAMES } from '../config.ts'
 import { fileFilter, type FileFilter } from '../files.ts'
 import type { ServerContext } from './context.ts'
 
@@ -27,9 +26,6 @@ import type { ServerContext } from './context.ts'
 export const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
   ? process.env.WORKPAD_WATCH === 'folders'
   : process.platform !== 'darwin' && process.platform !== 'win32'
-
-// files in .workpad/ that are the server's own bookkeeping, not content
-const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
 
 // The engine's own files, when it runs from source: what a config loads from it runs from source
 // too (the plugins), and the browser code from its build (npm run dev). A change to
@@ -146,22 +142,11 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
         else deps.servedFileChanged(path.join(project.dir, f))
         return
       }
-      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages
-      // gone (gone.ts); the turn ends a hook records after every turn (turns.ts), which reloading
-      // the config for would re-read every page; the pids of the tunnels to remotes (tunnel.ts), written
-      // at each try of one that keeps dropping
-      if (
-        OWN_FILES.has(inner) ||
-        inner.startsWith('assets/') ||
-        inner.split('/')[0] === TURNS_DIR ||
-        inner.split('/')[0] === TUNNELS_DIR ||
-        inner.startsWith('archive/.gone') ||
-        pluginDirs.has(inner.split('/')[0]!)
-      )
-        return
-      // the config, or something it imports
-      return onSourceChange(path.join(project.dir, f))
+      // the config, what it imports, or a stylesheet or browser file of the project's (onSourceChange)
+      return onSourceChange(abs)
     }
+    // a file the config imports from outside .workpad/ (a plugin of the repository's own)
+    if (configSource(abs)) onSourceChange(abs)
     if (!FILES) return
     // a repository file; its folder's listing shows it too
     deps.pageChanged(`-/${f}`)
@@ -402,17 +387,45 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
       for (const name of fs.readdirSync(at)) if (name.endsWith('.md')) fileChanged(rel(name))
   }
 
+  /**
+   * Whether `file` is one the config is made of: a file its last load read (loader.sources(): the
+   * config file and the local files it imports), or a config file in .workpad/, made or removed.
+   * Nothing else in .workpad/ (the log, the server's record, turn ends, tunnels' pids) loads it afresh.
+   */
+  const real = (file: string) => {
+    try {
+      return path.join(fs.realpathSync(path.dirname(file)), path.basename(file))
+    } catch {
+      return file
+    }
+  }
+  function configSource(file: string): boolean {
+    const sources = loader.sources()
+    if (sources.has(file) || sources.has(real(file))) return true
+    return CONFIG_NAMES.includes(path.basename(file)) && real(path.dirname(file)) === real(project.wp)
+  }
+
   // What a plugin or the config is made of changed. A stylesheet reloads in place; a browser module
-  // reloads the pages; anything else loads the config afresh and re-renders open pages.
+  // reloads the pages; a file the config is made of (configSource), or the engine's own code
+  // (`engine`), loads the config afresh and re-renders open pages; anything else, nothing.
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
-  async function onSourceChange(file: string) {
+  async function onSourceChange(file: string, engine = false) {
     if (within(file, project.pagesDir)) return
-    if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs, 'assets', TURNS_DIR, TUNNELS_DIR].some(name => within(file, path.join(project.wp, name)))) return
+    // what the core and the plugins keep (assets.ts, the plugins' own folders): no stylesheet, page
+    // or browser file a tab shows, whatever its name
+    if ([...pluginDirs, 'assets'].some(name => within(file, path.join(project.wp, name))) && !configSource(file)) return
+    const kind = file.endsWith('.css')
+      ? 'style'
+      : file.endsWith('.md')
+        ? 'change'
+        : file === RUNTIME || deps.isAsset(file)
+          ? 'reload'
+          : engine || configSource(file)
+            ? 'config'
+            : null
+    if (!kind) return
     deps.forgetMessages()
-    if (file.endsWith('.css')) return tell({ type: 'style' })
-    if (file.endsWith('.md')) return tell({ type: 'change' })
-    if (file === RUNTIME || deps.isAsset(file)) return tell({ type: 'reload' })
+    if (kind !== 'config') return tell({ type: kind })
     // a build writes several files at once: load the config once they are all there
     clearTimeout(reloadTimer)
     reloadTimer = setTimeout(() => {
@@ -425,7 +438,7 @@ export function createWatching({ project, projectName, config, tell }: ServerCon
     watch(dir, { recursive: true }, name => {
       // the plugins' code: loaded afresh with the config this reloads (importOwn loads it once otherwise)
       if (dir !== ENGINE_BUILD) engineChanged()
-      onSourceChange(path.join(dir, name))
+      onSourceChange(path.join(dir, name), true)
     })
 
   return {

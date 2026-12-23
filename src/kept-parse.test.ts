@@ -21,11 +21,13 @@ fs.writeFileSync(path.join(pads, 'two.md'), '# Two\n')
 // each load of the config counts itself, and a plugin's `end` counts each pad parsed (it runs once a parse)
 fs.writeFileSync(
   path.join(wp, 'config.ts'),
-  `const g = globalThis as { wpLoads?: number; wpParsed?: string[] }
+  `import './helper.ts'
+const g = globalThis as { wpLoads?: number; wpParsed?: string[] }
 g.wpLoads = (g.wpLoads ?? 0) + 1
 export default { plugins: [{ name: 'counter', end: (pad: { id: string }) => ((g.wpParsed ??= []).push(pad.id), null) }] }
 `,
 )
+fs.writeFileSync(path.join(wp, 'helper.ts'), 'export const x = 0\n')
 const g = globalThis as { wpLoads?: number; wpParsed?: string[] }
 const loads = () => g.wpLoads ?? 0
 const parsed = () => g.wpParsed?.splice(0).toSorted() ?? []
@@ -81,7 +83,7 @@ test('a config loaded afresh drops what was kept', async () => {
   await status()
   parsed()
   const before = loads()
-  // a file the config could import loads it afresh
+  // a file the config imports loads it afresh
   fs.writeFileSync(path.join(wp, 'helper.ts'), 'export const x = 1\n')
   const until = Date.now() + 5000
   while (loads() === before && Date.now() < until) await sleep(50)

@@ -60,9 +60,7 @@ function track(child: ChildProcess) {
 /** The options every ssh of a tunnel takes: no prompt anyone could answer, and a machine that is off fails in seconds. */
 const BATCH = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10']
 
-/** The folder in the state folder where each tunnel's pid is kept (in a project's own server: `.workpad/tunnels/`). */
-export const TUNNELS_DIR = 'tunnels'
-const pidsDir = (state: string) => path.join(state, TUNNELS_DIR)
+const pidsDir = (state: string) => path.join(state, 'tunnels')
 const pidFile = (state: string, name: string) => path.join(pidsDir(state), `${name}.json`)
 
 /**
