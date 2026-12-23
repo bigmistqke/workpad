@@ -114,7 +114,8 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
     return { offset: bar.top - w.getBoundingClientRect().top, gap: box.top - bar.bottom }
   })
   assert.ok(Math.abs(band.offset) < 2, `the chat's bar at its top (${band.offset})`)
-  assert.ok(band.gap > 0, 'its box under its bar')
+  // an empty chat has no body: its box right under the bar, one line between them
+  assert.ok(band.gap >= 0 && band.gap < 4, `its box right under its bar (${band.gap})`)
 
   // the form as a column: its chevron folds it to its bar, and back; answered, it folds up finished
   const form = page.locator('form[name=ship]')
