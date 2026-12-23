@@ -2,12 +2,21 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.31.1
 
-- **A remote that keeps dropping no longer keeps the server busy:** each retry of its tunnel was taken
-  for a change to the config, so every pad was read again and every open tab rendered again every few seconds.
+### For readers
+
+- **Pads open fast again on a server with a remote that keeps dropping:** each retry of the remote's
+  tunnel was taken for a change to the config, so every pad was read again and every open tab rendered
+  again every few seconds. A pad that took 2 s to open takes about 0.2 s, and the idle server's CPU
+  went from most of a core to a few percent.
+- **A pad renders without reading its file twice:** its chats come from what was already read.
+
+### Agents
+
 - **The config loads afresh only when a file it is made of changes:** the config file (changed, made or
-  removed) or a local file it imports, also one outside `.workpad/`; any other file in `.workpad/` leaves it loaded.
+  removed) or a local file it imports, also one outside `.workpad/`. Any other file in `.workpad/`
+  leaves it loaded; a new file beside the config that nothing imports no longer reloads it.
 - **A remote's tunnel that keeps dropping backs off:** it waits twice as long before each new try, up to a
   minute, until a connection stays up for 30 s; before, it tried again every second.
 
