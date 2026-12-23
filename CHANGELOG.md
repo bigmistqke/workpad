@@ -4,6 +4,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+### For readers
+
+- **What an agent writes reaches an open pad even when macOS drops the file event:** the server looks
+  at the log again after each watch it adds, as it did for pads and files.
+
 ### Agents
 
 - **`"port": 0` in the machine config, or `WORKPAD_PORT=0`, takes any free port** at each start,
