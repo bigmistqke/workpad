@@ -297,26 +297,54 @@ export function createHub({
   if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pads'), { recursive: true })
   const overview = solo ? null : projectAt(overviewDir)!
   const shutdownToken = overview ? projectToken(overview.wp) : ''
+  /** What the overview lists: every project's pages and what waits on each. */
+  const listing = async () => {
+    const projects = await Promise.all(
+      [...served.values()].map(async s => ({
+        ...(await indexOf(s)),
+        files: await s.server.files().catch(() => false),
+      })),
+    )
+    // another machine's projects: their files are that machine's, not served here
+    for (const { board } of remotes.values()) projects.push(...board.projects().map(p => ({ ...p, files: false })))
+    const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
+    return {
+      projects,
+      ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
+      note: { version, boxed, config: `${dir}/config.json` },
+    }
+  }
+  // Made once for the tabs that ask until something changes: tabs told of the same change ask at
+  // the same moment, and share one (it costs seconds with many projects). Made anew after any
+  // change the hub hears (touch), and after a log grew, which it may hear of a moment later.
+  let listed: { logs: string; made: ReturnType<typeof listing> } | null = null
+  const logsNow = () =>
+    [...served.values()]
+      .map(s => {
+        try {
+          const st = fs.statSync(s.project.eventsFile)
+          return `${st.size}:${st.mtimeMs}`
+        } catch {
+          return ''
+        }
+      })
+      .join(',')
+  const overviewData = () => {
+    const logs = logsNow()
+    if (listed?.logs === logs) return listed.made
+    const made = listing()
+    const mine = (listed = { logs, made })
+    // a failure isn't kept: the next ask tries again
+    made.catch(() => {
+      if (listed === mine) listed = null
+    })
+    return made
+  }
   const root = !overview ? null : createServer(overview, {
     name: 'workpad',
     files: false,
     origins: allowed,
-    overview: async () => {
-      const projects = await Promise.all(
-        [...served.values()].map(async s => ({
-          ...(await indexOf(s)),
-          files: await s.server.files().catch(() => false),
-        })),
-      )
-      // another machine's projects: their files are that machine's, not served here
-      for (const { board } of remotes.values()) projects.push(...board.projects().map(p => ({ ...p, files: false })))
-      const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
-      return {
-        projects,
-        ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
-        note: { version, boxed, config: `${dir}/config.json` },
-      }
-    },
+    overview: overviewData,
   })
   // what the overview lists changed: told a moment later, once for several changes
   let touching: ReturnType<typeof setTimeout> | undefined
@@ -327,6 +355,7 @@ export function createHub({
   // writing into a shown folder) re-renders the overview's clients once a second, not at each pause
   let toldAt = 0
   const touch = () => {
+    listed = null
     if (touching) return
     touching = setTimeout(
       () => {
