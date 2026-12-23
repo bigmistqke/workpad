@@ -378,7 +378,10 @@ function batch() {
 function send() {
   trace().sendTimer = 0
   const body = batch()
-  if (body) fetch(trace().endpoint, { method: 'POST', body, keepalive: true }).catch(() => {})
+  if (body)
+    fetch(trace().endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(
+      () => {},
+    )
 }
 
 /**
@@ -393,6 +396,7 @@ export function traceTo(page: string, endpoint: string) {
   if (s.total) s.sendTimer = setTimeout(send, 1000)
   addEventListener('pagehide', () => {
     const body = batch()
-    if (body) navigator.sendBeacon(s.endpoint, body)
+    // declared JSON, as the server takes an open write (src/plugins.ts)
+    if (body) navigator.sendBeacon(s.endpoint, new Blob([body], { type: 'application/json' }))
   })
 }

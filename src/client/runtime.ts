@@ -29,6 +29,8 @@ import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
 import { traceTo } from './trace.ts'
+import { showTraceOverlay } from './trace-overlay.ts'
+import { viewParam } from './url.ts'
 
 interface Handoff {
   id: string
@@ -59,6 +61,8 @@ const isDir = handoff.kind === 'pads' || handoff.kind === 'folder'
 const live = handoff.live !== false
 // every move of the scroll, kept by the server for `workpad trace` (trace.ts)
 if (live) traceTo(page, url('/api/wp/trace'))
+// and in the page, asked for in its address
+if (viewParam('trace') === 'scroll') showTraceOverlay()
 // a module's path as the page names it: a built page's are relative to the page, which an import()
 // here would take as relative to this module
 const moduleUrl = (path: string) => new URL(path, document.baseURI).href
