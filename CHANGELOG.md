@@ -39,6 +39,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **The shared server's overview no longer pins the CPU with many projects:** a render is about 15×
+  cheaper, open overview tabs share one, its updates come no faster than twice what a render takes,
+  and a hidden overview tab renders again only once it is shown.
 - **What moved the scroll:** `?trace=scroll` in a pad's address shows each scroll move live with the
   code or browser that made it, and `workpad trace <pad>` prints the last ten minutes of them. See
   [Debugging the scroll](guide/commands.md#debugging-the-scroll).
