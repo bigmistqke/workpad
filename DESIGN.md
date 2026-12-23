@@ -1251,7 +1251,8 @@ for the reader). One from the agent waits for the reader until read. The
 pad marks the element showing a message with `data-wp-message="<event
 id>"`; once it has been mostly in view while the tab is visible (most of it
 on screen, or, for a message taller than the window, filling most of the
-window), the core sets the reader's `seen` flag on it: a `workpad:flag {
+window) and drawn (nothing in it `aria-busy`, as a bubble still rendering
+is), the core sets the reader's `seen` flag on it: a `workpad:flag {
 ids, flag: 'seen' }` event (several ids at once, a moment later). Reading
 is in the log, not the browser, so it holds in every browser, the server
 counts unread messages on every pad (the header, the overview), and an

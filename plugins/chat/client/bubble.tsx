@@ -76,8 +76,9 @@ export function Bubble(props: { text: string; event?: WpEvent; who?: (id: string
       shown = text
     },
   )
+  // still rendering: busy, so the core does not read a message the reader can't see yet (read.ts)
   return (
-    <Loading fallback={<div class="wp-chat-bubble" />}>
+    <Loading fallback={<div class="wp-chat-bubble" aria-busy="true" />}>
       {/* a picture in it opens large on a click (the lightbox plugin, when the page has it) */}
       <div ref={e => (el = e)} class="wp-chat-bubble" data-md="" data-lightbox="" innerHTML={drawn()} />
     </Loading>
