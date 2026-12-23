@@ -155,8 +155,94 @@ export function parseLines(text: string): WpEvent[] {
   return out
 }
 
+/**
+ * The events in the log, as `read` gives them. A server reads a log many times a second (each
+ * project's on every render of the shared server's overview), and it mostly only grows: so what was
+ * parsed is kept, by the file and its size and time, and of a log that grew only the lines appended
+ * are parsed. A log written anew (pruned, edited: a new file, or its bytes before the end not
+ * as they were) is parsed whole again. Each call has a list of its own; the events are shared.
+ */
 export function readEvents(file: string): WpEvent[] {
-  return read(file).events
+  let st: fs.Stats
+  try {
+    st = fs.statSync(file)
+  } catch {
+    parsed.delete(file)
+    return []
+  }
+  const had = parsed.get(file)
+  // the same file (not one written anew in its place), or none
+  const kept = had && had.dev === st.dev && had.ino === st.ino ? had : null
+  if (kept && kept.size === st.size && kept.mtimeMs === st.mtimeMs) return kept.events.slice()
+  const grown = kept && st.size > kept.size ? appended(file, kept, st.size) : null
+  let next: ParsedLog
+  if (kept && grown) {
+    const raw = grown.events.length ? kept.raw.concat(grown.events) : kept.raw
+    next = { ...kept, size: st.size, mtimeMs: st.mtimeMs, end: grown.end, tail: grown.tail, raw, events: grown.events.length ? followMoves(raw) : kept.events }
+  } else {
+    let buf: Buffer
+    try {
+      buf = fs.readFileSync(file)
+    } catch {
+      parsed.delete(file)
+      return []
+    }
+    const end = buf.lastIndexOf(0x0a) + 1
+    const raw = parseLines(buf.subarray(0, end).toString('utf8'))
+    // the size read, which a write since the stat may have changed: the next call sees it differ
+    next = { dev: st.dev, ino: st.ino, size: buf.length, mtimeMs: st.mtimeMs, end, tail: tailOf(buf, end), raw, events: followMoves(raw) }
+  }
+  parsed.delete(file)
+  parsed.set(file, next)
+  // the logs read last are kept: a server's projects' few, not every log a long test made
+  if (parsed.size > PARSED_KEPT) parsed.delete(parsed.keys().next().value!)
+  return next.events.slice()
+}
+
+/** A log as readEvents last parsed it: the file, its size and time, and its events up to `end`. */
+interface ParsedLog {
+  dev: number
+  ino: number
+  size: number
+  mtimeMs: number
+  /** the byte after the last whole line parsed */
+  end: number
+  /** the bytes before `end`: still there, the log only grew */
+  tail: Buffer
+  /** its events as written, and with the moves followed (moves.ts) */
+  raw: WpEvent[]
+  events: WpEvent[]
+}
+const parsed = new Map<string, ParsedLog>()
+const PARSED_KEPT = 256
+const TAIL = 256
+const tailOf = (buf: Buffer, end: number) => Buffer.from(buf.subarray(Math.max(0, end - TAIL), end))
+
+/** The whole lines appended to a log after `kept.end`, if the bytes before it are as they were. */
+function appended(file: string, kept: ParsedLog, size: number): { events: WpEvent[]; end: number; tail: Buffer } | null {
+  const from = kept.end - kept.tail.length
+  const buf = Buffer.alloc(size - from)
+  let fd: number
+  try {
+    fd = fs.openSync(file, 'r')
+  } catch {
+    return null
+  }
+  let got = 0
+  try {
+    while (got < buf.length) {
+      const n = fs.readSync(fd, buf, got, buf.length - got, from + got)
+      if (!n) break
+      got += n
+    }
+  } finally {
+    fs.closeSync(fd)
+  }
+  if (got < kept.tail.length || !buf.subarray(0, kept.tail.length).equals(kept.tail)) return null
+  const last = buf.subarray(0, got).lastIndexOf(0x0a) + 1
+  if (last <= kept.tail.length) return { events: [], end: kept.end, tail: kept.tail }
+  const events = parseLines(buf.subarray(kept.tail.length, last).toString('utf8'))
+  return { events, end: from + last, tail: tailOf(buf, last) }
 }
 
 /**

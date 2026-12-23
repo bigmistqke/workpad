@@ -76,6 +76,38 @@ test('read ends after the last whole line, leaving out one still being written',
   assert.equal(end, fs.readFileSync(log, 'utf8').indexOf('\n') + 1)
 })
 
+test('readEvents keeps what it parsed: the lines appended since, a line finished, a log written anew, each as read would give it', () => {
+  const log = tempLog()
+  const ids = () => readEvents(log).map(e => e.id)
+  const same = () => assert.deepEqual(readEvents(log), read(log).events)
+  assert.deepEqual(ids(), [])
+  const a = reader(log, 'p')
+  assert.deepEqual(ids(), [a.id])
+  // a list of its own each time, the events shared: what a caller does to its list stays its own
+  const first = readEvents(log)
+  first.pop()
+  assert.deepEqual(ids(), [a.id])
+  const b = reader(log, 'p')
+  // a line still being written, then finished
+  fs.appendFileSync(log, '{"id":"half","ts":"2026-01-01T00:00:00.000Z","pad":"p","type":"x",')
+  assert.deepEqual(ids(), [a.id, b.id])
+  fs.appendFileSync(log, '"action":null,"data":{}}\n')
+  assert.deepEqual(ids(), [a.id, b.id, 'half'])
+  same()
+  // a move appended: the earlier events follow the page to its new id, as read gives them
+  appendEvent(log, { pad: 'q', type: 'workpad:moved', data: { from: 'p' } }, 'cli')
+  same()
+  assert.deepEqual(new Set(readEvents(log).map(e => e.pad)), new Set(['q']))
+  // pruned (a new file in its place), edited in place to the same length, written anew longer: read whole again
+  prune(log, 'q', e => e.id === 'half')
+  same()
+  const text = fs.readFileSync(log, 'utf8')
+  fs.writeFileSync(log, text.replace(a.id, a.id.replace(/.$/, c => (c === '0' ? '1' : '0'))))
+  same()
+  fs.writeFileSync(log, 'x'.repeat(10) + '\n' + text + text)
+  same()
+})
+
 test('follow gets new events in order, and a line written in two parts once, whole', async () => {
   const log = tempLog()
   reader(log, 'p')
