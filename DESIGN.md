@@ -2295,6 +2295,11 @@ module in `dist/` sits at another depth than its source.
 
 ## Code
 
+- **No flaky tests.** A test that fails now and then is fixed (its cause
+  found, in the test or in the code it tests) or cut, with a line saying
+  what it covered and why it went. A retry that turns it green, or a flake
+  that is known and lived with, is neither. `scratch/flaky.ndjson`, which
+  the browser pool keeps, lists the files that needed a retry.
 - **Sizes come from `base.css`.** Spacing, sizes and ratios in any
   stylesheet are its custom properties (`--space-*`, `--ui-small`,
   `--code-scale`, …). A factor that's needed and missing gets a name there,
