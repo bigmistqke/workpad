@@ -25,13 +25,20 @@
 /* its messages and box, in the window: the input row is its bottom line, nothing under it */
 .wp-chat-home > .wp-chat {
   --wp-chat-edge: var(--space-xl);
-  padding: var(--wp-chat-edge) var(--wp-chat-edge) 0;
+  padding: 0 var(--wp-chat-edge);
+}
+/* the room under the bar is the messages' own, not the chat's: where they scroll, they scroll right
+   up to the bar's line, not under an empty strip */
+.wp-chat-home > .wp-chat > .wp-chat-messages {
+  padding-top: var(--wp-chat-edge);
 }
 /* no messages yet: no body at all, the input row directly under the bar, no padding or gap before it (the empty list stays in
    the layout, at no height, for what measures it) */
 .wp-chat-home > .wp-chat:not(:has(> .wp-chat-messages > .wp-chat-message)) {
-  padding-top: 0;
   gap: 0;
+  & > .wp-chat-messages {
+    padding-top: 0;
+  }
   /* the bar's own line is the one between them */
   & > .wp-chat-input {
     border-top: 0;
