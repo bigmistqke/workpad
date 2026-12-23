@@ -18,6 +18,7 @@ import type { BuildConfig, Config, EventAnchor, Plugin } from './define.ts'
 import type { Project } from './config.ts'
 import { timer } from './timers.ts'
 import { registerPlugins } from './chat-hooks.ts'
+import { knowSteps } from './write-guard.ts'
 
 /** A config as loaded: what went wrong is in `errors`. */
 export interface LoadedConfig {
@@ -274,6 +275,7 @@ export function createConfigLoader(
       )
     // what speaks to an agent about the reader's messages reads them from here (chat-hooks.ts)
     registerPlugins(plugins)
+    knowSteps(proj.wp, plugins)
     const specs = plugins.flatMap(p => Object.entries(p.events ?? {}))
     const requires = new Map(specs.flatMap(([type, spec]) => (spec?.requires?.length ? [[type, spec.requires] as const] : [])))
     return {

@@ -20,6 +20,7 @@ import type { Plugin, WpEvent } from './define.ts'
 import { archivePage } from './archive.ts'
 import { read, readEvents, rewriteWith } from './events.ts'
 import { climbs, inside, isRepoId } from './paths.ts'
+import { guardWrite } from './write-guard.ts'
 
 /** What of a project this needs: its .workpad folder, its pages and its log. */
 export interface GoneProject {
@@ -109,6 +110,7 @@ export async function archiveGone(
     archives: [...(before?.archives ?? []), path.relative(project.wp, done.file).split(path.sep).join('/')],
     events: [...(before?.events ?? []), ...done.raw],
   }
+  guardWrite(project.wp)
   fs.mkdirSync(path.dirname(record), { recursive: true })
   fs.writeFileSync(record, JSON.stringify(next) + '\n')
   return { file: done.file, events: done.raw.length }
@@ -142,6 +144,7 @@ export function restoreGone(project: GoneProject, page: string): number | null {
     back = written.added
     // a log with no events: each appended
     if (!written.added && !readEvents(project.eventsFile).length) {
+      guardWrite(project.wp)
       fs.mkdirSync(path.dirname(project.eventsFile), { recursive: true })
       fs.appendFileSync(project.eventsFile, missing.map(e => JSON.stringify(e) + '\n').join(''))
       back = missing.length
