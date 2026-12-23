@@ -139,7 +139,17 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   await becomes(() => form.locator('input[value=pino]').isChecked(), true, 'the change was dropped')
   await becomes(() => flag(form, 'data-wp-changing'), false)
-  assert.equal(proj.events().length, events, 'the agent heard nothing')
+  // nothing but what the page and the listen write on their own time: the reader's seen flags (sent
+  // in batches, a moment later) and the listen's received marks
+  assert.deepEqual(
+    proj
+      .events()
+      .slice(events)
+      .map(e => e.type)
+      .filter(type => type !== 'workpad:flag' && type !== 'workpad:received'),
+    [],
+    'the agent heard nothing',
+  )
 
   // going to it unfolds it: a link, ☰
   await form.locator(':scope > .wp-fold > .wp-form-bar').click({ position: { x: 200, y: 10 } })
