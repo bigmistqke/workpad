@@ -28,6 +28,7 @@ import { createChats } from './chat.ts'
 import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
+import { traceTo } from './trace.ts'
 
 interface Handoff {
   id: string
@@ -56,6 +57,8 @@ const renderUrl = () => url(`/api/wp/render?page=${encodeURIComponent(page)}`)
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
+// every move of the scroll, kept by the server for `workpad trace` (trace.ts)
+if (live) traceTo(page)
 // a module's path as the page names it: a built page's are relative to the page, which an import()
 // here would take as relative to this module
 const moduleUrl = (path: string) => new URL(path, document.baseURI).href
