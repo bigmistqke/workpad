@@ -7,7 +7,7 @@ import { withAssetsDir } from '../assets.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../plugins.ts'
 import { commandHelp, commandList } from '../help.ts'
 import { projectToken } from '../auth.ts'
-import { isShared, recordedOrigin, sharedServer, slowLookup, stuck, stuckAt } from '../running.ts'
+import { recordedOrigin, serverRecord, servingServer, slowLookup, stuck, stuckAt } from '../running.ts'
 import { machineDir, machineServerFile } from '../entries.ts'
 import { VERSION } from '../package.ts'
 import { client, probe } from '../api.ts'
@@ -120,19 +120,15 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
         const base = await running(project)
         if (!base) {
           // not running, or running and stuck: the second is said, not taken for the first
-          const shared = isShared(project)
-          const at = recordedOrigin(shared ? machineServerFile() : project.serverFile)
-          const slow = at && slowLookup(at, shared ? 'the shared server' : 'the server')
+          const { file, log } = serverRecord(project)
+          const at = recordedOrigin(file)
+          const slow = at && slowLookup(at)
           if (slow) throw new Error(slow)
-          if (at && (await stuckAt(at))) throw new Error(stuck(at, shared ? 'its login service log' : project.logFile))
+          if (at && (await stuckAt(at))) throw new Error(stuck(at, log))
           return null
         }
-        const health = isShared(project)
-          ? await sharedServer(machineServerFile())
-          : await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(5000) })
-              .then(r => r.json())
-              .catch(() => null)
-        return { base, version: String(health?.version ?? 'unknown') }
+        const health = await servingServer(project)
+        return { base, version: health?.version ?? 'unknown' }
       },
       version: VERSION,
       agent: me,

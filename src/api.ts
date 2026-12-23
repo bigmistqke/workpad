@@ -8,7 +8,7 @@
  *
  *   import { connect } from '@bigmistqke/workpad/api'
  *
- *   const wp = await connect()                     // this folder's project, else the shared server
+ *   const wp = await connect()                     // this folder's project, else the server of the machine's root
  *   for (const form of await wp.forms({ state: 'open' }))
  *     console.log(form.project, form.pad, form.question, form.options.map(o => o.label))
  *   await wp.hold({ pad: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
@@ -22,9 +22,9 @@
  *   GET  /api/wp/status | events | listeners | anchors              per project
  *   GET  /api/wp/stream                                             the log as it grows (server-sent events)
  *   POST /api/wp/forms/hold | release | settle, handled, pad        the writes (the project's token)
- * A project's server answers for its project; the shared server answers the lists and the stream
- * for every project it serves, each item with its project's path (`project`), and each project's
- * own routes under that path.
+ * A server answers the lists and the stream for every project it serves, each item with its
+ * project's path (`project`), and each project's own routes under that path (at `/` when it serves
+ * one project alone).
  *
  * The live stream is server-sent events rather than the pages' WebSocket (/api/wp/live): that
  * one tells a page that something changed so it asks again, and checks it is opened from a page of
@@ -34,8 +34,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { findProjectDir, project as projectAt, resolveProject } from './config.ts'
-import { machineServerFile } from './entries.ts'
-import { nameFound, projectServer, recordedOrigin, sharedServer, slowLookup } from './running.ts'
+import { stateDir } from './entries.ts'
+import { nameFound, projectServer, recordFile, recordedOrigin, recordedServer, slowLookup } from './running.ts'
 import type { FormState, Listener, PadStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
 import { kindOf } from './event-kind.ts'
@@ -75,14 +75,14 @@ export type {
 /** Where to connect, and as whom. */
 export interface ConnectOptions {
   /**
-   * A server's address: a project's own (`http://localhost:4777`), the shared server
-   * (`http://localhost:4790`), or a project under it (`https://workpad.local/develop`).
+   * A server's address: one serving a project alone (`http://localhost:4777`), one serving the
+   * machine's root (`http://localhost:4790`), or a project under it (`https://workpad.local/develop`).
    */
   url?: string
-  /** a project's folder (or a folder inside it): the server that serves it, its own or the shared one */
+  /** a project's folder (or a folder inside it): the server that serves it */
   dir?: string
-  /** the machine's shared server, as its record in the machine folder says */
-  shared?: boolean
+  /** the server of the machine's root, as its record in the machine's state folder says */
+  root?: boolean
   /**
    * The token the writes send (each project has its own, in `.workpad/token`): one for every
    * project, or one per project. Without it, a project's token is read from its folder when this
@@ -93,7 +93,7 @@ export interface ConnectOptions {
   agent?: string | null
 }
 
-/** A form, by where it is: `{ pad, name }`, with `project` under the shared server; or `pad#name`. */
+/** A form, by where it is: `{ pad, name }`, with `project` on a server of several projects; or `pad#name`. */
 export type FormRef = string | { project?: string; pad: string; name: string }
 
 /** Which page (and those below it), and in which project; without a project, every one the server serves. */
@@ -170,14 +170,14 @@ export interface Workpad {
 /** What a client needs of where it connects: the server's origin, and the project's path when it is one project's. */
 export interface Target {
   origin: string
-  /** the project's path when connected to one project; null for the shared server, all of its projects */
+  /** the project's path when connected to one project; null for a server's every project */
   base: string | null
 }
 
 /**
  * Connect to a workpad server: a URL (`'http://localhost:4777'`, `'https://workpad.local/develop'`),
  * a project's folder, or options. Without any: the project of `WORKPAD_PROJECT` when set, else of the
- * current folder (its own server, or the shared server's path for it), else the shared server. It
+ * current folder (at the server that serves it), else the server of the machine's root. It
  * asks the server once, to know what it is; a server that doesn't run is an error that says so.
  */
 export async function connect(target?: string | ConnectOptions): Promise<Workpad> {
@@ -189,30 +189,30 @@ export async function connect(target?: string | ConnectOptions): Promise<Workpad
   return wp
 }
 
-/** Where `options` point: a URL as it is; a folder's project; else this folder's (or WORKPAD_PROJECT's), else the shared server. */
+/** Where `options` point: a URL as it is; a folder's project; else this folder's (or WORKPAD_PROJECT's), else the server of the machine's root. */
 async function locate(options: ConnectOptions): Promise<Target> {
   if (options.url) return probe(options.url)
   // without a folder, this one's: WORKPAD_PROJECT, else the current folder
-  const dir = options.shared ? null : options.dir ? findProjectDir(options.dir) : resolveProject().dir
+  const dir = options.root ? null : options.dir ? findProjectDir(options.dir) : resolveProject().dir
   if (options.dir && !dir)
     throw new Error(`${options.dir} is not in a workpad project (no .workpad/ folder in it or above it)`)
   if (dir) {
     const url = await projectServer(projectAt(dir)!)
     if (!url)
       throw new Error(
-        `no server serves ${dir}: \`workpad show <pad>\` there starts its own, and the shared server is started outside the agents' sandboxes`,
+        `no server serves ${dir}: \`workpad show <pad>\` there starts one, and the server of the machine's root is started outside the agents' sandboxes`,
       )
     return probe(url)
   }
-  const shared = await sharedServer(machineServerFile())
-  const at = recordedOrigin(machineServerFile())
-  const slow = !shared && at && slowLookup(at, 'the shared server')
+  const server = await recordedServer(stateDir())
+  const at = recordedOrigin(recordFile(stateDir()))
+  const slow = !server && at && slowLookup(at)
   if (slow) throw new Error(slow)
-  if (!shared)
+  if (!server)
     throw new Error(
-      `the shared server is not running${recordedOrigin(machineServerFile()) ? '' : ' (it has no record in the machine folder)'}: give a project's folder or a server's url`,
+      `the server of the machine's root is not running${at ? '' : " (it has no record in the machine's state folder)"}: give a project's folder or a server's url`,
     )
-  return { origin: shared.origin, base: null }
+  return { origin: server.origin, base: null }
 }
 
 /** What a server at `url` is: the shared one (all its projects), or a project's, at its path. */

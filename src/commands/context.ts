@@ -24,16 +24,16 @@ import type { Place } from '../set.ts'
 import { projectToken } from '../auth.ts'
 import {
   alive,
-  isShared,
   recordedOrigin,
   recordedPid,
   serverFileChanges,
-  sharedServer,
+  serverRecord,
+  servingServer,
   slowLookup,
   stuck,
   stuckAt,
 } from '../running.ts'
-import { machineDir, machineServerFile, matchesRoot, readMachineConfig } from '../entries.ts'
+import { machineDir } from '../entries.ts'
 import { compareVersions, VERSION } from '../package.ts'
 import { answersFor, statusLines, subscriptions, waitingOpen, whose } from '../status.ts'
 import { client } from '../api.ts'
@@ -104,40 +104,41 @@ export function createContext(base: Base) {
   const filter = (): EventFilter => ({ page: pageOpt ? pageNow(needProject(), pageOpt) : undefined, type: opts.type })
 
   /**
-   * This project's server, started in the background when it is not running. Under the shared server
-   * nothing is started: it is started outside every agent's sandbox (a login service, or `workpad
-   * serve` in a terminal), since it serves every project of the root and runs their plugins; a
-   * command inside one sandbox would start it boxed in there. Only `show` and a plugin's command that
-   * asks for the server get here. @returns the URL it serves the project at
+   * The server that serves this project, started in the background when it is not running and it
+   * serves this project alone. A server of the root is not started here: it is started outside every
+   * agent's sandbox (a login service, or `workpad serve` in a terminal), since it serves every project
+   * of the root and runs their plugins; a command inside one sandbox would start it boxed in there.
+   * Only `show` and a plugin's command that asks for the server get here. @returns the URL it serves
+   * the project at
    */
   async function ensureServer(): Promise<string> {
     const proj = needProject()
-    const shared = isShared(proj)
+    const { serves, file, log } = serverRecord(proj)
     const base = await running(proj)
-    if (shared) {
-      const server = await sharedServer(machineServerFile())
+    if (!serves.project) {
+      const server = await servingServer(proj)
       if (base) {
         // an older one goes on serving: it is replaced by restarting it, from outside the sandboxes
         if (server && compareVersions(VERSION, server.version) > 0)
           console.error(
-            `workpad: the shared server runs ${server.version}, this is ${VERSION}; restart it to upgrade (\`workpad serve\` takes it over)`,
+            `workpad: the server runs ${server.version}, this is ${VERSION}; restart it to upgrade (\`workpad serve\` takes it over)`,
           )
         return base
       }
       // the first ask timed out and this one was answered: the server is slow (busy), not missing the project
       const mine = server?.projects.find(p => p.dir === proj.dir)
       if (server && mine) {
-        console.error(`workpad: the shared server at ${server.origin} was slow to answer; it serves this project`)
+        console.error(`workpad: the server at ${server.origin} was slow to answer; it serves this project`)
         return `${server.origin}${mine.base}`
       }
-      const at = recordedOrigin(machineServerFile())
-      const slow = !server && at && slowLookup(at, 'the shared server')
+      const at = recordedOrigin(file)
+      const slow = !server && at && slowLookup(at)
       if (slow) throw new Error(slow)
-      if (!server && at && (await stuckAt(at))) throw new Error(stuck(at, 'its login service log'))
+      if (!server && at && (await stuckAt(at))) throw new Error(stuck(at, log))
       throw new Error(
         server
-          ? `the shared server at ${server.origin} does not serve ${proj.dir}; is it in an include of ${machineDir()}/config.json?`
-          : `the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with \`workpad serve\` in a terminal, outside any project`,
+          ? `the server at ${server.origin} does not serve ${proj.dir}; is it in an include of ${machineDir()}/config.json?`
+          : `the server of the machine's root is not running. It is started outside the agents' sandboxes: as a login service, or with \`workpad serve\` in a terminal, outside any project`,
       )
     }
     if (base) return base
@@ -238,16 +239,17 @@ export function createContext(base: Base) {
     const proj = needProject()
     const base = await running(proj)
     if (base) return base
-    if (isShared(proj)) {
-      const at = recordedOrigin(machineServerFile())
-      throw new Error(
-        (at && slowLookup(at, 'the shared server')) ||
-          (at
-            ? `the shared server recorded at ${at} did not answer, or does not serve ${proj.dir}`
-            : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project"),
-      )
-    }
-    throw new Error('no server runs for this project; `workpad show <pad>` starts it')
+    const { serves, file } = serverRecord(proj)
+    const at = recordedOrigin(file)
+    const slow = at && slowLookup(at)
+    if (slow) throw new Error(slow)
+    // one of this project alone a command starts; one of the root is started outside the sandboxes
+    if (serves.project) throw new Error('no server runs for this project; `workpad show <pad>` starts it')
+    throw new Error(
+      at
+        ? `the server recorded at ${at} did not answer, or does not serve ${proj.dir}`
+        : "the server of the machine's root is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project",
+    )
   }
 
   /**
@@ -343,14 +345,11 @@ export function createContext(base: Base) {
   }
 
   /**
-   * Ask the shared server's relay about a remote's page (src/remote-relay.ts): `route` under
-   * /api/wp/remote/, with this project's token; `body` POSTed. What it answered, or an error with why.
+   * Ask the relay of the server that serves this project about a remote's pad (src/remote-relay.ts):
+   * `route` under /api/wp/remote/, with this project's token; `body` POSTed. What it answered, or an
+   * error with why (its `status`, and `transient` when it may pass: a tunnel being made).
    */
   async function remoteCall(proj: Project, route: string, body?: unknown): Promise<any> {
-    if (!isShared(proj))
-      throw new Error(
-        "a remote's pad is reached through the shared server, which this project isn't served by: run the command in a project of the machine config's root",
-      )
     const origin = new URL(await needServer()).origin
     const res = await fetch(`${origin}/api/wp/remote/${route}`, {
       method: body === undefined ? 'GET' : 'POST',
@@ -360,8 +359,9 @@ export function createContext(base: Base) {
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     })
-    const out = (await res.json().catch(() => ({}))) as { error?: string }
-    if (!res.ok) throw new Error(out.error ?? `the shared server answered ${res.status}`)
+    const out = (await res.json().catch(() => ({}))) as { error?: string; transient?: boolean }
+    if (!res.ok)
+      throw Object.assign(new Error(out.error ?? `the server answered ${res.status}`), { status: res.status, transient: !!out.transient })
     return out
   }
 
@@ -846,14 +846,14 @@ export function createContext(base: Base) {
    * Take the pages no one follows (`workpad listen --unfollowed`): a listen held at the server, which
    * holds it on each such page and says which they are as that changes; from each, the reader's
    * answers no other agent received (not the page's own agents' messages, nor what a session took
-   * and works on between turns) go to `onEvent`, received by `agent` unless `mark` is false. Under
-   * the shared server the pages of every project of this one's root, each answer with where it is
-   * (`from`). `onFirst`: the pages there were at first handed out what waited on them. Resolves once
+   * and works on between turns) go to `onEvent`, received by `agent` unless `mark` is false: the
+   * pages of every project its server serves, each answer with where it is (`from`). `onFirst`: the pages there were at first handed out what waited on them. Resolves once
    * the server holds it, or after a first try that found none running (it holds it once one runs).
    */
   async function holdUnfollowed(
     proj: Project,
     options: {
+      /** where the server serves this project (started, when a command may start it); null: none runs */
       at: () => Promise<string | null>
       agent: string | null
       type?: string | null
@@ -864,8 +864,6 @@ export function createContext(base: Base) {
     },
   ): Promise<void> {
     const { agent, type, mark, signal, onEvent, onFirst } = options
-    const shared = isShared(proj)
-    const entry = shared ? matchesRoot(readMachineConfig()!, proj.dir) : null
     let origin = ''
     const address = (id: string) => id.split('/').map(encodeURIComponent).join('/')
     // what the pages of one list read before they follow: the backlog is handed out with the handOut
@@ -880,7 +878,7 @@ export function createContext(base: Base) {
             there.eventsFile,
             { page: p.page, exact: true, type },
             (e, again) =>
-              onEvent(e, again, shared ? { project: p.dir, url: `${origin}${p.base}/${address(e.pad)}` } : null),
+              onEvent(e, again, { project: p.dir, url: `${origin}${p.base}/${address(e.pad)}` }),
             {
               forAgent: isForAgent,
               agent,
@@ -896,13 +894,13 @@ export function createContext(base: Base) {
     let first = true
     await listen(
       {
-        at: shared
-          ? async () => {
-              origin = (await sharedServer(machineServerFile()))?.origin ?? ''
-              return origin || null
-            }
-          : options.at,
-        query: { unfollowed: '1', ...(entry && { server: entry }), ...(type && { type }), ...(agent && { agent }) },
+        // held at its server, across every project it serves
+        at: async () => {
+          const at = await options.at()
+          origin = at ? new URL(at).origin : ''
+          return origin || null
+        },
+        query: { unfollowed: '1', ...(type && { type }), ...(agent && { agent }) },
         onPages: pages => {
           reading = []
           update(pages)

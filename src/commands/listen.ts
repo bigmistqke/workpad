@@ -15,8 +15,8 @@ import {
   takesUnfollowed,
 } from '../events.ts'
 import { hearing } from '../roles.ts'
-import { isShared, sharedServer } from '../running.ts'
-import { machineServerFile, matchesRoot, readMachineConfig } from '../entries.ts'
+import { servingServer, whoServes } from '../running.ts'
+import { matchesRoot, readMachineConfig } from '../entries.ts'
 import { chatsToReply, toHandle, waitingOpen, whose } from '../status.ts'
 import { everyProject, listen } from '../listen.ts'
 import { turnStart } from '../turns.ts'
@@ -161,20 +161,19 @@ export default async function (c: Ctx): Promise<number | void> {
     const me = await confirmedChannel(agent)
     if (!takesUnfollowed(readEvents(proj.eventsFile), me))
       appendEvent(proj.eventsFile, { pad: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
-    const entry = isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
+    const many = ((await servingServer(proj))?.projects.length ?? 0) > 1
     console.log(
-      `the channel brings the answers on the pads no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a pad drops out while someone else follows it`,
+      `the channel brings the answers on the pads no one follows${many ? ', in every project its server serves' : ''}: those waiting there first, then each as it comes; a pad drops out while someone else follows it`,
     )
   }
 
   /**
    * A listen over the whole root: every page of each of its projects, from each project's own log, each
    * event with the project it is from (`project`, its folder) and its page's `url`. Any number run.
-   * Without a shared server running it waits for one, as any listen does. Projects that appear
+   * Without its server running it waits for one, as any listen does. Projects that appear
    * meanwhile are followed too.
    */
-  async function entryListen(entry: string, f: EventFilter, agent: string | null, aliases: ReadonlySet<string>) {
-    const file = machineServerFile()
+  async function entryListen(proj: Project, entry: string, f: EventFilter, agent: string | null, aliases: ReadonlySet<string>) {
     // across projects as they come: with --wait it stops at the first
     const count = opts.wait ? 1 : Infinity
     const done = new AbortController()
@@ -191,7 +190,7 @@ export default async function (c: Ctx): Promise<number | void> {
       )
     let origin = ''
     const page = (id: string) => id.split('/').map(encodeURIComponent).join('/')
-    // a hand-out per project of the root, as the shared server names them, each event with its
+    // a hand-out per project of the root, as its server names them, each event with its
     // project and its page's address
     const update = everyProject((p, signal) => {
       const proj = projectAt(p.dir)
@@ -208,10 +207,10 @@ export default async function (c: Ctx): Promise<number | void> {
         ),
       )
     })
-    // held at the shared server for as long as this runs (again after a restart)
+    // held at its server for as long as this runs (again after a restart)
     await listen({
       at: async () => {
-        origin = (await sharedServer(file))?.origin ?? ''
+        origin = (await servingServer(proj))?.origin ?? ''
         return origin || null
       },
       query: { server: entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
@@ -253,9 +252,10 @@ export default async function (c: Ctx): Promise<number | void> {
     throw new Error(
       "a remote's pad is followed through the session's channel: `workpad listen --channel --pad <pad>`",
     )
-  const entry = !f.page && isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
+  // without a pad, in a project served with the machine's root: every pad of the root
+  const entry = !f.page && !whoServes(proj).project ? matchesRoot(readMachineConfig()!, proj.dir) : null
   if (entry) {
-    await entryListen(entry, f, agent, aliases)
+    await entryListen(proj, entry, f, agent, aliases)
     return
   }
   const isForAgent = await liveForAgent(proj)

@@ -183,10 +183,6 @@ export async function recordedServer(
   }
 }
 
-/** The machine's running server of the root, or null (recordedServer of the folder `file` is in). */
-export const sharedServer = (file: string, options: { rescan?: boolean; except?: number } = {}): Promise<RecordedServer | null> =>
-  recordedServer(path.dirname(file), options)
-
 /**
  * Does something accept connections at `origin` (a server's, as recordedOrigin gives it)? For a
  * server whose health check got no answer: one that accepts but doesn't answer is stuck (its event
@@ -295,5 +291,18 @@ export async function projectServer(proj: Project): Promise<string | null> {
   return mine ? `${server.origin}${mine.base}` : null
 }
 
-/** Is this project served by a server of the machine's root (whoServes)? */
-export const isShared = (proj: Project): boolean => !whoServes(proj).project
+/**
+ * Where the server that serves a project records itself: what it serves (whoServes), its state
+ * folder, its record (`server.json`) and its log (`server.log`) there.
+ */
+export function serverRecord(proj: Project) {
+  const serves = whoServes(proj)
+  const { state, served } = whereOf(serves)
+  return { serves, state, served, file: recordFile(state), log: path.join(state, 'server.log') }
+}
+
+/** The server that serves a project, running and answering, as its health says; null when none does. */
+export function servingServer(proj: Project, options: { rescan?: boolean } = {}): Promise<RecordedServer | null> {
+  const { state, served } = whereOf(whoServes(proj))
+  return recordedServer(state, { dir: served, ...options })
+}

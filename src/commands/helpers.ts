@@ -6,7 +6,7 @@ import { appendEvent, readEvents, SUBSCRIBE, subscriptions, currentId } from '..
 import { unifiedDiff } from '../diff.ts'
 import { closest, hashOf, nearest } from '../anchors.ts'
 import type { Change } from '../set.ts'
-import { isShared, projectServer, recordedOrigin, slowLookup, stuck, stuckAt } from '../running.ts'
+import { projectServer, recordedOrigin, serverRecord, slowLookup, stuck, stuckAt } from '../running.ts'
 import { isSshRemote, machineServerFile, readMachineConfig, remotesOf } from '../entries.ts'
 import { remotePage } from '../remote-relay.ts'
 import { listen } from '../listen.ts'
@@ -154,15 +154,15 @@ export const BUSY_WAIT = 30_000
 export async function runningOrBusy(proj: Project): Promise<string | null> {
   const base = await running(proj)
   if (base) return base
-  const shared = isShared(proj)
-  const at = recordedOrigin(shared ? machineServerFile() : proj.serverFile)
+  const { file, log } = serverRecord(proj)
+  const at = recordedOrigin(file)
   if (!at) return null
   // its name still being looked up: not answered in this process either, as for a busy one
-  const slow = slowLookup(at, shared ? 'the shared server' : 'the server')
+  const slow = slowLookup(at)
   if (slow) throw new Error(slow)
   const deadline = Date.now() + BUSY_WAIT
   while (await stuckAt(at))
-    if (Date.now() > deadline) throw new Error(stuck(at, shared ? 'its login service log' : proj.logFile))
+    if (Date.now() > deadline) throw new Error(stuck(at, log))
   // it answers now (or nothing is there): whether it is this project's
   return running(proj)
 }

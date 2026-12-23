@@ -119,9 +119,9 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   assert.equal(await health(m.port), null, 'no server started')
   assert.ok(!fs.existsSync(path.join(m.home, 'state', 'server.json')))
   // url only finds one
-  assert.throws(() => m.cli(a, 'url', 'plan'), /the shared server is not running/)
+  assert.throws(() => m.cli(a, 'url', 'plan'), /the server of the machine's root is not running/)
   // nor does show: the shared server is started outside the agents' sandboxes
-  assert.throws(() => m.cli(a, 'show', 'plan'), /the shared server is not running/)
+  assert.throws(() => m.cli(a, 'show', 'plan'), /the server of the machine's root is not running/)
   assert.equal(await health(m.port), null, 'no server started')
   await serve(m)
   assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/a/plan`)

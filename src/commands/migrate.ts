@@ -2,7 +2,7 @@
 import path from 'node:path'
 import { project as projectAt, type Project } from '../config.ts'
 import { discover, readMachineConfig } from '../entries.ts'
-import { isShared, projectServer, recordedPid } from '../running.ts'
+import { projectServer, recordedPid, serverRecord } from '../running.ts'
 import { backups, describe, hasWork, plan, restoreProject, write } from '../migrate.ts'
 import { ownerAt, readRecord } from '../steps.ts'
 import type { Ctx } from './context.ts'
@@ -11,9 +11,8 @@ import type { Ctx } from './context.ts'
 async function servedBy(project: Project): Promise<string | null> {
   const base = await projectServer(project)
   if (!base) return null
-  if (isShared(project)) return `The shared server at ${base} serves this project; stop it first.`
-  const pid = recordedPid(project.wp)
-  return `The server on port ${new URL(base).port}${pid ? ` (pid ${pid})` : ''} serves this project; stop it first.`
+  const pid = recordedPid(serverRecord(project).state)
+  return `The server at ${new URL(base).origin}${pid ? ` (pid ${pid})` : ''} serves this project; stop it first.`
 }
 
 export default async function (c: Ctx): Promise<number | void> {

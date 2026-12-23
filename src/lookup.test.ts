@@ -9,7 +9,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { forget, lookupOf, replaceDispatcher, serverName } from './lookup.ts'
-import { sharedServer, slowLookup } from './running.ts'
+import { recordedServer, slowLookup } from './running.ts'
 
 let looked: string[] = []
 let delay = 0
@@ -51,7 +51,7 @@ async function server(): Promise<{ port: number; requests: () => number; close()
   }
 }
 
-/** A record of the shared server, at `url`. */
+/** A record of a server, at `url`. */
 function record(url: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-lookup-'))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -94,7 +94,7 @@ test("a server's name is looked up once for many requests, each on a connection 
   const s = await server()
   after(() => s.close())
   const file = record(`http://once.test:${s.port}`)
-  for (let i = 0; i < 5; i++) assert.ok(await sharedServer(file), 'it answers')
+  for (let i = 0; i < 5; i++) assert.ok(await recordedServer(path.dirname(file)), 'it answers')
   for (let i = 0; i < 5; i++) await (await fetch(`http://once.test:${s.port}/api/wp/health`)).json()
   assert.equal(s.requests(), 10)
   assert.deepEqual(looked, ['once.test'])
@@ -125,7 +125,7 @@ test('a lookup slower than the health check is waited for: the server answers', 
   after(() => s.close())
   process.env.WORKPAD_TIMERS = 'health=200,lookup=5000'
   delay = 600
-  const shared = await sharedServer(record(`http://slowish.test:${s.port}`))
+  const shared = await recordedServer(path.dirname(record(`http://slowish.test:${s.port}`)))
   assert.equal(shared?.version, '1.0.0')
 })
 
@@ -135,7 +135,7 @@ test('a lookup longer than its wait is said as such, not as a server not running
   process.env.WORKPAD_TIMERS = 'lookup=100'
   delay = 1000
   const origin = `http://slow.test:${s.port}`
-  assert.equal(await sharedServer(record(origin)), null)
+  assert.equal(await recordedServer(path.dirname(record(origin))), null)
   assert.match(
     slowLookup(origin, 'the shared server') ?? '',
     new RegExp(`^the shared server at ${origin} didn't answer within 0\\.1s: looking up its name slow\\.test has taken 0\\.\\ds and goes on`),
@@ -143,7 +143,7 @@ test('a lookup longer than its wait is said as such, not as a server not running
   // once it is looked up, it answers, and nothing more is said
   await serverName('slow.test')
   assert.equal(slowLookup(origin), null)
-  assert.ok(await sharedServer(record(origin)))
+  assert.ok(await recordedServer(path.dirname(record(origin))))
   assert.deepEqual(looked, ['slow.test'])
   forget('slow.test')
 })
@@ -151,6 +151,6 @@ test('a lookup longer than its wait is said as such, not as a server not running
 test('a name with no address is a server not running, without more to say', async () => {
   missing.add('gone.test')
   const origin = 'http://gone.test:4777'
-  assert.equal(await sharedServer(record(origin)), null)
+  assert.equal(await recordedServer(path.dirname(record(origin))), null)
   assert.equal(slowLookup(origin), null)
 })

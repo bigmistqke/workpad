@@ -494,7 +494,7 @@ export default defineConfig({ plugins: [definePlugin({ name: 'demo', migrations:
     fs.writeFileSync(path.join(wp, 'pads', 'hello.md'), '# old\n')
     const out = await cli(dir, ['migrate', '--write'])
     assert.equal(out.code, 1)
-    assert.match(out.stderr, new RegExp(`^workpad: The server on port ${serving!.port} \\(pid ${process.pid}\\) serves this project; stop it first\\.`))
+    assert.match(out.stderr, new RegExp(`^workpad: The server at http://localhost:${serving!.port} \\(pid ${process.pid}\\) serves this project; stop it first\\.`))
     assert.equal(fs.readFileSync(path.join(wp, 'pads', 'hello.md'), 'utf8'), '# old\n')
   } finally {
     await serving!.close()

@@ -11,7 +11,7 @@ import { connect } from '@bigmistqke/workpad/api'
 
 const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the shared server's path for it), else the shared server
 // or: connect('/path/to/project'), connect('http://localhost:4777'),
-//     connect('https://workpad.local/develop'), connect({ shared: true, agent: 'mini' })
+//     connect('https://workpad.local/develop'), connect({ root: true, agent: 'mini' })
 
 for (const form of await wp.forms({ state: 'open' }))
   console.log(form.project, form.pad, form.question, form.options.map(o => o.label), form.askedAt, form.url)
