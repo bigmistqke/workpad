@@ -27,7 +27,7 @@ import { useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from '../index'
 import { autosize } from '../autosize'
 import { clock, dayLabel, fullTime } from '../time'
-import { CHAT_ICON, FOLD_ICON } from '../../../src/icons.ts'
+import { CHAT_ICON, CHECK_ICON, FOLD_ICON, SEND_ICON } from '../../../src/icons.ts'
 import { authorHue } from '../authors'
 import { chatTitle } from './types'
 import { useMessages } from './messages'
@@ -221,19 +221,30 @@ export function Chat(props: ChatProps) {
             rows={1}
             placeholder={props.composer === 'reply' ? 'Reply' : props.form ? 'Ask about this question' : 'Write a message'}
           />
-          <button type="button" onClick={() => post(box)}>
-            {props.form ? 'Ask' : 'Send'}
-          </button>
-          <Show when={state() === 'open'}>
+          {/* its buttons, icons after a divider (style.css): ✓ settles an open form's question, the
+            arrow sends; then the buttons other plugins offer on a chat with no bar (a comment thread's
+            close: src/client/page/window-buttons.ts copies them in) */}
+          <span class="wp-chat-input-buttons">
+            <Show when={state() === 'open'}>
+              <button
+                type="button"
+                class="wp-chat-button wp-chat-settle"
+                aria-label="Settle"
+                onClick={() => settle(box)}
+                title="Settle this question; what is in the box says how"
+                innerHTML={CHECK_ICON}
+              />
+            </Show>
             <button
               type="button"
-              class="wp-chat-settle"
-              onClick={() => settle(box)}
-              title="Settle this question; what is in the box says how"
-            >
-              Settle
-            </button>
-          </Show>
+              class="wp-chat-button wp-chat-send"
+              aria-label={props.form ? 'Ask' : 'Send'}
+              title={props.form ? 'Ask (Enter)' : 'Send (Enter)'}
+              onClick={() => post(box)}
+              innerHTML={SEND_ICON}
+            />
+            <span class="wp-window-buttons" />
+          </span>
         </div>
       </div>
     ) as HTMLElement

@@ -2,6 +2,13 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For readers
+
+- **Every chat's input is one line with its icons on the right:** no box, no Send button, a rule above
+  it; ✓ settles a form's question, the arrow sends, and a comment thread's × closes it, in the same row.
+
 ## 0.31.1
 
 ### For readers

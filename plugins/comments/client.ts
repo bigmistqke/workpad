@@ -28,10 +28,10 @@
  * so updates and new-content marks don't see comments at all.
  */
 import type { Api, ChatHandle, ChatMessage, PluginMount, PadHandle, WpEvent } from '../../src/define'
-import { html } from '../../src/html.ts'
+import { html, raw } from '../../src/html.ts'
 import { unhide } from '../../src/client/scroll'
 import { claimScroll, scrolledAround } from '../../src/client/trace.ts'
-import { COMMENT_ICON, QUOTE_ICON } from '../../src/icons.ts'
+import { CLOSE_ICON, COMMENT_ICON, QUOTE_ICON } from '../../src/icons.ts'
 
 const NEW = 'comments:new',
   RESOLVE = 'comments:resolve'
@@ -75,6 +75,14 @@ const popover = document.createElement('div')
 popover.className = 'wp-thread'
 popover.hidden = true
 const parts = new Map<string, HTMLElement>()
+// A thread's close: a button the page puts in its chat's input row, as the dock's in a bar
+// (src/client/page/window-buttons.ts); the popover's click takes it (`data-close`)
+const CLOSE_BUTTON = html`<template data-wp-window-button for=".wp-thread-chat .wp-chat-window"
+  ><button type="button" class="wp-window-button" data-close title="Close thread" aria-label="Close thread">
+    ${raw(CLOSE_ICON)}
+  </button></template
+>`
+popover.insertAdjacentHTML('afterbegin', String(CLOSE_BUTTON))
 
 // Comments whose passage is no longer on the page: no badge on the page, listed after the page's
 // content, each with its quote. A section of its own, with its heading, in the page's place for what
@@ -355,8 +363,8 @@ const chatBlock = (t: Thread) => {
 }
 
 /**
- * Each open thread's part in the popover: the passage it is on, its chat and the button that closes
- * it. Made once per thread and kept (its chat keeps what the reader typed, and where it was
+ * Each open thread's part in the popover: the passage it is on and its chat, with the button that
+ * closes it in the chat's input row (CLOSE_BUTTON). Made once per thread and kept (its chat keeps what the reader typed, and where it was
  * scrolled); a closed thread's goes. Only the passage's note changes after.
  */
 function drawParts() {
@@ -380,10 +388,7 @@ function drawParts() {
             ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
             <p class="wp-thread-detached" hidden>This passage is no longer on the pad.</p>
           </div>
-          <div class="wp-thread-chat"></div>
-          <div class="wp-thread-actions">
-            <button type="button" class="wp-comment-button" data-close>Close thread</button>
-          </div>`,
+          <div class="wp-thread-chat"></div>`,
       )
       parts.set(t.id, part)
       popover.append(part)

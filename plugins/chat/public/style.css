@@ -27,9 +27,10 @@
 .wp-chat-block .wp-chat-window {
   margin: 0;
 }
-/* its messages and box, in the window */
+/* its messages and box, in the window: the input row is its bottom line, nothing under it */
 .wp-chat-home > .wp-chat {
-  padding: var(--space-xl);
+  --wp-chat-edge: var(--space-xl);
+  padding: var(--wp-chat-edge) var(--wp-chat-edge) 0;
 }
 /* Its messages, on the page, are capped (a glimpse): there is no scrollbar and the wheel scrolls the
    page, the newest message kept in view, and a fade at the top says there is more above; Alt + wheel
@@ -600,35 +601,94 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   border-color: color-mix(in srgb, var(--accent) var(--tint-strong), var(--bg));
 }
+/* The input row, every chat's (in a pad, a form, the dock, a comment's thread, a note): one line under
+   a single rule across what holds the chat, edge to edge (--wp-chat-edge: how far in the chat is
+   padded), no box in it. The words, growing with their lines, then a divider as tall as they are, then
+   the buttons as icons in equal boxes, at its top */
 .wp-chat-input {
   display: flex;
-  gap: var(--space-md);
-  align-items: flex-start;
+  flex: none;
+  align-items: stretch;
+  margin-inline: calc(-1 * var(--wp-chat-edge, 0px));
+  border-top: var(--hairline) solid var(--border);
 }
 .wp-chat-input textarea {
   flex: 1;
+  min-width: 0;
   resize: none;
   font: inherit;
+  margin: 0;
+  padding: var(--space-md) var(--space-md) var(--space-md) var(--wp-chat-edge, 0px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* the words focused: no box drawn round them, the row's rule takes the focus colour instead
+   (base.css's accent), twice as thick */
+.wp-chat-input textarea:focus {
+  outline: 0;
+}
+.wp-chat-input:has(textarea:focus) {
+  border-top-color: var(--accent);
+  box-shadow: inset 0 var(--hairline) 0 var(--accent);
+}
+.wp-chat-input-buttons {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  border-left: var(--hairline) solid var(--border);
+}
+.wp-chat-input-buttons > button,
+.wp-chat-input-buttons > .wp-window-buttons > * {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: var(--wp-control-height);
+  height: var(--wp-control-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+.wp-chat-input-buttons > button:hover,
+.wp-chat-input-buttons > .wp-window-buttons > :hover {
+  background: none;
+  color: var(--text);
+}
+.wp-chat-input-buttons > button:focus-visible,
+.wp-chat-input-buttons > .wp-window-buttons > :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
+  outline-offset: calc(-2 * var(--hairline));
 }
 /* A bare chat (ChatProps.chrome: client.tsx): its messages and box alone, in what draws it (a
    comment's thread, a note), no frame, no bar; as tall as its messages */
 .wp-chat-bare {
   display: block;
 }
-/* no window around it to keep its messages off the edge: what draws it pads it */
+/* no window around it to keep its messages off the edge: what draws it pads it, and says how far in
+   its own --wp-chat-edge, for the input row to reach the edge (plugins/comments) */
 .wp-chat-bare > .wp-chat-home > .wp-chat {
+  --wp-chat-edge: inherit;
   padding: 0;
 }
 .wp-chat-bare > .wp-chat-drop {
   border-radius: var(--radius-sm);
 }
-/* its box one line saying Reply (`composer=reply`): its button shows once the reader writes in it,
-   and it is two lines tall while they do */
-.wp-chat[data-wp-composer='reply'] > .wp-chat-input:not(:focus-within):has(textarea:placeholder-shown) > button {
+/* its box one line saying Reply (`composer=reply`): its send shows once the reader writes in it (the
+   divider too, when nothing else is beside it), and it is two lines tall while they do */
+.wp-chat[data-wp-composer='reply'] > .wp-chat-input:not(:focus-within):has(textarea:placeholder-shown) .wp-chat-send {
+  display: none;
+}
+.wp-chat[data-wp-composer='reply']
+  > .wp-chat-input:not(:focus-within):has(textarea:placeholder-shown)
+  > .wp-chat-input-buttons:not(:has(.wp-chat-settle, .wp-window-buttons > *)) {
   display: none;
 }
 .wp-chat[data-wp-composer='reply'] > .wp-chat-input textarea:focus {
-  min-height: calc(2lh + 2 * var(--space-sm, 0.25rem));
+  min-height: calc(2lh + 2 * var(--space-md));
 }
 /* The pictures going with the next message (client.tsx): a row of thumbnails right above the box,
    wrapping when there are many. Each is the reader's own picture, cropped to fill it; a veil with a

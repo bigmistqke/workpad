@@ -22,10 +22,16 @@ import type { Api } from '../../define.ts'
 
 const TEMPLATES = 'template[data-wp-window-button][for]'
 
-/** A window's button area: in its own bar, the window's or its fold's (a form's bar is in a details). */
+/**
+ * A window's button area: in its own bar, the window's or its fold's (a form's bar is in a details);
+ * a chat with no bar (a comment's thread, plugins/chat) has it in its input row.
+ */
 const areaOf = (win: Element) =>
   win.querySelector<HTMLElement>(
     ':scope > .wp-window-bar > .wp-window-buttons, :scope > details.wp-fold > .wp-window-bar > .wp-window-buttons',
+  ) ??
+  win.querySelector<HTMLElement>(
+    ':scope.wp-chat-bare > .wp-chat-home > .wp-chat > .wp-chat-input > .wp-chat-input-buttons > .wp-window-buttons',
   )
 
 // which template each copied element came from: what is in an area already, and what to take out

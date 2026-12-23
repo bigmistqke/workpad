@@ -92,7 +92,7 @@
   font-size: var(--ui-text);
   overflow: hidden;
 }
-/* one thread's part (client.ts): the passage, its chat, the button that closes it; only the open one shows */
+/* one thread's part (client.ts): the passage and its chat, whose input row holds the close; only the open one shows */
 .wp-thread-part[hidden] {
   display: none;
 }
@@ -101,10 +101,12 @@
   gap: var(--space-md);
   padding: var(--space-xl) var(--space-xl) var(--space-md);
 }
-/* its chat (plugins/chat), bare: its messages and box, the thread's padding around them. Its
-   messages scroll in it, at most a glimpse's height, its box at its foot */
+/* its chat (plugins/chat), bare: its messages and its input row, the thread's padding around them,
+   which the row reaches across (--wp-chat-edge) as the thread's bottom line, its close in it. Its
+   messages scroll in it, at most a glimpse's height, the row at its foot */
 .wp-thread-chat {
-  padding: var(--space-md) var(--space-xl) 0;
+  --wp-chat-edge: var(--space-xl);
+  padding: var(--space-md) var(--wp-chat-edge) 0;
 }
 .wp-thread-chat .wp-chat-window.wp-chat-bare[data-wp-height] > .wp-chat-home > .wp-chat > .wp-chat-messages {
   max-height: var(--wp-chat-glimpse);
@@ -114,9 +116,6 @@
   scrollbar-gutter: stable;
   margin-inline: calc(-1 * var(--space-xl));
   padding-inline: var(--space-xl);
-}
-.wp-thread-part > .wp-thread-actions {
-  padding: var(--space-md) var(--space-xl) var(--space-xl);
 }
 .wp-thread-quote {
   margin: 0;
