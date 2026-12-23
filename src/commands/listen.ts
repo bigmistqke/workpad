@@ -23,10 +23,25 @@ import { turnStart } from '../turns.ts'
 import { talkedForms, talkedMark } from '../agents.ts'
 import type { PadStatus, WpEvent } from '../define.ts'
 import { pageNow, running, isRemotePage, relFile, subscribe } from './helpers.ts'
+import { quitWhenNewer } from '../write-guard.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
-  const exit: (code: number) => never = c.exit
+  let unwatch = () => {}
+  const exit = (code: number): never => {
+    unwatch()
+    return c.exit(code)
+  }
+  /**
+   * For a listen that runs on: a project migrated past this code meanwhile (src/write-guard.ts) ends
+   * it, saying why, rather than have it hand out on and fail to mark what it handed out.
+   */
+  const watchVersions = (proj: Project) => {
+    unwatch = quitWhenNewer(proj.wp, reason => {
+      console.error(`workpad: ${reason}`)
+      exit(1)
+    })
+  }
   const {
     first,
     opts,
@@ -117,6 +132,7 @@ export default async function (c: Ctx): Promise<number | void> {
    * shared server each line says where it is (`project`, `url`).
    */
   async function unfollowedListen(proj: Project, type: string | null, agent: string | null) {
+    watchVersions(proj)
     if (opts.timeout && opts.wait)
       setTimeout(
         () => {
@@ -174,6 +190,7 @@ export default async function (c: Ctx): Promise<number | void> {
    * meanwhile are followed too.
    */
   async function entryListen(entry: string, f: EventFilter, agent: string | null, aliases: ReadonlySet<string>) {
+    watchVersions(proj)
     const file = machineServerFile()
     // across projects as they come: with --wait it stops at the first
     const count = opts.wait ? 1 : Infinity
@@ -258,6 +275,7 @@ export default async function (c: Ctx): Promise<number | void> {
     await entryListen(entry, f, agent, aliases)
     return
   }
+  watchVersions(proj)
   const isForAgent = await liveForAgent(proj)
   // the pages it listens on: each --pad, so an agent with several pages needs one listen; who
   // listens on a page is subscribed to it (once), so it outlasts this listen

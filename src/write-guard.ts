@@ -74,37 +74,17 @@ export function guardWrite(wp: string): void {
 
 /**
  * For a process that runs on (a listen, a channel): `quit` is called once, with the reason, when the
- * project in `wp` turns newer than this code (the record is looked at every `versionsCheck` ms), or
- * when a write anywhere in the process was refused for it and nothing caught that. Any other error
- * nothing caught ends the process as it would have. Returns what stops it.
+ * project in `wp` turns newer than this code; the record is looked at every `versionsCheck` ms. A
+ * write refused meanwhile throws as any write does: the command line ends on an error nothing
+ * caught, saying it (bin/workpad.ts). Returns what stops the watch.
  */
 export function quitWhenNewer(wp: string, quit: (reason: string) => void): () => void {
-  let done = false
-  const once = (reason: string) => {
-    if (done) return
-    done = true
-    stop()
-    quit(reason)
-  }
   const poll = setInterval(() => {
     const refusal = newerRefusal(wp)
-    if (refusal) once(refusal)
+    if (!refusal) return
+    clearInterval(poll)
+    quit(refusal)
   }, timer('versionsCheck'))
   poll.unref()
-  const onError = (err: unknown) => {
-    if (isNewerProject(err)) return once(err.message)
-    // as without this handler: the process ends on it
-    stop()
-    setImmediate(() => {
-      throw err
-    })
-  }
-  process.on('uncaughtException', onError)
-  process.on('unhandledRejection', onError)
-  function stop() {
-    clearInterval(poll)
-    process.off('uncaughtException', onError)
-    process.off('unhandledRejection', onError)
-  }
-  return stop
+  return () => clearInterval(poll)
 }

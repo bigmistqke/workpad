@@ -51,6 +51,7 @@ import { holdRemote } from '../../src/listen.ts'
 import { remotePage } from '../../src/remote-relay.ts'
 import { serially, timer } from '../../src/timers.ts'
 import { registerChannel, takeMove } from '../../src/channel-moves.ts'
+import { isNewerProject, quitWhenNewer } from '../../src/write-guard.ts'
 import { claudeProcess, recordedSession, workpadAt } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -68,6 +69,18 @@ export async function channel(ctx: CommandContext) {
       `${new Date().toISOString()} ${what}${data === undefined ? '' : ' ' + JSON.stringify(data)}\n`,
     )
   }
+  // a project migrated past this code (src/write-guard.ts): written to no more, the reason said
+  // in the log and on stderr, and the process ends rather than retry
+  const quit = (reason: string): never => {
+    problem(`stopped: ${reason}`)
+    process.stderr.write(`workpad: ${reason}\n`)
+    process.exit(1)
+  }
+  quitWhenNewer(ctx.project.wp, quit)
+  // a write refused where nothing catches it (a mark in a hand-out's follow): said here, before the
+  // command line's own handler ends the process on it (bin/workpad.ts)
+  for (const kind of ['uncaughtException', 'unhandledRejection'] as const)
+    process.prependListener(kind, (err: unknown) => void (isNewerProject(err) && quit(err.message)))
   const send = (msg: object) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
 
   const claude = claudeProcess()
@@ -142,7 +155,7 @@ export async function channel(ctx: CommandContext) {
           }),
         { agent: session, signal: unfollowed.stop.signal },
       )
-      .catch(err => problem('taking the unfollowed pads failed', String(err)))
+      .catch(err => (isNewerProject(err) ? quit(err.message) : problem('taking the unfollowed pads failed', String(err))))
   }
   // The pages of ssh remotes the session follows (`workpad listen --channel --pad mini:rg/develop/
   // workpad-dev`, a subscription in this board's log): one line to the shared server for all of
@@ -290,7 +303,7 @@ export async function channel(ctx: CommandContext) {
         if (f.fresh && !fresh)
           void ctx
             .handOut({ pad: page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
-            .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
+            .catch(err => (isNewerProject(err) ? quit(err.message) : problem('handing out failed', { pad: page, err: String(err) })))
         f.fresh = fresh
         continue
       }
@@ -313,7 +326,7 @@ export async function channel(ctx: CommandContext) {
           catchUpTo: takenAt,
           signal,
         })
-        .catch(err => problem('handing out failed', { pad: page, err: String(err) }))
+        .catch(err => (isNewerProject(err) ? quit(err.message) : problem('handing out failed', { pad: page, err: String(err) })))
     }
   }
 
@@ -347,7 +360,7 @@ export async function channel(ctx: CommandContext) {
 
   // one round at a time: two at once would both take a page on that neither had yet, and push its
   // answers twice. One asked for meanwhile runs after it
-  const round = serially(() => follow().catch(err => problem('finding the session’s pads failed', String(err))))
+  const round = serially(() => follow().catch(err => (isNewerProject(err) ? quit(err.message) : problem('finding the session’s pads failed', String(err)))))
   await round()
   setInterval(() => void round(), timer('channelRound'))
   await new Promise(() => {})
