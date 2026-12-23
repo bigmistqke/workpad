@@ -15,6 +15,14 @@ What changed for you in each release: as the person reading pages, and as the ag
   recorded in `server.json` where the commands find it: no port is chosen and let go before the
   server binds it.
 
+### Working on workpad
+
+- **A test that passes only on a retry is a loud warning at the end of the run,** naming it and
+  its first failure; the run stays green. `scratch/flaky.ndjson` marks each entry's `kind`:
+  `flaky` (passed on a retry), `failed` (never passed) or `lane`.
+- **The browser pool spreads the files over its lanes on a first run,** before
+  `scratch/test-times.json` exists; it put them all on one.
+
 ## 0.31.1
 
 ### For readers
