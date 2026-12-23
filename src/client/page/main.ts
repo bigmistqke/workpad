@@ -20,6 +20,7 @@ import { applySorts, trackSorts } from './sort'
 import { applyBoard, applySearch, trackBoard } from './board'
 import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
+import { moveScroll } from '../trace.ts'
 import { trackWindows } from './window'
 import { trackWindowButtons } from './window-buttons'
 import { trackHeadingLinks } from './heading-link'
@@ -585,7 +586,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   for (const { el, top, left, bottom } of scrolled) {
     if (!el.isConnected) continue
     const to = bottom ? el.scrollHeight : top
-    if (el.scrollTop !== to) el.scrollTop = to
+    if (el.scrollTop !== to) moveScroll(el, { top: to }, 'main.morph', bottom ? 'at its newest again after the patch' : 'back where it was after the patch')
     if (el.scrollLeft !== left) el.scrollLeft = left
   }
   giveFocusBack(focus)

@@ -16,8 +16,6 @@
  * Every bundle of the page (the runtime, the page module, each plugin's) has its own copy of this
  * module: the ring, the listeners and what is known of each scroller live once, on the window.
  */
-import { url } from './base.ts'
-
 /** What scrolls: the page (the window), or a box in it. */
 export type Scroller = Window | Element
 
@@ -72,8 +70,9 @@ interface Trace {
   listeners: Set<(r: ScrollRecord) => void>
   /** the element the page keeps in place (page/place.ts), for the overlay */
   kept: () => Element | null
-  /** the page the records are sent for (traceTo): none, not sent */
+  /** the page the records are sent for, and where to (traceTo): none, not sent */
   page: string | null
+  endpoint: string
   /** this tab, this load: tells it apart from others on the same page in the log */
   tab: string
   /** how many of the pushed records were sent, and the send waiting */
@@ -111,6 +110,7 @@ function create(): Trace {
     listeners: new Set(),
     kept: () => null,
     page: null,
+    endpoint: '',
     tab: Math.random().toString(36).slice(2, 8),
     sent: 0,
     sendTimer: 0,
@@ -378,20 +378,21 @@ function batch() {
 function send() {
   trace().sendTimer = 0
   const body = batch()
-  if (body) fetch(url('/api/wp/trace'), { method: 'POST', body, keepalive: true }).catch(() => {})
+  if (body) fetch(trace().endpoint, { method: 'POST', body, keepalive: true }).catch(() => {})
 }
 
 /**
- * Send the records to the server, for page `page`: the new ones about once a second while moves come,
- * and what is left as the page goes. Once per page, from the runtime.
+ * Send the records to the server (`endpoint`, its POST /api/wp/trace), for page `page`: the new ones
+ * about once a second while moves come, and what is left as the page goes. Once, from the runtime.
  */
-export function traceTo(page: string) {
+export function traceTo(page: string, endpoint: string) {
   const s = trace()
   if (s.page) return
   s.page = page
+  s.endpoint = endpoint
   if (s.total) s.sendTimer = setTimeout(send, 1000)
   addEventListener('pagehide', () => {
     const body = batch()
-    if (body) navigator.sendBeacon(url('/api/wp/trace'), body)
+    if (body) navigator.sendBeacon(s.endpoint, body)
   })
 }

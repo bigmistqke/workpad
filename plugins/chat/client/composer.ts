@@ -8,6 +8,7 @@ import { useWorkpad } from '@bigmistqke/workpad/solid'
 import { createComposer, filesOf, type Picture } from '../../../src/client/chat.ts'
 import type { ChatProps } from '../index'
 import { getClientApi } from './api'
+import { moveScroll } from '../../../src/client/trace.ts'
 
 export { filesOf }
 
@@ -54,7 +55,7 @@ export function useComposer(
       after,
       sending: () => {
         const toEnd = () => {
-          list().scrollTop = list().scrollHeight
+          moveScroll(list(), { top: list().scrollHeight }, 'chat.send', 'to the newest as the reader sends')
         }
         toEnd()
         requestAnimationFrame(toEnd)
