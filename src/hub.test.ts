@@ -234,17 +234,16 @@ test('a page is told when what waits in another project changes, not asked to po
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
-  // develop's server watches its folder once a page of it is served; a watch just begun may miss a
-  // write, so an event goes in every half second until the page hears it
+  // develop's server watches its folder once a page of it is served; an event written then is heard
   await (await fetch(`${base}/develop/plan`)).text()
+  const posted = await fetch(`${base}/develop/api/wp/events`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ pad: 'plan', type: 'note', data: {} }),
+  })
+  assert.equal(posted.status, 200, await posted.text())
   const end = Date.now() + 10_000
-  while (!seen.includes('elsewhere') && Date.now() < end) {
-    await fetch(`${base}/develop/api/wp/events`, {
-      method: 'POST',
-      body: JSON.stringify({ pad: 'plan', type: 'note', data: {} }),
-    })
-    for (let i = 0; i < 20 && !seen.includes('elsewhere'); i++) await new Promise(r => setTimeout(r, 25))
-  }
+  while (!seen.includes('elsewhere') && Date.now() < end) await new Promise(r => setTimeout(r, 25))
   ws.close()
   assert.ok(seen.includes('elsewhere'), `heard: ${seen.join(', ') || 'nothing'}`)
 })
