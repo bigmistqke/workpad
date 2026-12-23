@@ -12,11 +12,6 @@
   flex-direction: column;
   gap: var(--space-lg);
 }
-/* no messages yet: no gap above the box for them, so the box sits as far under the bar as above the
-   window's foot (kept in the layout, at no height, for what measures it) */
-.wp-chat-messages:not(:has(> .wp-chat-message)) {
-  margin-bottom: calc(-1 * var(--space-lg));
-}
 /* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
    with its name, how many are unread, and ↘, which docks it (plugins/dock), lit while it is there. On its
    own it is framed; in a form, a band across the form's window. */
@@ -31,6 +26,16 @@
 .wp-chat-home > .wp-chat {
   --wp-chat-edge: var(--space-xl);
   padding: var(--wp-chat-edge) var(--wp-chat-edge) 0;
+}
+/* no messages yet: no body at all, the input row directly under the bar, no padding or gap before it (the empty list stays in
+   the layout, at no height, for what measures it) */
+.wp-chat-home > .wp-chat:not(:has(> .wp-chat-messages > .wp-chat-message)) {
+  padding-top: 0;
+  gap: 0;
+  /* the bar's own line is the one between them */
+  & > .wp-chat-input {
+    border-top: 0;
+  }
 }
 /* Its messages, on the page, are capped (a glimpse): there is no scrollbar and the wheel scrolls the
    page, the newest message kept in view, and a fade at the top says there is more above; Alt + wheel

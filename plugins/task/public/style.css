@@ -108,6 +108,10 @@
   height: 1px;
   border-radius: 0;
 }
+/* it is the rule under the window's bar, a quiet one like the bar's own */
+.wp-task-window > .wp-toast-bar::before {
+  background: var(--border-quiet);
+}
 /* it is the rule under the window's bar: the bar has no bottom border of its own over it */
 .wp-task-window:has(> .wp-toast-bar) > .wp-window-bar {
   border-bottom: 0;
@@ -187,6 +191,15 @@ details.wp-task-log > summary {
 .wp-task-chat .wp-chat-window.wp-window-band {
   margin: 0;
   border-bottom: 0;
+  border-top-color: var(--border-quiet);
+  /* the window's foot: its corners the window's, the bar's lines following them */
+  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
+  & > .wp-window-bar {
+    border-top-color: var(--border-quiet);
+  }
+  &:not([open]) > .wp-window-bar {
+    border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
+  }
 }
 /* more specific than the chat's own box height (plugins/chat style.css), whichever loads last */
 .wp-task-chat .wp-chat-window[open][data-wp-height='box']:not(.wp-chat-bubble *):not([data-wp-docked]) {
