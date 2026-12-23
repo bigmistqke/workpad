@@ -1563,7 +1563,7 @@ form[data-wp-folded] [data-wp-path] > :not([data-wp-path], .wp-chat-window[data-
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] {
   margin: 0;
-  border-top: var(--hairline) solid var(--border-quiet);
+  border-top: var(--hairline) solid var(--border);
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] > .wp-window-bar {
   cursor: pointer;
@@ -3391,9 +3391,6 @@ button.wp-count-pill:is(:hover, :focus-visible) {
     border: var(--hairline) solid var(--border);
     border-bottom-color: var(--border-quiet);
   }
-  & :where(.wp-window-band:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar {
-    border-top-color: var(--border-quiet);
-  }
   & > .wp-window-bar,
   & > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar {
     border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
@@ -3554,7 +3551,7 @@ form.wp-window > .wp-fold,
 .wp-window.wp-window-band {
   margin: 0 calc(-1 * var(--wp-window-pad));
   border-width: var(--hairline) 0;
-  border-block-color: var(--border-quiet);
+  border-bottom-color: var(--border-quiet);
   border-radius: 0;
   overflow: visible;
   background: none;
