@@ -19,6 +19,7 @@
  *   POST /api/wp/render                    a source rendered as a pad would be: { pad, source }
  *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
  *   POST /api/wp/events | scroll | created  the browser's events, what tabs are told
+ *   POST /api/wp/trace                     a tab's scroll moves, for `workpad trace` (trace.ts)
  *   POST /api/wp/forms/hold | release | settle, handled, append, pad, move, archive, destroy, ping   the writes (the token)
  *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
  *                                               it grows, a listener, an agent's channel (the token)
@@ -50,6 +51,7 @@ import { anchorsOf } from './anchors.ts'
 import { isRepoId } from './site.ts'
 import { REPO_TOKEN_NEEDED } from './plugins.ts'
 import crypto from 'node:crypto'
+import { appendTrace } from './trace.ts'
 
 /** The plugin's name, and the prefix of its routes: /api/wp/… */
 export const CORE_PLUGIN = 'wp'
@@ -356,6 +358,11 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         // an agent shows the reader a place on a page: every tab with it open scrolls there
         // ({ pad, to }: a heading's text, a form's name or any text) → { tabs }
+        // a tab's scroll moves, as it recorded them (src/client/trace.ts), kept per pad for `workpad
+        // trace`: open as the browser's events are, and sent by sendBeacon as the tab goes
+        'POST /trace': open("a tab's scroll moves, kept for `workpad trace`: { pad, tab, ua, records } → { kept }", async (req, _, ctx) => ({
+          kept: appendTrace(ctx.project.wp, await bodyOf(req)),
+        })),
         'POST /scroll': open('the tabs on pad `pad` scroll to `to`: { pad, to } → { tabs }', async req => {
           const { pad: id, to } = await bodyOf(req)
           if (typeof id !== 'string' || typeof to !== 'string' || !to.trim()) throw failure('pad and to required', 400)

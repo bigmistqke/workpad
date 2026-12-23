@@ -372,7 +372,7 @@ function batch() {
   if (!s.page || fresh <= 0) return null
   const records = traceRecords().slice(-fresh)
   s.sent = s.total
-  return JSON.stringify({ page: s.page, tab: s.tab, ua: navigator.userAgent, records })
+  return JSON.stringify({ pad: s.page, tab: s.tab, ua: navigator.userAgent, records })
 }
 
 function send() {

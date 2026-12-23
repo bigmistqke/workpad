@@ -83,6 +83,7 @@ export const BUILTIN_COMMANDS = new Set([
   'thread',
   'status',
   'scroll',
+  'trace',
   'mv',
   'archive',
   'destroy',

@@ -362,6 +362,9 @@ export async function run(args: string[], io: Io): Promise<number> {
       case 'docs':
         code = await (await import('./commands/docs.ts')).default(c)
         break
+      case 'trace':
+        code = await (await import('./commands/trace.ts')).default(c)
+        break
       case 'events':
         code = await (await import('./commands/events.ts')).default(c)
         break
