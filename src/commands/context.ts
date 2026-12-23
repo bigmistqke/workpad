@@ -350,7 +350,8 @@ export function createContext(base: Base) {
    * error with why (its `status`, and `transient` when it may pass: a tunnel being made).
    */
   async function remoteCall(proj: Project, route: string, body?: unknown): Promise<any> {
-    const origin = new URL(await needServer()).origin
+    // its server keeps the tunnel: one of this project alone is started for it
+    const origin = new URL(await ensureServer()).origin
     const res = await fetch(`${origin}/api/wp/remote/${route}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -363,6 +364,20 @@ export function createContext(base: Base) {
     if (!res.ok)
       throw Object.assign(new Error(out.error ?? `the server answered ${res.status}`), { status: res.status, transient: !!out.transient })
     return out
+  }
+
+  /**
+   * Is `pad` a remote's (`mini:rg/develop/workpad-dev`): its part before the colon one of the remotes
+   * the project's server relays? A pad of this project by that name is this project's. A name that
+   * looks like one and is neither is an error that says where remotes are configured.
+   */
+  async function isRemotePad(proj: Project, pad: string | null | undefined): Promise<boolean> {
+    const named = pad ? /^([a-z0-9][a-z0-9._-]*):./i.exec(pad) : null
+    if (!pad || !named) return false
+    if (fs.existsSync(path.join(proj.pagesDir, `${pageId(proj, pad)}.md`))) return false
+    const { remotes, configured } = (await remoteCall(proj, 'remotes')) as { remotes: string[]; configured: string[] }
+    if (remotes.includes(named[1]!)) return true
+    throw new Error(`no remote named ${named[1]}; remotes are configured in ${configured.join(' or ')}`)
   }
 
   function eventData(): unknown {
@@ -926,6 +941,7 @@ export function createContext(base: Base) {
     stdin,
     readInput,
     remoteCall,
+    isRemotePad,
     eventData,
     serverOf,
     anchorsAt,

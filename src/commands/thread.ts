@@ -5,21 +5,20 @@ import { read, readEvents } from '../events.ts'
 import { withImagePaths } from '../../plugins/chat/uploads.ts'
 import type { WpEvent } from '../define.ts'
 import { inside, isRepoId } from '../paths.ts'
-import { isRemotePage } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
-  const { positionals, pageOpt, needProject, remoteCall, loaded, projectConfig } = c
+  const { positionals, pageOpt, needProject, remoteCall, isRemotePad, loaded, projectConfig } = c
 
   const { thread } = await import('../thread.ts') // loaded here: see the imports
   // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
   const eventId = positionals[0]
   if (!eventId) throw new Error('usage: workpad thread <event id> [--pad <remote pad>]')
   const proj = needProject()
-  // an answer on a remote's page (`--pad mini:rg/develop/workpad-dev`): read there, through the shared server
-  if (isRemotePage(pageOpt)) {
+  // an answer on a remote's pad (`--pad mini:rg/develop/workpad-dev`): read there, through the project's server
+  if (await isRemotePad(proj, pageOpt)) {
     await projectConfig(proj)
-    const there = (await remoteCall(proj, `thread?pad=${encodeURIComponent(pageOpt)}`)) as {
+    const there = (await remoteCall(proj, `thread?pad=${encodeURIComponent(pageOpt!)}`)) as {
       events: WpEvent[]
       source: string
     }

@@ -385,16 +385,13 @@ test("a session follows a remote's page on its channel, and replies, handles and
   const code = /`workpad agent ping (\w+)`/.exec(pong.content)![1]!
   assert.match((await cli('s1', 'agent', 'ping', code)).stdout, /^confirmed/)
 
-  // a listen on a remote's page without the channel is refused; with it, it is the session's
-  const wait = await cli('s1', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev')
-  assert.equal(wait.status, 1)
-  assert.match(wait.stderr, /followed through the session's channel/)
+  // a listen on a remote's page with the channel: it is the session's
   const unknown = await cli('s1', 'listen', '--channel', '--pad', 'mini:nowhere/page')
   assert.equal(unknown.status, 1)
   assert.match(unknown.stderr, /no project of mini is at \/nowhere\/page/)
   const taken = await cli('s1', 'listen', '--channel', '--pad', 'mini:develop/workpad-dev')
   assert.equal(taken.status, 0, taken.stderr)
-  assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(pad workpad-dev of mini: develop, relayed by the shared server\)/)
+  assert.match(taken.stdout, /the channel brings the answers on mini:develop\/workpad-dev \(pad workpad-dev of mini: develop, relayed by its server\)/)
   assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 's1' && e.pad === 'mini:develop/workpad-dev'))
 
   // the reader's message on the mini reaches the session, named as the remote's page

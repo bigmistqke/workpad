@@ -7,8 +7,6 @@ import { unifiedDiff } from '../diff.ts'
 import { closest, hashOf, nearest } from '../anchors.ts'
 import type { Change } from '../set.ts'
 import { projectServer, recordedOrigin, serverRecord, slowLookup, stuck, stuckAt } from '../running.ts'
-import { isSshRemote, machineServerFile, readMachineConfig, remotesOf } from '../entries.ts'
-import { remotePage } from '../remote-relay.ts'
 import { listen } from '../listen.ts'
 import { keepLocalImages } from '../../plugins/chat/uploads.ts'
 
@@ -96,15 +94,6 @@ export function printDiffs(changes: Change[]) {
  * An event's data as the command line gives it: JSON from --data or --file (a file, or - for standard
  * input), with --text-file's contents (a file, or -) as its `text`. Nothing given: undefined.
  */
-/** The names of the machine config's ssh remotes: a page named `<remote>:<path>` is one of theirs. */
-export const sshRemoteNames = (): string[] => {
-  const config = readMachineConfig()
-  return config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
-}
-
-/** Is `page` a page of an ssh remote (`mini:rg/develop/workpad-dev`, src/remote-relay.ts)? */
-export const isRemotePage = (page: string | undefined): page is string => !!page && !!remotePage(page, sshRemoteNames())
-
 /**
  * A page as its server renders it, for a check: GET /api/wp/render, or POST with a source not
  * written yet.

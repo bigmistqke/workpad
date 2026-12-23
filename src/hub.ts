@@ -29,14 +29,16 @@
  *   /api/wp/listen?unfollowed[&server=<name>][&agent=<who>]
  *                      a listen on the pages no one follows, across every project (or the root's):
  *                      held on each, and told them (`event: pads`) as they change (listeners.ts)
- *   /api/wp/remote/channel?session=<who>&pad=<remote page>…
+ *   /api/wp/remote/channel?[session=<who>&]pad=<remote page>…
  *                      an ssh remote's pages for a session's channel, as server-sent events (`event:
  *                      event`, the page named as here: `mini:rg/develop/workpad-dev`), relayed
  *                      (remote-relay.ts); `event: problem` ({ pad, error, transient }) for a pad that can't be
  *                      found now, transient when it may be soon
  *   /api/wp/remote/remotes                   the ssh remotes it relays, and the files that configure remotes: { remotes, configured }
  *   /api/wp/remote/pad?pad=<remote page>     where a remote's pad is: { name, pad, project, base }; 503 while it may be reached soon
- *   /api/wp/remote/append | handled   POST: an agent's reply on a remote's pad ({ pad, type, data, agent }), its handled marks ({ pad, ids, agent })
+ *   /api/wp/remote/log?pad=<remote page>     what a listen hands out from: { name, pad, events, handedOut }
+ *   /api/wp/remote/append | handled | received   POST: an agent's reply on a remote's pad ({ pad, type, data, agent }),
+ *                      its handled marks ({ pad, ids, agent }), what a listen handed it ({ pad, ids, agent, session? })
  *   /api/wp/remote/thread?pad=<remote page>   what `workpad thread` reads of it: { name, pad, events, source }
  *                      The remote routes take a token of a project this server serves, from a
  *                      command (no Origin): they write as an agent, with the remote's token
@@ -760,9 +762,10 @@ export function createHub({
     if (what === 'remotes' && req.method === 'GET')
       return sendJson(res, 200, { remotes: relayed(), configured: configuredIn() })
     if (what === 'channel' && req.method === 'GET') {
-      const session = url.searchParams.get('session')
+      // whose: what it or its session wrote isn't passed back (none: an unnamed listen's)
+      const session = url.searchParams.get('session') ?? ''
       const pages = url.searchParams.getAll('pad')
-      if (!session || !pages.length) return sendJson(res, 400, { error: 'session and pad required' })
+      if (!pages.length) return sendJson(res, 400, { error: 'pad required' })
       let stop = () => {}
       const stream = holdStream(req, res, () => {
         closers.delete(stream.end)
@@ -783,12 +786,21 @@ export function createHub({
       if (!r) return
       return sendJson(res, 200, { name: r.name, pad: r.page, project: `${r.remote}: ${r.project.label}`, base: r.project.base })
     }
+    if (what === 'log' && req.method === 'GET') {
+      const r = find(url.searchParams.get('pad'))
+      if (!r) return
+      try {
+        return sendJson(res, 200, { name: r.name, pad: r.page, ...(await relay.log(r)) })
+      } catch (err) {
+        return sendJson(res, 502, { error: (err as Error).message })
+      }
+    }
     if (what === 'thread' && req.method === 'GET') {
       const r = find(url.searchParams.get('pad'))
       if (!r) return
       return sendJson(res, 200, { name: r.name, pad: r.page, ...(await relay.thread(r)) })
     }
-    if ((what === 'append' || what === 'handled') && req.method === 'POST') {
+    if ((what === 'append' || what === 'handled' || what === 'received') && req.method === 'POST') {
       let body: Record<string, unknown>
       try {
         body = await jsonBody(req)
@@ -798,10 +810,14 @@ export function createHub({
       const r = find(body.pad)
       if (!r) return
       const agent = typeof body.agent === 'string' && body.agent ? body.agent : null
-      if (what === 'handled') {
+      if (what === 'handled' || what === 'received') {
         const ids = body.ids
         if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) return sendJson(res, 400, { error: 'ids: a list of event ids' })
-        const answer = await relay.handled(r, ids, agent)
+        if (what === 'received' && !agent) return sendJson(res, 400, { error: 'agent: who received them' })
+        const answer =
+          what === 'handled'
+            ? await relay.handled(r, ids, agent)
+            : await relay.received(r, ids, agent!, typeof body.session === 'string' ? body.session : null)
         return sendJson(res, answer.status, answer.body)
       }
       if (!agent) return sendJson(res, 400, { error: 'agent: who writes it' })

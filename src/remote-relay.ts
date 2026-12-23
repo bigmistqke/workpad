@@ -17,7 +17,7 @@
  */
 import type { IndexProject, WpEvent } from './define.ts'
 import type { RelaySource } from './remote-board.ts'
-import { forAgent } from './events.ts'
+import { forAgent, RECEIVED } from './events.ts'
 import { fromReader, isQuiet } from './status.ts'
 import { compareVersions } from './package.ts'
 
@@ -306,6 +306,31 @@ export function createRelay({ source: sourceOf, configuredIn = () => ['the machi
     resolve,
     follow,
     append,
+    /**
+     * mark events of a remote page received by the agent (a listen handed them out), as `workpad
+     * listen` marks a local one: a `workpad:received` of each, through its `POST /api/wp/append`
+     */
+    async received(r: Resolved, ids: string[], agent: string, session: string | null): Promise<Answer> {
+      let last: Answer = { status: 200, body: { received: [] } }
+      const received: unknown[] = []
+      for (const id of ids) {
+        last = await append(r, { type: RECEIVED, data: { event: id }, agent, session })
+        if (last.status !== 200) return last
+        received.push(last.body)
+      }
+      return { status: 200, body: { received } }
+    },
+    /**
+     * what a listen on a remote page hands out from: its events (and the marks on them: received,
+     * handled), and the event types its plugins hand an agent
+     */
+    async log(r: Resolved): Promise<{ events: WpEvent[]; handedOut: string[] }> {
+      const events = await call(r, `/api/wp/events?pad=${encodeURIComponent(r.page)}&exact=1`)
+      if (events.status !== 200) throw new RelayError((events.body as { error?: string })?.error ?? `${r.remote} answered ${events.status}`)
+      const handed = await call(r, '/api/wp/handed-out')
+      const handedOut = handed.status === 200 && Array.isArray(handed.body) ? (handed.body as string[]) : DEFAULT_HANDED_OUT
+      return { events: (events.body as WpEvent[]).filter(e => e.pad === r.page), handedOut }
+    },
     /** mark events of a remote page's project handled, as the agent: its `POST /api/wp/handled` */
     handled: (r: Resolved, ids: string[], agent: string | null) => call(r, '/api/wp/handled', { ids, ...(agent && { agent }) }),
     /** what `workpad thread` reads of a remote page: its events and its source */

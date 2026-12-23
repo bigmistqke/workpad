@@ -180,3 +180,62 @@ test("a server of one project relays the remotes its project's config names", as
   assert.equal(unknown.status, 404)
   assert.equal(((await unknown.json()) as { error: string }).error, `no remote named nope; remotes are configured in ${configFile}`)
 })
+
+test("a listen without a channel takes a remote's pad: what waits for the agent first, received there, then the first to come", { timeout: 60000 }, async () => {
+  // before the agent ever followed it: the reader's question, and another agent's talk
+  const asked = await onMini('chat:message', { chat: 'talk', text: 'are you there?' })
+  const old = await agentOnMini('other-agent', 'old talk between agents')
+  const first = await cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '20')
+  assert.equal(first.status, 0, first.stderr)
+  const got = lines(first.stdout)
+  // the reader's, named as here; not the other agent's old talk
+  assert.deepEqual(got.map(e => e.id), [asked.id])
+  assert.equal(got[0]!.pad, 'mini:develop/workpad-dev')
+  assert.equal(got[0]!.data.text, 'are you there?')
+  assert.ok(!got.some(e => e.id === old.id))
+  assert.match(first.stderr, /workpad append --pad mini:develop\/workpad-dev/)
+  // received there, by the agent; and the pad is the agent's here
+  assert.ok(logOf(miniDir).some(e => e.type === 'workpad:received' && e.by === 'laptop-agent' && e.data.event === asked.id))
+  assert.ok(logOf(here).some(e => e.type === 'workpad:subscribe' && e.by === 'laptop-agent' && e.pad === 'mini:develop/workpad-dev'))
+
+  // not handled yet: the next listen brings it again, saying so
+  const again = await cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '20')
+  assert.equal(again.status, 0, again.stderr)
+  assert.deepEqual(lines(again.stdout).map(e => [e.id, e.again]), [[asked.id, true]])
+  const handled = await cli('laptop-agent', 'handled', asked.id, '--pad', 'mini:develop/workpad-dev')
+  assert.equal(handled.status, 0, handled.stderr)
+
+  // nothing waits: it waits for the first to come, another agent's message too now that it follows
+  const waiting = cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '20')
+  await until('the relay follows the mini', async () => {
+    await new Promise(r => setTimeout(r, 300))
+    return true
+  })
+  await new Promise(r => setTimeout(r, 1500))
+  const news = await agentOnMini('other-agent', 'news after the laptop followed')
+  const next = await waiting
+  assert.equal(next.status, 0, next.stderr)
+  assert.deepEqual(lines(next.stdout).map(e => e.id), [news.id])
+  // and its own reply never comes back to it
+  const reply = await cli('laptop-agent', 'append', '--pad', 'mini:develop/workpad-dev', '--type', 'chat:message', '--data', '{"chat":"talk","text":"mine"}')
+  assert.equal(reply.status, 0, reply.stderr)
+  const quiet = await cli('laptop-agent', 'listen', '--wait', '--pad', 'mini:develop/workpad-dev', '--timeout', '3')
+  assert.equal(quiet.status, 2, 'nothing for it: it times out')
+  assert.deepEqual(lines(quiet.stdout), [])
+})
+
+test('a remote no config names is said, with where remotes are configured', async () => {
+  const r = await cli('laptop-agent', 'listen', '--wait', '--pad', 'nope:develop/workpad-dev', '--timeout', '5')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, new RegExp(`no remote named nope; remotes are configured in ${configFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+  // a pad of this project with a colon in its name stays this project's
+  fs.writeFileSync(path.join(here, '.workpad', 'pads', 'notes:old.md'), '# Old notes\n')
+  const local = await cli('laptop-agent', 'listen', '--wait', '--pad', 'notes:old', '--timeout', '1')
+  assert.equal(local.status, 2, local.stderr)
+})
+
+test('a remote too old for the relay is refused, naming it, its version and the fix', async () => {
+  const r = await cli('laptop-agent', 'listen', '--wait', '--pad', 'old:plan', '--timeout', '20')
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /old runs workpad 0\.30\.0, older than 0\.31\.0, which renamed page to pad in the API: update workpad there/)
+})

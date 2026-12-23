@@ -5,7 +5,7 @@ import { usage } from '../plugins.ts'
 import { formOfChat, refusal, whose } from '../status.ts'
 import { settleForms } from '../formstate.ts'
 import type { PadStatus } from '../define.ts'
-import { existingPage, keepImages, isRemotePage } from './helpers.ts'
+import { existingPage, keepImages } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
@@ -15,6 +15,7 @@ export default async function (c: Ctx): Promise<number | void> {
     pageOpt,
     needProject,
     remoteCall,
+    isRemotePad,
     eventData,
     refuseBrokenMessage,
     projectConfig,
@@ -30,9 +31,9 @@ export default async function (c: Ctx): Promise<number | void> {
     throw new Error(
       "usage: workpad append --pad <pad|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
     )
-  // a remote's page (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
-  // shared server with the remote's token (src/remote-relay.ts)
-  if (isRemotePage(pageOpt)) {
+  // a remote's pad (`mini:rg/develop/workpad-dev`): appended there as this agent, through the
+  // project's server with the remote's token (src/remote-relay.ts)
+  if (await isRemotePad(proj, pageOpt)) {
     const data = (eventData() ?? {}) as Record<string, unknown>
     if (opts.settles !== undefined) throw new Error("--settles isn't taken on a remote's pad. Nothing was appended.")
     if (opts.quiet) {

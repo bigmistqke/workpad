@@ -29,7 +29,7 @@
  * back. The hooks follow it there (index.ts).
  *
  * A page of an ssh remote the session follows (`workpad listen --channel --pad mini:rg/develop/
- * workpad-dev`, a subscription in this board's log) comes through the shared server: the channel holds
+ * workpad-dev`, a subscription in this board's log) comes through the project's server: the channel holds
  * one line there for all of them (holdRemote), which relays their events (src/remote-relay.ts), each
  * pushed as remoteLine says it, with the commands that answer there.
  *
@@ -46,7 +46,6 @@ import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, logReader, pong, remoteLine, unfollowedLine } from '../../src/agents.ts'
 import { read, takesUnfollowed } from '../../src/events.ts'
 import { subscriptions } from '../../src/status.ts'
-import { isSshRemote, readMachineConfig, remotesOf } from '../../src/entries.ts'
 import { holdRemote } from '../../src/listen.ts'
 import { remotePage } from '../../src/remote-relay.ts'
 import { serially, timer } from '../../src/timers.ts'
@@ -144,16 +143,28 @@ export async function channel(ctx: CommandContext) {
       )
       .catch(err => problem('taking the unfollowed pads failed', String(err)))
   }
-  // The pages of ssh remotes the session follows (`workpad listen --channel --pad mini:rg/develop/
-  // workpad-dev`, a subscription in this board's log): one line to the shared server for all of
-  // them, which relays their events (src/remote-relay.ts); made again when they change
+  // The pads of ssh remotes the session follows (`workpad listen --channel --pad mini:rg/develop/
+  // workpad-dev`, a subscription in this board's log): one line to the project's server for all of
+  // them, which relays their events (src/remote-relay.ts); made again when they change. Which
+  // remotes it relays it says (/api/wp/remote/remotes), asked again each round
   let remote: { key: string; line: { close(): void } } | null = null
+  let names: string[] = []
+  const askRemotes = () =>
+    ctx
+      .server()
+      .then(base => fetch(`${new URL(base).origin}/api/wp/remote/remotes`, { headers: { 'x-workpad-token': ctx.token } }))
+      .then(res => (res.ok ? (res.json() as Promise<{ remotes: string[] }>) : null))
+      .then(body => {
+        if (body) names = body.remotes
+      })
+      .catch(() => {})
   const followRemote = (session: string | null) => {
-    const config = readMachineConfig()
-    const names = config ? remotesOf(config).flatMap(([name, r]) => (isSshRemote(r) ? [name] : [])) : []
-    const pages = session
-      ? [...new Set(subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && remotePage(e.pad, names)).map(e => e.pad))].sort()
+    // only a session that follows a pad named like a remote's asks (and so starts no server for nothing)
+    const named = session
+      ? subscriptions(read(ctx.eventsFile).events).filter(e => e.by === session && /^[a-z0-9][a-z0-9._-]*:./i.test(e.pad))
       : []
+    if (named.length) void askRemotes()
+    const pages = [...new Set(named.filter(e => remotePage(e.pad, names)).map(e => e.pad))].sort()
     const key = pages.length ? `${session}\n${pages.join('\n')}` : ''
     if (remote?.key === key) return
     remote?.line.close()

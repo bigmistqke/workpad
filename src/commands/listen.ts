@@ -13,16 +13,18 @@ import {
   receivedBy,
   agentsMessage,
   takesUnfollowed,
+  backlog,
 } from '../events.ts'
+import { projectToken } from '../auth.ts'
 import { hearing } from '../roles.ts'
 import { servingServer, whoServes } from '../running.ts'
 import { matchesRoot, readMachineConfig } from '../entries.ts'
 import { chatsToReply, toHandle, waitingOpen, whose } from '../status.ts'
-import { everyProject, listen } from '../listen.ts'
+import { everyProject, holdRemote, listen } from '../listen.ts'
 import { turnStart } from '../turns.ts'
 import { talkedForms, talkedMark } from '../agents.ts'
 import type { PadStatus, WpEvent } from '../define.ts'
-import { pageNow, running, isRemotePage, relFile, subscribe } from './helpers.ts'
+import { pageNow, running, relFile, subscribe } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
@@ -36,6 +38,8 @@ export default async function (c: Ctx): Promise<number | void> {
     filter,
     needServer,
     remoteCall,
+    isRemotePad,
+    ensureServer,
     api,
     projectConfig,
     liveForAgent,
@@ -51,23 +55,19 @@ export default async function (c: Ctx): Promise<number | void> {
    * whose channel is confirmed (`workpad agent ping`); else nothing is taken on. A page it heard only
    * from its confirm on (Hearing.fresh) is its own now: the channel catches up with what waited there.
    */
-  async function channelListen(proj: Project, who: string | null) {
+  async function channelListen(proj: Project, who: string | null, remote: string[]) {
     const agent = await confirmedChannel(who)
-    // a remote's pages (`mini:rg/develop/workpad-dev`): the shared server relays them to the channel
-    // (src/remote-relay.ts), what comes from now on; the session follows them as its own, here
-    const remote = [...new Set(pagesGiven.filter(isRemotePage))]
+    // a remote's pads (`mini:rg/develop/workpad-dev`): the project's server relays them to the
+    // channel (src/remote-relay.ts), what comes from now on; the session follows them as its own, here
     for (const name of remote) {
-      const found = (await remoteCall(proj, `pad?pad=${encodeURIComponent(name)}`)) as {
-        name: string
-        project: string
-      }
+      const found = await findRemote(proj, name)
       subscribe(proj, found.name, agent, { channel: true })
       console.log(
-        `the channel brings the answers on ${found.name} (pad ${found.name.slice(found.name.lastIndexOf('/') + 1)} of ${found.project}, relayed by the shared server) as they come: reply there with \`workpad append --pad ${found.name} …\`, \`workpad handled <id> --pad ${found.name}\``,
+        `the channel brings the answers on ${found.name} (pad ${found.pad} of ${found.project}, relayed by its server) as they come: ${replyThere(found.name)}`,
       )
     }
     if (remote.length && remote.length === pagesGiven.length) return
-    const pages = [...new Set(pagesGiven.filter(p => !isRemotePage(p)).map(p => pageNow(proj, p)))]
+    const pages = [...new Set(pagesGiven.filter(p => !remote.includes(p)).map(p => pageNow(proj, p)))]
     // taken on through the channel: it brings what is new, and the reader's answers still waiting;
     // what other agents said before is not brought (a catch-up: HandOutOptions.catchUp)
     for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })
@@ -96,6 +96,118 @@ export default async function (c: Ctx): Promise<number | void> {
         `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --pad <pad>\` reads them`,
       )
     }
+  }
+
+  /** How an agent answers on a remote's pad: its commands there. */
+  const replyThere = (name: string) =>
+    `reply there with \`workpad append --pad ${name} …\`, \`workpad handled <id> --pad ${name}\``
+
+  /**
+   * A remote's pad as the project's server finds it there. One whose remote may be reached soon (its
+   * tunnel being made, its version not read yet) is waited for, said once for each reason; anything
+   * else (no such remote or pad, a remote too old for the relay) ends the command, saying why.
+   */
+  async function findRemote(proj: Project, name: string): Promise<{ name: string; pad: string; project: string }> {
+    let said = ''
+    for (;;) {
+      try {
+        return (await remoteCall(proj, `pad?pad=${encodeURIComponent(name)}`)) as { name: string; pad: string; project: string }
+      } catch (err) {
+        const e = err as Error & { transient?: boolean }
+        if (!e.transient) throw e
+        if (said !== e.message) console.error(`workpad: waiting for ${name}: ${(said = e.message)}`)
+        await new Promise(r => setTimeout(r, 1000))
+      }
+    }
+  }
+
+  /**
+   * `workpad listen` on remotes' pads, without a channel: as a listen on a pad of this project, through
+   * the project's server's relay (src/remote-relay.ts). The pads become the agent's (a subscription
+   * here, as for a pad of its own). First what waits there for it: the reader's answers not handled,
+   * and of other agents' messages only those that came after it first followed the pad (none the
+   * first time: their old talk isn't news); then each as it comes. Each is marked received there by
+   * the agent, as a local listen marks it. With --wait: all there is, or with none the first to
+   * come, and it stops.
+   */
+  async function remoteListen(proj: Project, names: string[], f: EventFilter, agent: string | null, session: string | null, aliases: ReadonlySet<string>) {
+    if (opts.timeout && opts.wait)
+      setTimeout(
+        () => {
+          console.error('timeout')
+          exit(2)
+        },
+        Number(opts.timeout) * 1000,
+      ).unref?.()
+    const found: { name: string; pad: string; project: string }[] = []
+    for (const name of names) found.push(await findRemote(proj, name))
+    for (const r of found) subscribe(proj, r.name, agent)
+    const pending: Promise<unknown>[] = []
+    const receive = (name: string, ids: string[]) => {
+      if (!agent || !ids.length) return
+      pending.push(
+        remoteCall(proj, 'received', { pad: name, ids, agent, session }).catch(err =>
+          console.error(`workpad: ${name}: not marked received: ${(err as Error).message}`),
+        ),
+      )
+    }
+    const printed = new Set<string>()
+    const print = (e: WpEvent, again: boolean) => {
+      printed.add(e.id)
+      // the marks the remote's log read gave it are its state there, not part of the event
+      const { received: _r, receivedBy: _rb, byName: _bn, handled: _h, ...event } = e
+      console.log(JSON.stringify(again ? { ...event, again: true } : event))
+    }
+    let ending = false
+    const end = () => {
+      if (ending) return
+      ending = true
+      // the receipts written first, and any that came with the first
+      setTimeout(() => void Promise.all(pending).then(() => {
+        if (opts.wait) console.error(`workpad: ${found.map(r => replyThere(r.name)).join('; ')}`)
+        exit(0)
+      }), 50)
+    }
+    const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
+    let backlogRead = false
+    const early: WpEvent[] = []
+    const take = (e: WpEvent) => {
+      if (printed.has(e.id)) return
+      print(e, false)
+      receive(e.pad, [e.id])
+      if (opts.wait) end()
+    }
+    // what comes from now on, followed before the backlog is read, so nothing falls between them
+    holdRemote(async () => new URL(await ensureServer()).origin, projectToken(proj.wp), agent ?? '', found.map(r => r.name), {
+      onEvent: e => {
+        if (me(e.by) || me(e.session) || (f.type && e.type !== f.type)) return
+        if (backlogRead) take(e)
+        else early.push(e)
+      },
+      onProblem: (pad, error, transient) => {
+        if (transient) return void console.error(`workpad: waiting for ${pad}: ${error}`)
+        console.error(`workpad: ${error}`)
+        exit(1)
+      },
+    })
+    const log = readEvents(proj.eventsFile)
+    for (const r of found) {
+      const { events, handedOut } = (await remoteCall(proj, `log?pad=${encodeURIComponent(r.name)}`)) as {
+        events: WpEvent[]
+        handedOut: string[]
+      }
+      // when the agent first followed it: other agents' messages from before that aren't brought
+      const since = log.find(e => e.type === SUBSCRIBE && e.pad === r.name && !!agent && e.by === agent)?.ts
+      const catchUpTo = since ? ([...events].reverse().find(e => e.ts <= since)?.id ?? null) : undefined
+      const waiting = backlog(events, { type: f.type }, { forAgent: forAgent(new Set(handedOut)), agent, aliases, catchUp: true, catchUpTo })
+      for (const { event, again } of waiting) print({ ...event, pad: r.name }, again)
+      receive(r.name, waiting.map(w => w.event.id))
+    }
+    backlogRead = true
+    if (opts.wait && printed.size) return end()
+    for (const e of early.splice(0)) take(e)
+    // keeps the command running: the connection does not
+    setInterval(() => {}, 1 << 30)
   }
 
   /** `agent`, when a confirmed channel brings answers to it; else the command ends saying so. */
@@ -244,14 +356,19 @@ export default async function (c: Ctx): Promise<number | void> {
     else await unfollowedListen(proj, f.type ?? null, agent)
     return
   }
+  // a remote's pads (`mini:rg/develop/workpad-dev`), named by a remote its server relays
+  const remote: string[] = []
+  for (const p of new Set(pagesGiven)) if (await isRemotePad(proj, p)) remote.push(p)
   if (opts.channel) {
-    await channelListen(proj, agent)
+    await channelListen(proj, agent, remote)
     return
   }
-  if (pagesGiven.some(isRemotePage))
-    throw new Error(
-      "a remote's pad is followed through the session's channel: `workpad listen --channel --pad <pad>`",
-    )
+  if (remote.length) {
+    if (remote.length < new Set(pagesGiven).size)
+      throw new Error("a listen takes remotes' pads or this project's, not both: one listen for each")
+    await remoteListen(proj, remote, f, agent, session, aliases)
+    return
+  }
   // without a pad, in a project served with the machine's root: every pad of the root
   const entry = !f.page && !whoServes(proj).project ? matchesRoot(readMachineConfig()!, proj.dir) : null
   if (entry) {

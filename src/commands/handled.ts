@@ -1,18 +1,17 @@
 /** The `workpad handled` command: marks answers as handled. */
 import { readEvents, handledIds, handle } from '../events.ts'
 import { replyTo } from '../status.ts'
-import { isRemotePage } from './helpers.ts'
 import type { Ctx } from './context.ts'
 
 export default async function (c: Ctx): Promise<number | void> {
-  const { first, positionals, pageOpt, needProject, remoteCall, projectConfig, whoAmI } = c
+  const { first, positionals, pageOpt, needProject, remoteCall, isRemotePad, projectConfig, whoAmI } = c
 
   // the agent acted on these answers: they are handled, and no wait hands them out again
   const proj = needProject()
   if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…] [--pad <remote pad>]')
-  // answers on a remote's page (`--pad mini:rg/develop/workpad-dev`): handled there, as this
-  // agent, through the shared server
-  if (isRemotePage(pageOpt)) {
+  // answers on a remote's pad (`--pad mini:rg/develop/workpad-dev`): handled there, as this
+  // agent, through the project's server
+  if (await isRemotePad(proj, pageOpt)) {
     const answer = (await remoteCall(proj, 'handled', {
       pad: pageOpt,
       ids: positionals,

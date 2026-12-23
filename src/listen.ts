@@ -236,8 +236,8 @@ export function holdChannel(
 export interface RemoteHandlers {
   /** an event on one of the pages, its page named as here (`mini:rg/develop/workpad-dev`) */
   onEvent(event: WpEvent): void
-  /** a page that can't be found now (its remote not reached yet, no such page), and why */
-  onProblem?(page: string, error: string): void
+  /** a page that can't be found now (its remote not reached yet, no such page), why, and whether it may be soon */
+  onProblem?(page: string, error: string, transient: boolean): void
 }
 
 /**
@@ -281,8 +281,8 @@ export function holdRemote(
           res.on('data', (c: string) => (body += c))
           res.on('end', () => {
             try {
-              const error = (JSON.parse(body) as { error?: string }).error
-              if (error) for (const p of pages) onProblem?.(p, error)
+              const { error, transient } = JSON.parse(body) as { error?: string; transient?: boolean }
+              if (error) for (const p of pages) onProblem?.(p, error, !!transient)
             } catch {}
           })
           res.on('close', () => retry(5000))
@@ -300,8 +300,8 @@ export function holdRemote(
             if (!data) continue
             if (event === 'event') onEvent(JSON.parse(data) as WpEvent)
             if (event === 'problem') {
-              const { pad, error } = JSON.parse(data) as { pad: string; error: string }
-              onProblem?.(pad, error)
+              const { pad, error, transient } = JSON.parse(data) as { pad: string; error: string; transient?: boolean }
+              onProblem?.(pad, error, !!transient)
             }
           }
         })
