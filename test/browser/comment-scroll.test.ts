@@ -62,8 +62,8 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
         scrollable: msgs.scrollHeight > msgs.clientHeight,
         atBottom: msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 2,
         textareaBelow: rect('.wp-thread-part:not([hidden]) textarea').top >= m.bottom - 1,
-        buttonsBelow: rect('.wp-thread-part:not([hidden]) > .wp-thread-actions').top >= m.bottom - 1,
-        inPanel: rect('.wp-thread-part:not([hidden]) > .wp-thread-actions').bottom <= p.bottom + 1,
+        buttonsBelow: rect('.wp-thread-part:not([hidden]) .wp-chat-input-buttons').top >= m.bottom - 1,
+        inPanel: rect('.wp-thread-part:not([hidden]) .wp-chat-input-buttons').bottom <= p.bottom + 1,
         flush: Math.round(p.right - m.right) <= 2,
         inView: p.bottom <= innerHeight,
       }

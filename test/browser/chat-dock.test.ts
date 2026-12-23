@@ -60,7 +60,7 @@ test(
     await becomes(() => docked(page), '', 'nothing docked')
     const dockButton = win.locator('[data-wp-dock]')
     await becomes(() => dockButton.getAttribute('aria-pressed'), 'false')
-    // an icon, nothing around it; the bar's last icon, where the messages below end
+    // an icon, nothing around it, in the bar; the input row below reaches the window's edge
     const look = await dockButton.evaluate(el => {
       const s = getComputedStyle(el)
       const barEl = el.closest('.wp-window-bar')!
@@ -69,13 +69,12 @@ test(
       return {
         border: s.borderTopWidth,
         background: s.backgroundColor,
-        gap: Math.round(bar.right - el.getBoundingClientRect().right),
         inset: Math.round(bar.right - messages.right),
       }
     })
     assert.equal(look.border, '0px')
     assert.equal(look.background, 'rgba(0, 0, 0, 0)')
-    assert.equal(look.gap, look.inset, 'flush with the content below')
+    assert.ok(look.inset <= 1, `the input row reaches the window's edge: ${look.inset}`)
     await until('read once in view', async () => (await win.locator('.wp-unread-badge').count()) === 0 || null)
 
     // ↘: the window itself, lifted, the chat's question its title; its place a slim bar saying so

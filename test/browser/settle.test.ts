@@ -63,11 +63,11 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   })
   await page.goto(proj.url('p'))
   const composer = (form: string) => page.locator(`form[name=${form}] .wp-chat-input`)
-  const button = (form: string, text: string) => composer(form).locator('button', { hasText: text })
+  const button = (form: string, name: string) => composer(form).getByRole('button', { name, exact: true })
   await until('Settle beside Ask', () => button('logger', 'Settle').count().then(n => n === 1 || null))
   await becomes(() => button('logger', 'Ask').count(), 1)
   await becomes(
-    () => page.locator('.wp-chat-block .wp-chat-input button', { hasText: 'Settle' }).count(),
+    () => page.locator('.wp-chat-block .wp-chat-input').getByRole('button', { name: 'Settle', exact: true }).count(),
     0,
     'not in a chat of no form',
   )

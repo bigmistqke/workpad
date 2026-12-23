@@ -109,7 +109,7 @@ test('a bare chat-thread drawn through api.blocks, its box saying Reply; a pictu
   await box.waitFor()
   await becomes(() => win.getAttribute('data-wp-chrome'), 'bare')
   await becomes(() => box.getAttribute('placeholder'), 'Reply')
-  await becomes(() => win.locator('.wp-chat-input > button').first().isVisible(), false, 'no Send until written in')
+  await becomes(() => win.locator('.wp-chat-send').isVisible(), false, 'no Send until written in')
   // nothing around it has the chat's id: it takes it, for #chat:note-1
   await becomes(() => win.getAttribute('id'), 'chat:note-1')
   await box.focus()
