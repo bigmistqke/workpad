@@ -67,12 +67,21 @@ test(
       JSON.stringify({ chat: 'q', text: message('````diff') }),
     )
     await page.goto(proj.url('c'))
-    const got = await chatBlock(page)
-    assert.ok(got.scrolls, 'its lines whole: the code scrolls')
-    assert.equal(got.blockOverflows, false, 'the block itself neither scrolls nor overflows')
-    assert.equal(got.verticalBar, 0, 'no vertical scrollbar')
-    assert.ok(got.chatPastForm <= 0, `inside its form (${got.chatPastForm}px past it)`)
-    assert.ok(got.overlap <= 0, `the text after it starts below it (${got.overlap}px over it)`)
+    // read until laid out: the message is drawn before its code's stylesheet has it scroll
+    await becomes(
+      async () => {
+        const got = await chatBlock(page)
+        return {
+          scrolls: got.scrolls,
+          blockOverflows: got.blockOverflows,
+          verticalBar: got.verticalBar,
+          insideForm: got.chatPastForm <= 0,
+          below: got.overlap <= 0,
+        }
+      },
+      { scrolls: true, blockOverflows: false, verticalBar: 0, insideForm: true, below: true },
+      'its lines whole: the code scrolls, not the block, with no vertical bar, inside its form, the text after it below',
+    )
   },
 )
 
@@ -99,9 +108,14 @@ test(
       JSON.stringify({ chat: 'q', text: message('````diff {wrap}') }),
     )
     await page.goto(proj.url('c'))
-    const got = await chatBlock(page)
-    assert.equal(got.scrolls, false, 'in a chat: wrapped')
-    assert.ok(got.chatPastForm <= 0)
+    await becomes(
+      async () => {
+        const got = await chatBlock(page)
+        return { scrolls: got.scrolls, insideForm: got.chatPastForm <= 0 }
+      },
+      { scrolls: false, insideForm: true },
+      'in a chat: wrapped, inside its form',
+    )
     await page.goto(proj.url('p'))
     await becomes(
       () => page.evaluate(() => {
@@ -138,7 +152,7 @@ test('a table in a chat message keeps its words whole and its spacing', { timeou
       .count()
       .then(n => n > 0 || null),
   )
-  const got = await page.evaluate(() => {
+  const layout = () => page.evaluate(() => {
     const t = document.querySelector('.wp-chat-bubble table') as HTMLTableElement
     // how many lines each first-column word takes: one, unless it was broken inside
     const lines = [...t.rows].map(r => {
@@ -151,8 +165,15 @@ test('a table in a chat message keeps its words whole and its spacing', { timeou
       gap: Math.round(t.getBoundingClientRect().top - t.previousElementSibling!.getBoundingClientRect().bottom),
     }
   })
-  assert.deepEqual(got.lines, [1, 1, 1], 'plugin, terminal, comments: each on one line')
-  assert.ok(got.gap < 20, `the table sits as a paragraph would (${got.gap}px above it)`)
+  // read until laid out: the table is drawn before the chat's stylesheet spaces it
+  await becomes(
+    async () => {
+      const got = await layout()
+      return { lines: got.lines, likeAParagraph: got.gap < 20 }
+    },
+    { lines: [1, 1, 1], likeAParagraph: true },
+    'plugin, terminal, comments: each on one line; the table sits as a paragraph would',
+  )
 })
 
 test(
@@ -182,7 +203,7 @@ test(
         .count()
         .then(n => n > 0 || null),
     )
-    const got = await page.evaluate(() => {
+    const layout = () => page.evaluate(() => {
       const pre = document.querySelector<HTMLElement>('.wp-chat-bubble pre')!
       const code = pre.querySelector('code')!
       return {
@@ -195,9 +216,15 @@ test(
         barInside: Math.round(pre.getBoundingClientRect().bottom - code.getBoundingClientRect().bottom),
       }
     })
-    assert.ok(got.scrolls)
-    assert.ok(got.pastChat <= 0, `the message stays inside its chat (${got.pastChat}px past it)`)
-    assert.ok(got.barInside >= 0, `the scrollbar is inside the block (${got.barInside}px)`)
+    // read until laid out, as above
+    await becomes(
+      async () => {
+        const got = await layout()
+        return { scrolls: got.scrolls, insideChat: got.pastChat <= 0, barInside: got.barInside >= 0 }
+      },
+      { scrolls: true, insideChat: true, barInside: true },
+      'the code scrolls, the message inside its chat, the scrollbar inside the block',
+    )
   },
 )
 
