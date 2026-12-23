@@ -19,6 +19,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   leaves it loaded; a new file beside the config that nothing imports no longer reloads it.
 - **A remote's tunnel that keeps dropping backs off:** it waits twice as long before each new try, up to a
   minute, until a connection stays up for 30 s; before, it tried again every second.
+- **`workpad docs browser` names no terminal:** beyond workpad's own drawer, an agent opens a pad with
+  the command its environment or your instructions name, and prints the URL when none does; the cmux
+  and herdr recipes are gone.
 
 ## 0.31.0
 
