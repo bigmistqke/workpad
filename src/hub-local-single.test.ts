@@ -34,7 +34,7 @@ const dir = path.join(root, 'wt', 'solo')
 padsFolder(dir)
 fs.writeFileSync(path.join(dir, '.workpad', 'pads', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
 const project = projectAt(dir)!
-const solo = createHub({ solo: project })
+const solo = createHub({ project })
 await solo.ready()
 const soloPort = await listen((req, res) => void solo.handle(req, res))
 closers.push(() => solo.close())
@@ -95,8 +95,14 @@ test('a server of one project is the router: health says hub, its dir and base, 
   assert.equal(forms.length, 1)
 })
 
-test('it has no shutdown route: only the shared server makes way for a newer one', async () => {
+test("asking it to make way takes its project's token, and a newer version", async () => {
   const res = await fetch(`http://127.0.0.1:${soloPort}/api/wp/shutdown`, { method: 'POST', body: '{}' })
-  assert.notEqual(res.status, 200)
-  assert.notEqual(res.status, 409)
+  assert.equal(res.status, 403)
+  const token = fs.readFileSync(path.join(project.wp, 'token'), 'utf8').trim()
+  const same = await fetch(`http://127.0.0.1:${soloPort}/api/wp/shutdown`, {
+    method: 'POST',
+    headers: { 'x-workpad-token': token },
+    body: JSON.stringify({ version: '0.0.1' }),
+  })
+  assert.equal(same.status, 409, 'an older one is refused')
 })

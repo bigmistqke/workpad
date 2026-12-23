@@ -134,7 +134,7 @@ const configFile = path.join(here, '.workpad', 'config.ts')
 // a machine folder with no config: no server of a root serves the laptop's project
 const machine = path.join(root, 'machine')
 fs.mkdirSync(machine)
-const hub = createHub({ solo: projectAt(here)!, state: path.join(here, '.workpad'), interval: 60_000, env: sshEnv })
+const hub = createHub({ project: projectAt(here)!, state: path.join(here, '.workpad'), interval: 60_000, env: sshEnv })
 closing.push(() => hub.close())
 await hub.ready()
 const hubPort = await listenOn(http.createServer((req, res) => void hub.handle(req, res)))

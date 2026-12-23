@@ -1,12 +1,13 @@
 /**
- * The shared server: one per machine, serving every project of the machine config's root, each
- * under its own path (see entries.ts). A request handler like a project's server, so tests make one
- * for a throwaway machine folder and send it requests; listening and its record are serve.ts.
+ * The server: it serves the projects of the machine config's root, each under its own path (see
+ * entries.ts), or one project given it (`project`), at `/` with no folder in its address. A request
+ * handler like a project's own, so tests make one for a throwaway machine folder or project and send
+ * it requests; listening and its record are serve.ts.
  *
- * A project outside the root runs the same server with that one folder as its whole root (`solo`):
- * no machine config, remotes or overview of its own, the project served at `/` with no folder in
- * its address, and every route below as the shared server answers it (its health also says `dir`
- * and `base: ''`). `workpad serve` and `workpad show` start that.
+ * What differs between the two follows from what it serves. A project at `/` has `/` to itself, so
+ * there is no overview then, and its health says that project's `dir` and `base: ''`. Only a server
+ * of the root reads the machine config (its remotes, origins and url). Every route below is the
+ * same either way.
  *
  *   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
  *                      a project of the server's own (overview/ in the machine folder), rendered and
@@ -85,16 +86,18 @@ import { recordNew } from './migrate.ts'
 import { migrations } from './migrations.ts'
 
 /**
- * The file of the token that asks a shared server to make way (POST /api/wp/shutdown): its
+ * The file of the token that asks a server of the root to make way (POST /api/wp/shutdown): its
  * overview project's, in its state folder, readable by the user alone (auth.ts). The workpad that
- * takes over runs as the same user, with the same state folder.
+ * takes over runs as the same user, with the same state folder. A server of one project takes its
+ * project's token.
  */
 export const shutdownTokenFile = (state: string) => path.join(state, 'overview', '.workpad', 'token')
 
 export interface HubOptions {
   /** serve this one project as the whole root, at `/` (see above); no machine config is read */
-  solo?: Project
-  /** the origins besides localhost a solo server's pages may be at (the shared server's come from its config) */
+  /** the one project it serves, at `/`, instead of the machine config's root */
+  project?: Project
+  /** the origins besides localhost its pages may be at, besides those the machine config gives a server of the root */
   origins?: readonly string[]
   /** the machine folder (its config.json), which the server only reads; default machineDir() */
   dir?: string
@@ -132,8 +135,8 @@ export interface Hub {
 }
 
 export function createHub({
-  solo,
-  origins: soloOrigins = [],
+  project: lone,
+  origins: givenOrigins = [],
   dir = machineDir(),
   state = stateDir(),
   home,
@@ -214,7 +217,7 @@ export function createHub({
       }
     }))
   // the machine config's origins and its url, as last read: the projects' servers ask for them on each request
-  let origins: readonly string[] = soloOrigins
+  let origins: readonly string[] = givenOrigins
   const allowed = () => origins
   // the listens over a whole entry (`workpad listen` without a page in one of its projects): each
   // held as a listener on every project of its entry, and what tells its stream the projects
@@ -300,7 +303,7 @@ export function createHub({
       if (!project) continue
       // a project with workpad's own steps left isn't served as if its data were new; its other
       // projects are (a plugin's steps it doesn't know here: those its project's server refuses)
-      const refusal = solo ? null : ownRefusal(project.wp, migrations)
+      const refusal = ownRefusal(project.wp, migrations)
       if (refusal) {
         if (!refused.has(key)) console.log(`workpad: ${p.base} (${p.dir}) is not served: ${refusal.replace(/`workpad migrate/g, `\`workpad -C ${p.dir} migrate`)}`)
         refused.add(key)
@@ -308,11 +311,11 @@ export function createHub({
       }
       refused.delete(key)
       // a new project (a fresh clone) is recorded before the reader's answers give it a log
-      if (!solo && isNewProject(project.wp)) void recordNew(project)
+      if (isNewProject(project.wp)) void recordNew(project)
       const server = createServer(project, {
         base: p.base,
-        // a lone project is no entry of a root: it renders as a server of its own does
-        entry: solo ? undefined : p.entry,
+        // a project at / is no entry of a root: it renders as a server of its own does
+        entry: p.base ? p.entry : undefined,
         label: [p.group, p.name].filter(Boolean).join(' › '),
         onChange: () => {
           changed(p.base)
@@ -326,7 +329,7 @@ export function createHub({
       served.set(key, s)
       for (const el of entryListens) if (el.entry === p.entry) hold(s, el)
       for (const ul of unfollowedListens) takeOn(s, ul)
-      if (!solo) console.log(`workpad: ${p.base} → ${p.dir}`)
+      console.log(`workpad: ${p.base || '/'} → ${p.dir}`)
     }
     // an entry listen follows its projects coming and going
     for (const el of entryListens) el.tell()
@@ -337,11 +340,13 @@ export function createHub({
 
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
   // lists every project's pages; rendered and live like any project's, so it looks like one
-  // (a solo server has none: its one project is at /)
+  // (none when a project is at /: it has / to itself)
   const overviewDir = path.join(state, 'overview')
-  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pads'), { recursive: true })
-  const overview = solo ? null : projectAt(overviewDir)!
-  const shutdownToken = overview ? projectToken(overview.wp) : ''
+  if (!lone) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pads'), { recursive: true })
+  const overview = lone ? null : projectAt(overviewDir)!
+  // what asks it to make way: the token of the project at /, the overview's or the one it serves
+  const atRoot = overview ?? lone!
+  const shutdownToken = projectToken(atRoot.wp)
   /** What the overview lists: every project's pages and what waits on each. */
   const listing = async () => {
     const projects = await Promise.all(
@@ -427,7 +432,8 @@ export function createHub({
     touch()
   }
 
-  const entries = solo ? null : followRoot(
+  // its projects: the one given it, else the machine config's root, followed as it changes
+  const entries = lone ? null : followRoot(
     () => {
       const config = readMachineConfig(dir)
       // where the config says the server is reached is one of them
@@ -440,8 +446,7 @@ export function createHub({
     sync,
     { interval, home, files: [machineConfigFile(dir)] },
   )
-  // a solo server's one project, at the root of its address
-  if (solo) sync([{ entry: ROOT, group: '', name: solo.name, dir: solo.dir, base: '' }])
+  if (lone) sync([{ entry: ROOT, group: '', name: lone.name, dir: lone.dir, base: '' }])
 
   /** The project a path is under: the longest base that is the path or a folder above it. */
   const owner = (p: string): Served | null => {
@@ -501,13 +506,13 @@ export function createHub({
       if (p === '/api/wp/health') {
         if (url.searchParams.has('rescan')) entries?.rescan()
         // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts);
-        // a solo server's `dir` is that project's and its `base` is '' (the address of a project, see probe in api.ts)
+        // a project at /: `dir` is that project's and its `base` is '' (the address of a project, see probe in api.ts)
         return sendJson(res, 200, {
           ok: true,
           hub: true,
           pid: process.pid,
           version,
-          ...(solo ? { dir: solo.dir, base: '' } : { dir, overview: overview!.dir }),
+          ...(lone ? { dir: lone.dir, base: '' } : { dir, overview: overview!.dir }),
           // each project with the server (the root, or a remote) that names it
           projects: list().map(({ entry, ...p }) => ({ server: entry, ...p })),
         })
@@ -520,7 +525,7 @@ export function createHub({
           (await index()).filter(x => !server || x.server === server),
         )
       }
-      if (!solo && p === '/api/wp/shutdown' && req.method === 'POST') {
+      if (p === '/api/wp/shutdown' && req.method === 'POST') {
         // only from the command line: a page of a project has an Origin
         if (req.headers.origin) return sendJson(res, 403, { error: 'not from a browser' })
         // and from the user: any process of the machine could ask, and a server's exit loses what it held
@@ -530,7 +535,7 @@ export function createHub({
           given.length !== shutdownToken.length ||
           !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(shutdownToken))
         )
-          return sendJson(res, 403, { error: `send the token in ${shutdownTokenFile(state)} as x-workpad-token` })
+          return sendJson(res, 403, { error: `send the token in ${path.join(atRoot.wp, 'token')} as x-workpad-token` })
         let asker = ''
         try {
           asker = String(JSON.parse(await readBody(req)).version ?? '')
