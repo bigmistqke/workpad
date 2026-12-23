@@ -3,7 +3,7 @@
 // the window covers nothing. Undocked, the page is back. On a narrower window the dock floats as it always did.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { becomes, browser, project } from './project.ts'
+import { becomes, browser, project, steady } from './project.ts'
 
 const filler = Array.from({ length: 20 }, (_, i) => `Paragraph ${i + 1} of the page, with some words in it.`).join('\n\n')
 const PAGE = `# Pane\n\n${filler}\n\n:::chat{name=talk}\n:::\n`
@@ -44,11 +44,11 @@ for (const wide of [true, false])
       await page.setViewportSize(wide ? { width: 1600, height: 900 } : { width: 1000, height: 700 })
       await page.goto(proj.url('p'))
       await page.locator('.wp-chat-window[data-chat=talk]').waitFor()
-      const before = await page.evaluate(geometry)
+      const before = await steady('the page in place', () => page.evaluate(geometry))
       await page.locator('.wp-chat-window[data-chat=talk] [data-wp-dock]').click()
       await page.locator('[data-wp-docked]:popover-open').waitFor()
-      await page.waitForTimeout(300)
-      const g = await page.evaluate(geometry)
+      // the pane and the page moving over: measured once both are still, not after a fixed wait
+      const g = await steady('the pane in place', () => page.evaluate(geometry))
       const pane = g.pane!
       if (wide) {
         assert.ok(Math.abs(pane.top - (g.nav + 16)) <= 1, `up to under the header ${JSON.stringify([pane.top, g.nav])}`)
