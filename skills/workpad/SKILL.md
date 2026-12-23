@@ -63,8 +63,7 @@ a message's markdown don't.
    to it by the name in its URL (`task/plan-2`).
 
    Give the user the URL the first time, opened beside the conversation
-   where you can (`workpad docs browser`: workpad's terminal drawer, cmux,
-   herdr); after that, just keep changing the pad; `workpad show <pad>`
+   where you can (`workpad docs browser`); after that, just keep changing the pad; `workpad show <pad>`
    prints the URL again. When the project is served by the server of the
    machine config's root and that isn't running, `new` and `show` say so and start
    nothing: tell the user, don't start it yourself (it is started outside
