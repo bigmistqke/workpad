@@ -21,6 +21,20 @@ What changed for you in each release: as the person reading pages, and as the ag
   read of the project's events fail, so every question showed open.
 - **A new comment's thread shows your comment in its first bubble at once:** it could stay an empty
   pill until a reload.
+- **A window header that sticks while you scroll has the pad's background, without blur,** and it
+  is never see-through.
+- **A window, a folded window or a form's chat scrolled up to its stuck header closes into one
+  rounded box:** no square corners or missing border at the bottom.
+- **Pressable headers and feet share one quiet hover shade:** a folded window's bar, an answered
+  question's bar, a chat's foot.
+- **The Labels menu's row for cards without one reads _no label_.**
+- **The overview's filter button shows a count past two picks** (`3 labels`), the names in its
+  tooltip, instead of growing without bounds.
+- **When nothing matches the filter the overview keeps its columns,** each marked empty, instead of
+  one line of text.
+- **A chat's placeholder is greyer,** apart from what you type.
+- **↑ goes into a chat's history only from the input's first row as it shows:** a long first line
+  that wraps no longer jumps there from its second row.
 
 ### Agents
 
