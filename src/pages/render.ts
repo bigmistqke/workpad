@@ -748,7 +748,7 @@ function labelsMenu(columns: LabelColumn[]) {
     c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
   )
   const without = columns.find(c => c.label == null)
-  rows.push({ value: NO_LABEL, hue: 0, count: pagesCount(without?.cards.length ?? 0), plain: NO_LABEL_SAID })
+  rows.push({ value: NO_LABEL, hue: 0, count: pagesCount(without?.cards.length ?? 0), plain: NO_LABEL_SAID.toLowerCase() })
   return filterMenu('labels', 'Labels', 'Show only the pads with the labels picked', rows)
 }
 

@@ -2112,6 +2112,7 @@ select.wp-board-view {
 }
 .wp-filter-plain {
   color: var(--muted);
+  font-style: italic;
 }
 .wp-filter-count {
   font-size: var(--ui-tiny);

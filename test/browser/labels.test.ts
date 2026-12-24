@@ -251,7 +251,7 @@ test('labels: No label is a row of its own, so one label in use can be seen alon
   // all: every pad; the row last, plain text with no chip, counting the pads without a label
   await becomes(cards, ['Bare', 'Other', 'Tagged'])
   await becomes(said, 'Labels: all ▾')
-  await becomes(() => tab.locator(`${menu} .wp-filter-row`).last().locator('.wp-filter-plain, .wp-filter-count').allTextContents(), ['No label', '2 pads'])
+  await becomes(() => tab.locator(`${menu} .wp-filter-row`).last().locator('.wp-filter-plain, .wp-filter-count').allTextContents(), ['no label', '2 pads'])
   await becomes(() => tab.locator(`${menu} .wp-filter-row`).last().locator('.wp-label').count(), 0)
 
   // job alone: only the pad with it
@@ -263,8 +263,8 @@ test('labels: No label is a row of its own, so one label in use can be seen alon
   await becomes(search, '?labels=job')
 
   // No label alone: the pads without one, said and written with the reserved name
-  await row('No label').hover()
-  await row('No label').locator('.wp-filter-only').click()
+  await row('no label').hover()
+  await row('no label').locator('.wp-filter-only').click()
   await becomes(said, 'Labels: no label ▾')
   await becomes(cards, ['Bare', 'Other'])
   await becomes(search, '?labels=(none)')
