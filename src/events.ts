@@ -153,6 +153,10 @@ export function parseLines(text: string): WpEvent[] {
     } catch {
       continue /* a corrupt line */
     }
+    /* not an event of this shape: no pad to tell where it belongs (an old workpad's `page`, left
+       running after a migration, writes those). Left out, as a corrupt line is, so one such line
+       doesn't fail every read of the log */
+    if (!event || typeof event !== 'object' || typeof event.pad !== 'string') continue
     out.push(event)
   }
   return out

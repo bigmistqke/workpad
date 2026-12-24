@@ -17,6 +17,7 @@ import {
   handledIds,
   prune,
   read,
+  matches,
   readEvents,
   hearing,
   SUBSCRIBE,
@@ -62,6 +63,16 @@ async function collect(log: string, agent: string) {
 
 test('read: a missing log is empty', () => {
   assert.deepEqual(read(tempLog()), { events: [], end: 0, text: '' })
+})
+
+test('read leaves out a line without a pad, as an old workpad writes it, and a filter by pad still works', () => {
+  const file = tempLog()
+  const good = { id: 'a', ts: '2026-12-24T00:00:00.000Z', pad: 'plan', type: 'chat:message', data: {} }
+  const old = { id: 'b', ts: '2026-12-24T00:00:01.000Z', page: 'plan', type: 'task:overdue', data: {} }
+  fs.writeFileSync(file, `${JSON.stringify(good)}\n${JSON.stringify(old)}\n`)
+  const { events } = read(file)
+  assert.deepEqual(events.map(e => e.id), ['a'])
+  assert.deepEqual(events.filter(e => matches(e, { page: 'plan' })).map(e => e.id), ['a'])
 })
 
 test('read ends after the last whole line, leaving out one still being written', () => {
