@@ -15,6 +15,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   at the log again after each watch it adds, as it did for pads and files.
 - **A question no longer opens again after its agent's listen ended:** an older list of who listens,
   coming back late, could show it open until the next change.
+- **The overview's Labels and Servers menus lose a stray `>`** between each chip and its count.
 - **One event without a pad no longer blanks a whole project:** a line an old workpad wrote
   (with `page` instead of `pad`) is left out of the log as a corrupt line is; it made every
   read of the project's events fail, so every question showed open.
