@@ -6,7 +6,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- **A window's header has no background of its own, and the lines inside a window are quieter:** the header sits on the window's background; the rules under it, above the input row and between a form and its chat blend into the background, the outer border as it was.
+- **A window's header has no background of its own, and the lines inside a window are quieter:** the header sits on the window's background; the rules under it, above the input row and between a form and its chat blend into the background, the outer border as it was. A window's foot (the chat row under an answered question) has none either, and an empty chat has no body under its bar.
+- **A chat's messages scroll right up to its bar:** no empty strip stays fixed above them.
+- **Your chat bubble and the open-question pill share one colour:** they were two slightly different blues.
 - **Every chat's input is one line with its icons on the right:** no box, no Send button, a rule above
   it; ✓ settles a form's question, the arrow sends, and a comment thread's × closes it, in the same row.
 - **What an agent writes reaches an open pad even when macOS drops the file event:** the server looks
