@@ -299,9 +299,10 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
   bottom: var(--space-md);
 }
 /* folded to its bar by the reader (src/client/page/window.ts closes the window's details, whose
-   summary its bar is): its messages and box go, its bar stays with the unread badge. One a finished
-   question opened under it shows whole (page/waiting.ts) */
-details.wp-chat-window:not([open]) > .wp-window-bar {
+   summary its bar is): its messages and box go, its bar stays with the unread badge, closed into a box
+   of its own (base.css --wp-closed), but for a chat band in a form, whose line is the form's. One a
+   finished question opened under it shows whole (page/waiting.ts) */
+details.wp-chat-window.wp-window-band:not([open]) > .wp-window-bar {
   border-bottom: 0;
 }
 /* the messages the reader came for (☰'s row for the chat, outline.ts): marked on their left */

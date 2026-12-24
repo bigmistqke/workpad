@@ -687,48 +687,46 @@ details:where(:not(.wp-fold))[open] > :last-child {
   z-index: var(--wp-sticky-z, 3);
   background: var(--bg);
 }
-/* A window scrolled up until only its stuck bar is left: the bar and the window's foot read as one
-   box, its four corners round and one line round it. Done as the window's own scroll position says
-   (a view timeline whose top edge is the bar's bottom): over the last pixels of its leaving, the
-   window's frame gives way to the bar's, which closes at the bottom. Browsers without scroll-driven
-   animations keep the bar and the frame as they are */
+/* One state, closed: a window's bar is the whole box, its four corners round and one line round it,
+   the window's frame under it gone. `--wp-closed` is 0 (open) or 1 (closed), drawn in one place, the
+   frame's rule below, from the window's own value and its bar's. What closes it:
+     folded          a window folded to its bar (below): the value 1
+     scrolled up     a window whose bar is the only part left on the view, a view timeline whose top
+                     edge is the bar's bottom: the value runs to 1 over the last pixels of its leaving
+     a form's chat   the same, by the timeline of the chat's band at the form's foot, for the form's
+                     frame and the band's bar
+   Browsers without scroll-driven animations keep the open look while scrolled */
+@property --wp-closed {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes wp-close {
+  to {
+    --wp-closed: 1;
+  }
+}
 @supports (animation-timeline: view()) {
-  @keyframes wp-window-end {
-    to {
-      box-shadow: none;
-    }
-  }
-  @keyframes wp-bar-end {
-    to {
-      border-bottom-color: var(--border);
-      border-bottom-left-radius: var(--radius, 6px);
-      border-bottom-right-radius: var(--radius, 6px);
-    }
-  }
   .wp-body .wp-window:not([data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *) {
     view-timeline: --wp-window-end block;
     view-timeline-inset: calc(var(--wp-sticky) + var(--hairline)) 0px;
-    animation: wp-window-end linear both;
-    animation-timeline: --wp-window-end;
-    animation-range: exit calc(100% - 3px) exit 100%;
+    &,
     & > .wp-window-bar {
-      animation: wp-bar-end linear both;
+      animation: wp-close linear both;
       animation-timeline: --wp-window-end;
       animation-range: exit calc(100% - 3px) exit 100%;
     }
-    /* a form with its chat at its foot: it is the chat's band whose bar is stuck at the end, so the
-       timeline is the band's, named here for the form, whose frame gives way */
+    /* a form with its chat at its foot: the chat's band is what is stuck at the end, so its
+       timeline, named here for the form, closes the form's frame */
     &:has(> .wp-form-chat:last-child .wp-window-band) {
       timeline-scope: --wp-band-end;
       animation-timeline: --wp-band-end;
     }
   }
-  .wp-body .wp-window:not([data-wp-docked], [data-wp-maximized]).wp-window-band {
-    & > .wp-window-bar {
-      animation: wp-bar-end linear both;
-      animation-timeline: --wp-band-end;
-      animation-range: exit calc(100% - 3px) exit 100%;
-    }
+  .wp-body .wp-window.wp-window-band:not([data-wp-docked], [data-wp-maximized]) > .wp-window-bar {
+    animation: wp-close linear both;
+    animation-timeline: --wp-band-end;
+    animation-range: exit calc(100% - 3px) exit 100%;
   }
   .wp-body .wp-form-chat:last-child .wp-window-band:not([data-wp-docked], [data-wp-maximized]) {
     view-timeline: --wp-band-end block;
@@ -3411,9 +3409,10 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-/* a bar and a foot have no background of their own: they sit on the window's */
+/* a bar and a foot have no background of their own: they sit on the window's. Its bottom line is the
+   quiet one, the window's own (--border) as the window closes (--wp-closed, below) */
 .wp-window-bar {
-  border-bottom: var(--hairline) solid var(--border-quiet);
+  border-bottom: var(--hairline) solid color-mix(in srgb, var(--border) calc(var(--wp-closed) * 100%), var(--border-quiet));
 }
 
 /* A window in the page draws its frame over its parts, and each part that sticks draws its own: a
@@ -3436,7 +3435,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   border: 0;
   padding: 0 var(--hairline) var(--hairline);
   /* the frame, in --wp-shadow, which a new-block mark keeps (.wp-new) */
-  --wp-shadow: inset 0 0 0 var(--hairline) var(--border);
+  --wp-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--border) calc((1 - var(--wp-closed)) * 100%), transparent);
 }
 /* the rest without weight of its own: a new-block mark's shadow (which keeps the frame) wins */
 :where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *)) {
@@ -3447,7 +3446,6 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   & :where(.wp-window-band:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar {
     margin-inline: calc(-1 * var(--hairline));
     border: var(--hairline) solid var(--border);
-    border-bottom-color: var(--border-quiet);
   }
   & > .wp-window-bar,
   & > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar {
@@ -3468,16 +3466,16 @@ button.wp-count-pill:is(:hover, :focus-visible) {
     }
   }
 }
-/* a window folded to its bar: the bar is the whole box, its four corners round and one line round
-   it, not its square bottom rule over the window's rounded frame (the same close as a window
-   scrolled up to its stuck bar, above) */
+/* the bottom corners of a bar that closes (--wp-closed, above): round as it closes */
+.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized]) > .wp-window-bar {
+  border-bottom-left-radius: calc(var(--wp-closed) * var(--radius, 6px));
+  border-bottom-right-radius: calc(var(--wp-closed) * var(--radius, 6px));
+}
+/* a window folded to its bar is closed */
 .wp-body details.wp-window.wp-fold:not([open], [data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *) {
-  --wp-shadow: none;
-  padding-bottom: 0;
-  /* the bottom line drawn again: a folded chat's own rule takes it off (plugins/chat) */
+  &,
   & > .wp-window-bar {
-    border-bottom: var(--hairline) solid var(--border);
-    border-radius: var(--radius, 6px);
+    --wp-closed: 1;
   }
 }
 .wp-body form.wp-window:not([data-wp-docked], [data-wp-maximized], .wp-columns > *) {
