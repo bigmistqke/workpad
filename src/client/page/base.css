@@ -676,9 +676,9 @@ details:where(:not(.wp-fold))[open] > :last-child {
   background: var(--bg);
 }
 /* a window's bar sticks the same way, while any of its window is in view, and leaves with it: not
-   that of a window docked or maximized, which is at the top already. The page's background under the bar; a bar at the top of its window keeps the corners the window gives it */
-:where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar,
-:where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized])) > :is(.wp-fold, .wp-folded) > .wp-window-bar {
+   that of a window docked or maximized, which is at the top already. The page's background under the bar (.wp-body counts, so this wins over the bar's own background: none); a bar at the top of its window keeps the corners the window gives it */
+.wp-body :where(.wp-window:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar,
+.wp-body :where(.wp-window:not([data-wp-docked], [data-wp-maximized])) > :is(.wp-fold, .wp-folded) > .wp-window-bar {
   position: sticky;
   top: var(--wp-sticky-at, var(--wp-sticky));
   z-index: var(--wp-sticky-z, 3);
