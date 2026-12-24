@@ -635,6 +635,10 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   background: none;
   box-shadow: none;
 }
+/* its placeholder quieter than the muted text, so an empty input reads as empty */
+.wp-chat-input textarea::placeholder {
+  color: color-mix(in srgb, var(--muted) 70%, var(--bg));
+}
 /* the words focused: nothing drawn round them and the row's rule as it was; the caret is the sign */
 .wp-chat-input textarea:focus {
   outline: 0;
