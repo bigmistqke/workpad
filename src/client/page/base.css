@@ -30,6 +30,9 @@
   --border: light-dark(#e3e5e9, #2b2e34);
   /* the lines inside a window (under its bar, above its input row): the border blended into the background, quieter than the window's own frame */
   --border-quiet: color-mix(in srgb, var(--border) 45%, transparent);
+  /* a pressable bar or foot under the pointer (a window's fold bar, a question's chat foot): a
+     shade off the background, opaque, so a stuck bar keeps hiding what scrolls under it */
+  --wp-hover: color-mix(in srgb, var(--text) 4%, var(--bg));
   --accent: light-dark(#1d5bbf, #82aaff);
   --accent-text: light-dark(#ffffff, #0d1220);
   /* the count pills' colours (.wp-count-pill): an open question, an unread message. The same lightness
@@ -3489,8 +3492,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 }
 .wp-window-foot:hover {
   color: var(--text);
-  background: var(--tint, var(--bg));
-  border-color: var(--border);
+  background: var(--wp-hover);
 }
 .wp-window-foot[hidden] {
   display: none;
@@ -3584,6 +3586,10 @@ form.wp-window > .wp-fold,
   > .wp-window-bar:hover:not(:has(:is(a, button, input, select, textarea, label):hover))
   .wp-window-fold {
   color: var(--text);
+}
+/* and the bar takes the same quiet shade as a pressable foot */
+.wp-fold:not([data-wp-docked]) > .wp-window-bar:hover:not(:has(:is(a, button, input, select, textarea, label):hover)) {
+  background: var(--wp-hover);
 }
 .wp-fold:not([open]) > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
