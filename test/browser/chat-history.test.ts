@@ -79,5 +79,13 @@ test('↑ and ↓ go through what the reader sent, and keep what they were typin
   await becomes(value, '', 'the box is empty')
   await box.press('ArrowUp')
   await becomes(value, 'third!', '↑ brings the one just sent')
+
+  // one line wrapped over rows: ↑ on its last row moves the caret up a row, not into the history
+  await box.press('ArrowDown')
+  const long = 'a line long enough to wrap over more than one row of the box '.repeat(6).trim()
+  await box.fill(long)
+  await toEnd()
+  await box.press('ArrowUp')
+  await becomes(value, long, '↑ on a wrapped line’s last row stays in the line')
   assert.deepEqual(errors, [])
 })

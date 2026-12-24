@@ -176,6 +176,29 @@ export const writeBox = (box: HTMLTextAreaElement, value: string) => {
  * forms keep theirs), pictures uploaded to the chat plugin (`POST /api/chat/upload`) and kept with the
  * draft, and sending, with its failure. `options.send` sends in place of a message in the chat.
  */
+/**
+ * How many rows `text` takes in `box` as laid out (its wrapping, not only its line breaks): a copy
+ * of the box, hidden, at its width and in its font, holds the text and is measured.
+ */
+let measure: HTMLTextAreaElement | undefined
+function rowsOf(box: HTMLTextAreaElement, text: string): number {
+  measure ??= Object.assign(document.createElement('textarea'), { tabIndex: -1, ariaHidden: 'true' })
+  const style = getComputedStyle(box)
+  for (const p of ['font', 'letter-spacing', 'word-spacing', 'tab-size', 'text-indent', 'text-transform', 'white-space', 'overflow-wrap', 'word-break', 'padding', 'border', 'box-sizing'])
+    measure.style.setProperty(p, style.getPropertyValue(p))
+  Object.assign(measure.style, { position: 'fixed', top: '0', left: '-9999px', visibility: 'hidden', height: '0', minHeight: '0', overflow: 'hidden', width: `${box.getBoundingClientRect().width}px` })
+  if (!measure.isConnected) document.body.append(measure)
+  const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2
+  measure.value = text
+  const tall = measure.scrollHeight
+  measure.value = ''
+  return Math.round((tall - measure.scrollHeight) / line) + 1
+}
+/** Whether the caret at `at` is on the box's first row as it shows, a wrapped line counted by its rows. */
+const onFirstRow = (box: HTMLTextAreaElement, at: number) => rowsOf(box, box.value.slice(0, at)) === 1
+/** Whether the caret at `at` is on the box's last row as it shows. */
+const onLastRow = (box: HTMLTextAreaElement, at: number) => rowsOf(box, box.value.slice(0, at)) === rowsOf(box, box.value)
+
 export function createComposer(
   api: Api,
   // its messages only read (a Reactive, or a framework's accessor of one): what the reader sent
@@ -250,7 +273,7 @@ export function createComposer(
       const { value, selectionStart: start, selectionEnd: end } = box
       // a selection, or a line to move to first: the box's own
       if (start !== end) return false
-      if (up ? value.lastIndexOf('\n', start - 1) !== -1 : value.indexOf('\n', end) !== -1) return false
+      if (up ? !onFirstRow(box, start) : !onLastRow(box, end)) return false
       const list = history()
       const to = up ? at + 1 : at - 1
       if (to < -1 || to >= list.length) return false
