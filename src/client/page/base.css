@@ -1453,6 +1453,10 @@ form[data-wp-folded] > :not(.wp-folded) {
 .wp-folded:hover:not(:has(.wp-folded-chat:hover)) .wp-folded-bar > .wp-window-fold {
   color: var(--text);
 }
+/* and its bar the quiet hover shade every pressable bar takes (--wp-hover) */
+.wp-folded:hover:not(:has(.wp-folded-chat:hover)) > .wp-folded-bar {
+  background: var(--wp-hover);
+}
 form[data-wp-just-sent] .wp-folded-how {
   color: var(--ok);
   font-weight: var(--weight-strong);
