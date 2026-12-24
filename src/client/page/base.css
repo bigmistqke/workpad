@@ -716,6 +716,23 @@ details:where(:not(.wp-fold))[open] > :last-child {
       animation-timeline: --wp-window-end;
       animation-range: exit calc(100% - 3px) exit 100%;
     }
+    /* a form with its chat at its foot: it is the chat's band whose bar is stuck at the end, so the
+       timeline is the band's, named here for the form, whose frame gives way */
+    &:has(> .wp-form-chat:last-child .wp-window-band) {
+      timeline-scope: --wp-band-end;
+      animation-timeline: --wp-band-end;
+    }
+  }
+  .wp-body .wp-window:not([data-wp-docked], [data-wp-maximized]).wp-window-band {
+    & > .wp-window-bar {
+      animation: wp-bar-end linear both;
+      animation-timeline: --wp-band-end;
+      animation-range: exit calc(100% - 3px) exit 100%;
+    }
+  }
+  .wp-body .wp-form-chat:last-child .wp-window-band:not([data-wp-docked], [data-wp-maximized]) {
+    view-timeline: --wp-band-end block;
+    view-timeline-inset: calc(var(--wp-sticky) + var(--hairline)) 0px;
   }
 }
 
