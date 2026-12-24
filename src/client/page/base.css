@@ -3444,6 +3444,16 @@ button.wp-count-pill:is(:hover, :focus-visible) {
     }
   }
 }
+/* a window folded to its bar: the bar is the whole box, its four corners round and one line round
+   it, not its square bottom rule over the window's rounded frame (the same close as a window
+   scrolled up to its stuck bar, above) */
+.wp-body details.wp-window.wp-fold:not([open], [data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *) {
+  --wp-shadow: none;
+  & > .wp-window-bar {
+    border-bottom-color: var(--border);
+    border-radius: var(--radius, 6px);
+  }
+}
 .wp-body form.wp-window:not([data-wp-docked], [data-wp-maximized], .wp-columns > *) {
   & > .wp-fold {
     display: flex;
