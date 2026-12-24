@@ -672,20 +672,17 @@ details:where(:not(.wp-fold))[open] > :last-child {
   position: sticky;
   top: var(--wp-sticky-at, var(--wp-sticky));
   z-index: var(--wp-sticky-z, 3);
-  /* the header's glass: the page shows faintly through it, blurred */
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
+  /* the page's own background: nothing shows through what sticks */
+  background: var(--bg);
 }
 /* a window's bar sticks the same way, while any of its window is in view, and leaves with it: not
-   that of a window docked or maximized, which is at the top already. The glass over the bar's own
-   tint; a bar at the top of its window keeps the corners the window gives it */
+   that of a window docked or maximized, which is at the top already. The page's background under the bar; a bar at the top of its window keeps the corners the window gives it */
 :where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar,
 :where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized])) > :is(.wp-fold, .wp-folded) > .wp-window-bar {
   position: sticky;
   top: var(--wp-sticky-at, var(--wp-sticky));
   z-index: var(--wp-sticky-z, 3);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--bg);
 }
 
 /* What is no longer on the page, after its content (page/gone.ts): a details on the text's column,
@@ -756,8 +753,7 @@ main:has(~ .wp-frame-gone:not([hidden])) {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-lg) var(--space-2xl);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--bg);
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
