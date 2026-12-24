@@ -247,10 +247,10 @@ test(
       'the fold opened',
     )
     await tab.fill('.wp-board-search', 'nothing like this')
-    await becomes(() => tab.isVisible('.wp-board-nomatch'), true)
+    await becomes(() => tab.isVisible('.wp-board[data-board=project] .wp-board-column[data-wp-none]:not([hidden])'), true)
     await tab.press('.wp-board-search', 'Escape')
     assert.doesNotMatch(tab.url(), /[?&]q=/)
-    await becomes(() => tab.isVisible('.wp-board-nomatch'), false)
+    await becomes(() => tab.isVisible('.wp-board[data-board=project] .wp-board-column[data-wp-none]:not([hidden])'), false)
     projects = await columns('project')
     assert.ok(
       projects.every(c => c.visible),

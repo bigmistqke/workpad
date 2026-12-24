@@ -174,7 +174,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   await becomes(shown, [])
   await becomes(said, 'Servers: none ▾')
   assert.equal(query(), '')
-  await becomes(() => tab.locator('.wp-board-nomatch').isVisible(), true)
+  await becomes(() => tab.locator('.wp-board-column[data-wp-none]:not([hidden])').first().isVisible(), true)
   await tab.click('.wp-filter-menu[data-wp-filter=servers] button[data-wp-pick=all]')
   await becomes(shown, ALL)
   await becomes(said, 'Servers: all ▾')

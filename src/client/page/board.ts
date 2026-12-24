@@ -149,13 +149,15 @@ export function applySearch() {
       // a project's files column, its files not listed yet, stays while it is in
       const unlisted = col.dataset.wpBase != null && inside(col) && ofPicked(col) && !byLabel && !words.length
       col.hidden = narrowed && shown === 0 && (byLabel || byServer || !whole) && !unlisted
+      col.toggleAttribute('data-wp-none', narrowed && shown === 0)
       if (!col.hidden) columns++
     }
     board.dataset.wpMatches = String(columns)
+    // nothing matches: the board keeps its shape, each column empty, saying none (base.css); not
+    // the fold of projects without pads, which is no column of the board's own
+    if (narrowed && columns === 0)
+      for (const col of board.querySelectorAll<HTMLElement>(':scope > .wp-board-column:not(details)')) col.hidden = false
   }
-  const none = document.querySelector<HTMLElement>('.wp-board-nomatch')
-  const current = document.querySelector<HTMLElement>(`.wp-board[data-board="${document.documentElement.dataset.wpBoard ?? 'state'}"]`)
-  if (none) none.hidden = !narrowed || current?.dataset.wpMatches !== '0'
 }
 
 /** The path that narrows (`in:`), as a token in the search. Drawn by the browser (data-wp-drawn), so a live update keeps it. */

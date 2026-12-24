@@ -852,7 +852,6 @@ function board(
         </select></label
       >`}
     </div>
-    <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>
       ${stateColumn('waiting', 'Waiting for you', 'Pads with a question for you, a message you haven’t read or an answer no agent received')}
       ${stateColumn('active', 'Active', `Pads changed in the last ${hours} hours or with work running, nothing waiting on them`)}

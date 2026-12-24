@@ -2137,9 +2137,14 @@ select.wp-board-view {
 .wp-board [hidden] {
   display: none !important;
 }
-.wp-board-nomatch {
+/* nothing matches: each column stays, empty, and says so (board.ts) */
+.wp-board-column[data-wp-none]:not(details)::after {
+  content: 'none';
+  display: block;
+  padding: var(--space-xl);
+  text-align: center;
   color: var(--muted);
-  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
 }
 /* Columns: a row of windows side by side, each as wide as the others, the row scrolled sideways
    when wider than its room, each column scrolling itself when taller than its cap, its bar staying
