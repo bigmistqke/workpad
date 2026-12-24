@@ -3449,8 +3449,10 @@ button.wp-count-pill:is(:hover, :focus-visible) {
    scrolled up to its stuck bar, above) */
 .wp-body details.wp-window.wp-fold:not([open], [data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *) {
   --wp-shadow: none;
+  padding-bottom: 0;
+  /* the bottom line drawn again: a folded chat's own rule takes it off (plugins/chat) */
   & > .wp-window-bar {
-    border-bottom-color: var(--border);
+    border-bottom: var(--hairline) solid var(--border);
     border-radius: var(--radius, 6px);
   }
 }
