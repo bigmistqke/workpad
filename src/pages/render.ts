@@ -734,8 +734,7 @@ function filterMenu(kind: 'labels' | 'servers', name: string, aria: string, rows
       ${rows.map(
         r =>
           html`<label class="wp-filter-row"${r.state ? html` data-state="${r.state}"` : ''}
-            ><input type="checkbox" value="${r.value}" checked />${r.plain != null ? html`<span class="wp-filter-plain">${r.plain}</span>` : html`<span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span>`}
-            ><span class="wp-filter-count">${r.count}</span
+            ><input type="checkbox" value="${r.value}" checked />${r.plain != null ? html`<span class="wp-filter-plain">${r.plain}</span>` : html`<span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span>`}<span class="wp-filter-count">${r.count}</span
             ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.plain ?? r.value}">only</button
             >${r.end ?? ''}</label
           >`,
