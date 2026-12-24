@@ -176,14 +176,17 @@ function drawToken() {
   token.querySelector('button')!.setAttribute('aria-label', `Show all projects, not only those in ${within}`)
 }
 
-/** A filter's menu as `picked` says: its boxes, and the button what is picked (all, none, or their names). */
+/** A filter's menu as `picked` says: its boxes, and the button what is picked (all, none, up to two names, or how many). */
 function drawFilter(filter: Filter, boxes: HTMLInputElement[]) {
   const names = picked[filter]
   for (const b of boxes) b.checked = names == null || names.includes(b.value)
   const said = document.querySelector(`.wp-filter-button[data-wp-filter="${filter}"] .wp-filter-said`)
   if (!said) return
   const on = boxes.filter(b => b.checked).map(b => (b.value === NO_LABEL ? NO_LABEL_SAID.toLowerCase() : b.value))
-  said.textContent = on.length === boxes.length ? 'all' : on.length === 0 ? 'none' : on.join(', ')
+  /* up to two named; more counted, so the button keeps its size (its title still names them all) */
+  said.textContent =
+    on.length === boxes.length ? 'all' : on.length === 0 ? 'none' : on.length > 2 ? `${on.length} ${filter}` : on.join(', ')
+  said.closest('button')!.title = on.length > 2 && on.length < boxes.length ? on.join(', ') : ''
 }
 
 /**
